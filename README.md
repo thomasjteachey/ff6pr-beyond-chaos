@@ -18,7 +18,7 @@ is no release yet.**
 - `pr/plugin/BcPlugin`: the BepInEx plugin (the Beyond Chaos screen, live seeds, commands, junctions,
   codes, events, art and music in game).
 - `pr/docs/bc.md`: the development log (status, plan, decisions); the project-wide status table is the
-  kit's `kit/pr/PORTING.md`.
+  kit's `kit/pr/docs/hooks.md`.
 
 ## Build
 

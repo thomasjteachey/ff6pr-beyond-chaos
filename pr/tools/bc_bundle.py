@@ -197,9 +197,7 @@ def build(out=OUT, dev=False, assets=ASSETS):
         json.dump({str(f): idmap.party(f) for f in range(576)}, fh)
     import bc_music  # bc-music: the SNES -> PR map pairs, compact (BC's area songs: forests, tombs, villages ...)
     bc_music.bundle_data(tools)
-    import bnw_text  # the menu font's text table (item/spell text decoding)
     os.makedirs(os.path.join(gen, "data"), exist_ok=True)
-    shutil.copy2(bnw_text.VWF_TBL, os.path.join(gen, "data", "vwf.tbl"))
     notes.append(data_files(gen))
     # no SNES ROM in the bundle: the generator is ROM-free, BC's input the ROM's data tables only, made here
     # from the ROM on this machine
