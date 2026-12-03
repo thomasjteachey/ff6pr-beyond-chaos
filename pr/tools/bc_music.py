@@ -121,9 +121,9 @@ def map_pairs():
                        "how": e[2] if isinstance(e[2], str) else ("manual" if e[2] else "")}
                       for e in v]
         return out
-    if not os.path.exists(os.path.join(ROOT, "data", "snes_pr_maps.json")):
-        return None
     import snes_maps as SM
+    if not os.path.exists(SM.DATA_FILE):
+        return None
     return {str(m): [dict(mt._asdict()) for mt in ms if mt.pr_id is not None and not getattr(mt, "lookalike", False)]
             for m, ms in SM.table().items()}
 

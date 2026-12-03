@@ -27,6 +27,8 @@ def _rom(data):
     import ff6snes as S
     r = S.Rom.__new__(S.Rom)
     r.data = bytes(data)
+    r.spell_name_tables = S.SPELL_NAMES
+    r.esper_name_table = S.ESPER_NAMES
     return r
 
 

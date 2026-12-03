@@ -324,10 +324,70 @@ class Flags(unittest.TestCase):
                          seed.out, "files", *B.script_rel(n).split("/")))
                          for o in seed.script(n)["Mnemonics"] if o["mnemonic"] == "SysCall"]
                 self.assertFalse([j for j in joins if j.endswith("：" + B.PR_NAMES[old]) and j.startswith("メンバー加入")], site)
-                if site != "Mt. Zozo":                                          # the only site with no NPC object
-                    self.assertGreater(done[site]["sprites"] + done[site]["calls"], 0, site)
+                self.assertGreater(done[site]["sprites"] + done[site]["calls"], 0, site)
         finally:
             seed.close()
+
+    def test_r_puppets_and_npcs_follow_the_recruit(self):
+        rom = bc_output("r_mimetime_recast", "r mimetime")
+        seed = Seed(f"{BASE} r mimetime", rom, capture=capture_of("r_mimetime_recast"))
+        try:
+            # A different script has the same name in Map_30680.
+            room = "map_30690/Assets/GameAssets/Serial/Res/Map/Map_30690"
+            arrival = f"{room}/Map_30690/sc_e_0735_1.json"
+            self.assertIn(arrival, seed.files)
+            trigger = seed.script("sc_e_0735")["Mnemonics"][2]["operands"]
+            self.assertEqual((trigger["iValues"][0], trigger["sValues"][0]), (475, "sc_e_0735_1"))
+            self.assertEqual(P.Table("map").rows[475]["map_name"], "Map_30690")
+            package = S.load_path(os.path.join(P.VANILLA, room, "package.json"))
+            self.assertIn({"name": "sc_e_0735_1", "asset": "Map_30690/sc_e_0735_1"}, package["map"][0]["script"])
+            self.assertNotIn(arrival.replace("30690", "30680"), seed.files)
+
+            sites = seed.part("r")["sites"]
+            for site, recruit, scripts in (
+                ("Mt. Zozo", 14, {"sc_e_0735_1": 7, "sc_e_0735_2": 14, "sc_e_0737": 3}),
+                ("Fanatics' Tower", 6, {"sc_e_0776": 9}),
+                ("Mobliz", 9, {"sc_e_0650_1": 2, "sc_e_0650_2": 1, "sc_e_0709_2": 3, "sc_e_0709_3": 5}),
+                ("Phoenix Cave", 3, {"sc_e_0828_2": 11, "sc_e_0828_3": 5, "sc_e_0828_4": 7}),
+            ):
+                old, names, layers = B.SITES[site]
+                self.assertEqual(sites[site]["now"], recruit)
+                calls = [o["operands"]["sValues"][0] for name in names for o in seed.script(name)["Mnemonics"]
+                         if o["mnemonic"] == "SysCall"]
+                self.assertIn("メンバー加入：" + B.PR_NAMES[recruit - 1], calls, site)
+                for name, count in scripts.items():
+                    with self.subTest(site=site, script=name):
+                        rel = arrival if name == "sc_e_0735_1" else S.rel(name)
+                        vanilla = S.load_path(os.path.join(P.VANILLA, rel))
+                        actors = [(i, o["operands"]["iValues"][1]) for i, o in enumerate(vanilla["Mnemonics"])
+                                  if o["mnemonic"] == "SetPuppet"]
+                        self.assertEqual(sum(entity == -(old + 1) for _, entity in actors), count)
+                        self.assertEqual(
+                            [(i, o["operands"]["iValues"][1]) for i, o in enumerate(seed.file(rel)["Mnemonics"])
+                             if o["mnemonic"] == "SetPuppet"],
+                            [(i, -recruit if entity == -(old + 1) else entity) for i, entity in actors],
+                        )
+                for rel in layers:
+                    with self.subTest(site=site, layer=rel):
+                        vanilla = S.load_path(os.path.join(P.VANILLA, rel))
+                        npcs = {o["id"]: p.get("asset_id") for _, o, p in B._objects(vanilla)}
+                        self.assertIn(120 + old, npcs.values())
+                        self.assertEqual({o["id"]: p.get("asset_id") for _, o, p in B._objects(seed.file(rel))},
+                                         {i: 119 + recruit if asset == 120 + old else asset for i, asset in npcs.items()})
+        finally:
+            seed.close()
+
+    def test_r_keeps_zozo_when_cyan_is_the_reward_or_capture_is_missing(self):
+        rom = bc_output("base", "")
+        zozo = {B.script_rel(n) for n in B.SITES["Mt. Zozo"][1]}
+        for capture in ({"wor_recruits": {"2": "Mt. Zozo"}}, {}):
+            with self.subTest(capture=capture):
+                seed = Seed("r", rom, capture=capture)
+                try:
+                    self.assertNotIn("Mt. Zozo", seed.part("r")["sites"])
+                    self.assertTrue(zozo.isdisjoint(seed.files))
+                finally:
+                    seed.close()
 
     def test_r_name_boxes_follow_the_recast(self):
         """r: a recast site's lines name the newcomer (the PR's placeholder: (UMARO) -> (GAU) in the Sasquatch cave),

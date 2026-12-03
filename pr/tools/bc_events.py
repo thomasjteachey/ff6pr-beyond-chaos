@@ -51,9 +51,13 @@ NEW_SCRIPTS = {}
 NEW_LAYERS = {}
 
 MAP_REL = "{group}/Assets/GameAssets/Serial/Res/Map/{folder}/{sub}/{file}"
+ZOZO_ARRIVAL = "sc_e_0735_1"
 
 
 def script_rel(name):
+    if name == ZOZO_ARRIVAL:
+        # sc_e_0735 warps to map 475 (Map_30690). Map_30680 has a different script of the same name.
+        return MAP_REL.format(group="map_30690", folder="Map_30690", sub="Map_30690", file=name + ".json")
     return S.rel(name)
 
 
@@ -197,7 +201,7 @@ class Ctx:
             elif name in NEW_SCRIPTS:
                 self.scripts[name] = (rel, empty_script(name, "Beyond Chaos"))
             else:
-                self.scripts[name] = (rel, S.load(name))
+                self.scripts[name] = (rel, S.load_path(os.path.join(P.VANILLA, rel)))
         return self.scripts[name][1]
 
     def set_script(self, name, sc):
@@ -1048,12 +1052,11 @@ def airship(ctx):
 # ids, recruited bits, NPC sprite/palette, the lines' name placeholders, naming screens, specials). BC's choice per site
 # is captured as it runs (bc_events.prepare: character.wor_location), so a seed made without the ROM has it too.
 # PR: in each site's scripts the calls naming the site's character (join, reserve, naming, best equipment, leave) and
-# the character checks name BC's; the site's NPCs show BC's character (asset 119 + status). The lines' speakers stay the
-# site character's until a seed can set speaker names (story_cha_en: the kit's seed messages, after the WC freeze).
+# the character checks, scripted actors and NPC sprites all follow BC's character.
 SITES = {   # BC's label: (SNES character, PR scripts, NPC layer files (rel))
     "Phoenix Cave": (1, ["sc_e_0828", "sc_e_0828_2", "sc_e_0828_3", "sc_e_0828_4"],
                      ["map_30781/Assets/GameAssets/Serial/Res/Map/Map_30781/Map_30781_2/ev_e_0828.json"]),
-    "Mt. Zozo": (2, ["sc_e_0735", "sc_e_0735_2", "sc_e_0737"], []),
+    "Mt. Zozo": (2, ["sc_e_0735", ZOZO_ARRIVAL, "sc_e_0735_2", "sc_e_0737"], []),
     "Collapsing House": (5, ["sc_e_0636", "sc_e_0638_1", "sc_e_0639"],
                          ["map_20330/Assets/GameAssets/Serial/Res/Map/Map_20330/Map_20330/ev_e_0636_1.json"]),
     "Fanatics' Tower": (7, ["sc_e_0776"], ["map_30700/Assets/GameAssets/Serial/Res/Map/Map_30700/Map_30700/ev_e_0001.json"]),
@@ -1086,13 +1089,13 @@ UNNAMED = (0xA, 0xC, 0xD)     # Mog, Gogo, Umaro: BC names them at any site; the
 
 
 def recast(ctx, site, new):
-    """One recruit site recast for BC's character `new` (SNES id): its scripts' named calls and character checks, its
-    NPCs' sprite, BC's naming rule. Returns what changed."""
+    """Recast a recruit site's calls, checks, puppets, NPC sprites and lines for BC's character (SNES id)."""
     old, names, layers = SITES[site]
     if new == old:
         return None
     o_name, n_name = PR_NAMES[old], PR_NAMES[new]
-    calls = checks = sprites = 0
+    old_status, new_status = old + 1, new + 1
+    calls = checks = actors = sprites = 0
     named = False
     for name in names:
         sc = ctx.script(name)
@@ -1110,12 +1113,17 @@ def recast(ctx, site, new):
                 if n_name in KNOWN_CALLS[kind]:
                     sv[0] = kind + n_name
                 elif kind in PLUGIN_CALLS:
-                    sv[0] = f"{PLUGIN_CALLS[kind]} {new + 1}"
+                    sv[0] = f"{PLUGIN_CALLS[kind]} {new_status}"
                 else:                                          # best equipment: Terra's and Edgar's only
                     ms[k] = S.op("Nop", label=o.get("label", ""), kind=o.get("type", 1))
-            elif o["mnemonic"] in CHAR_BRANCHES and iv[0] == old + 1:
-                iv[0] = new + 1
+            elif o["mnemonic"] in CHAR_BRANCHES and iv[0] == old_status:
+                iv[0] = new_status
                 checks += 1
+            elif o["mnemonic"] == "SetPuppet" and iv[1] == -old_status:
+                # Negative status IDs bind named character puppets. The same operand can also select
+                # a party slot or a room entity, so only replace the recruit's named puppet.
+                iv[1] = -new_status
+                actors += 1
     if not named and new in UNNAMED:                           # BC's recruit_*_insert: a naming screen before the join
         for name in names:
             sc = ctx.script(name)
@@ -1129,8 +1137,8 @@ def recast(ctx, site, new):
     for rel in layers:
         doc = ctx.map_file(rel)
         for _, obj, pr in _objects(doc):
-            if pr.get("asset_id") == 119 + old + 1:
-                _set_prop(obj, "asset_id", 119 + new + 1)
+            if pr.get("asset_id") == 119 + old_status:
+                _set_prop(obj, "asset_id", 119 + new_status)
                 sprites += 1
     speakers = P.messages("story_cha", "en")                    # the name boxes: the old one's placeholder -> the new one's
     for name in names:
@@ -1148,7 +1156,8 @@ def recast(ctx, site, new):
                 else:
                     ms[k] = S.op("Nop", label=o.get("label", ""), kind=o.get("type", 1))
                 lines += 1
-    return {"was": old + 1, "now": new + 1, "calls": calls, "checks": checks, "sprites": sprites, "lines": lines}
+    return {"was": old_status, "now": new_status, "calls": calls, "checks": checks, "actors": actors,
+            "sprites": sprites, "lines": lines}
 
 
 # the PR's name-box placeholders (story_cha_en) by SNES character: the game shows the character's current name
@@ -1204,7 +1213,8 @@ def r(ctx):
     if falcon:
         done["Falcon"] = falcon_recruit(ctx, falcon.pop())
     ctx.log("r: " + "; ".join(f"{k}: -> {PR_NAMES[v['now'] - 1]}" + (f" (was {PR_NAMES[v['was'] - 1]}: {v['calls']} calls, "
-                                 f"{v['checks']} checks, {v['sprites']} sprites)" if "was" in v else " (joins with the Falcon)")
+                                 f"{v['checks']} checks, {v['actors']} actors, {v['sprites']} sprites)"
+                                 if "was" in v else " (joins with the Falcon)")
                                  for k, v in done.items()))
     return {"sites": done}
 
@@ -1490,7 +1500,8 @@ def speaker_keys():
             {k for b in h["spooky"] for k in b["keys"] if k in cha})
     for _, names, _ in SITES.values():
         for name in names:
-            keys |= {o["operands"]["sValues"][0] for o in S.load(name)["Mnemonics"] if o["mnemonic"] == "Msg"} & set(cha)
+            sc = S.load_path(os.path.join(P.VANILLA, script_rel(name)))
+            keys |= {o["operands"]["sValues"][0] for o in sc["Mnemonics"] if o["mnemonic"] == "Msg"} & set(cha)
     return sorted(keys)
 
 

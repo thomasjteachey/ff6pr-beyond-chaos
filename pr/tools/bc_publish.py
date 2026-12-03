@@ -29,7 +29,7 @@ PLUGINS = ("pr/plugin/BcPlugin", "pr/plugin/Bc.Tests", "pr/plugin/BcBattle.Tests
 
 
 def parts():
-    out = [("pr/tools", ["bc_*.py", "kitpath.py"]),
+    out = [("pr/tools", ["bc_*.py", "bc_basedata_regions.json", "kitpath.py"]),
            ("pr/data", ["bc_*.json"]),          # BC's own data (no PR colours: those are paired with the player's game)
            ("pr/docs", ["bc.md"])]               # its development log (split out of PORTING.md, 2026-11-20)
     for folder in PLUGINS:
