@@ -140,14 +140,17 @@ def data_files(gen):
     import re
     tools = os.path.join(gen, "tools")
     text = "\n".join(open(os.path.join(tools, f), encoding="utf-8").read() for f in os.listdir(tools) if f.endswith(".py"))
-    src = os.path.join(PR, "data")
+    folders = [os.path.join(PR, "data")]
+    if kitpath.TOOLS:
+        folders.insert(0, os.path.join(kitpath.TOOLS, "..", "data"))
+    sources = {f: os.path.join(folder, f) for folder in folders for f in os.listdir(folder)}
     taken = []
-    for f in sorted(os.listdir(src)):
+    for f in sorted(sources):
         if not f.endswith(".json") or any(x in f for x in OTHER_DATA):
             continue
         quoted = r"""["'/\\]""" + re.escape(f) + r"""["']|["']""" + re.escape(f[:-5]) + r"""["']"""
         if re.search(quoted, text):
-            shutil.copy2(os.path.join(src, f), os.path.join(gen, "data", f))
+            shutil.copy2(sources[f], os.path.join(gen, "data", f))
             taken.append(f)
     return f"data: {', '.join(taken)}"
 
@@ -166,7 +169,13 @@ def build(out=OUT, dev=False, assets=ASSETS):
     shutil.rmtree(out, ignore_errors=True)
     gen = os.path.join(plugin, "generator")
     notes = [GB.python_runtime(os.path.join(gen, "python"), packages=["PIL"])]
-    needed, total = GB.copy_tools(os.path.join(gen, "tools"), ENTRY_TOOLS, OTHER_MODS)
+    # In a mod checkout gen_bundle lives in the kit; pass this mod's tools as its host directory.
+    previous_tools = GB.HERE
+    try:
+        GB.HERE = HERE
+        needed, total = GB.copy_tools(os.path.join(gen, "tools"), ENTRY_TOOLS, OTHER_MODS)
+    finally:
+        GB.HERE = previous_tools
     notes.append(f"{len(needed)} of {total} tool scripts")
     bc_source(os.path.join(gen, "bc"), assets)
     bc_home(os.path.join(gen, "bc_home"), assets)
