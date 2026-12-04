@@ -19,7 +19,7 @@ namespace BeyondChaos.PR
     public class Plugin : BasePlugin
     {
         public const string Guid = "ff6mod.beyondchaos";
-        public const string Version = "0.1.3";
+        public const string Version = "0.1.4";
         public const string ModFolder = "BeyondChaos";   // its Magicite folder and its data folder (BepInEx/BeyondChaos)
         internal static ManualLogSource L;
         internal static string Folder;
@@ -99,6 +99,7 @@ namespace BeyondChaos.PR
             Defer("atb", () => PrKit.Ff6.SnesAtb.Patch(harmony));
             Defer("status ticks", () => PrKit.Ff6.SnesStatusTicks.Patch(harmony));
             Defer("autobattle", () => PrKit.Ff6.SnesAutobattle.Patch(harmony));
+            Defer("auto targets", () => PrKit.Ff6.AutoTargets.Apply(harmony, "[bc]"));   // auto acts never aim at an ally (kit)
             // the espers' level-up bonuses BC's `e` randomizes (the kit's, from Worlds Collide's)
             PrKit.Ff6.SnesEsperBonus.Seed = () => BcMode ? BcSeeds.Active?.EsperBonus : null;
             PrKit.Ff6.SnesEsperBonus.Vanilla = () => BcMode ? BcSeeds.Active?.EsperBonusVanilla : null;

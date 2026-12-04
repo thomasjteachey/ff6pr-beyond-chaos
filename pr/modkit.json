@@ -21,7 +21,7 @@
       "name": "BeyondChaos",
       "game": "ff6",
       "title": "Beyond Chaos CE 6.1.3 for FINAL FANTASY VI Pixel Remaster",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "plugin": {
         "project": "plugin/BcPlugin",
         "files": [
