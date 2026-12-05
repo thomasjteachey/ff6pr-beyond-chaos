@@ -39,7 +39,6 @@ CORAL_KEYS = ("MSG_KEY_NAME_06", "MSG_KEY_INF_09")
 CORAL_LINES = ["E0943_00_540_a_02", "E0943_00_540_a_11", "E0948_00_541_a_01", "E0948_00_541_a_02",
                "E0948_00_541_a_03", "E0948_00_541_a_04"]
 STORY = "story_mes_en"
-START_LORES = 0x26F564, 140   # ED/F564: the Lores known at the start (24 bits) -> PR Lore abilities 140 + n
 ESPER_ALLOCATIONS = 0x3F858    # 27 little-endian character masks; BC's dancingmaduin
 # the auctioneer's announcement of each sale (story_mes_en), by the sale's vanilla PR content
 AUCTION_LINES = {287: "E0424_00_111_a_01", 288: "E1055_00_111_a_01", 291: "E0751_00_111_a_01", 300: "E0752_00_111_a_01"}
@@ -237,7 +236,7 @@ def apply(out, rom, vanilla, flags, log=print):
             auction_lines(out, sales)
             log(f"bc_data: auction sales {sales}")
     # the Lores known from the start (ED/F564, 24 bits): BC rerolls them with `o` or `supernatural`
-    # (randomizer.py:1557-1586); BcSkills teaches them to the Lore holders (in the PR, Strago starts with his own)
+    # (randomizer.py:1557-1586); BcSkills replaces vanilla's grants and teaches the seed's to Lore holders.
     on = set(flags.split())
     if any(w == "dancingmaduin" or w.startswith("dancingmaduin:") for w in on):
         import idmap as M
@@ -246,7 +245,8 @@ def apply(out, rom, vanilla, flags, log=print):
                                 for mask in [int.from_bytes(rom[ESPER_ALLOCATIONS + 2 * e:ESPER_ALLOCATIONS + 2 * e + 2], "little")]}
         log(f"bc_data: restricted {len(info['esper_equip'])} espers by dancingmaduin")
     if on & {"o", "supernatural"}:
-        info["start_lores"] = [START_LORES[1] + n for n in range(24) if rom[START_LORES[0] + n // 8] >> (n % 8) & 1]
+        import idmap as M
+        info["start_lores"] = [M.spell(slot) for slot in S.starting_lore_slots(rom)]
         log(f"bc_data: start lores {info['start_lores']}")
     moved = natural_moved(out)
     if moved:

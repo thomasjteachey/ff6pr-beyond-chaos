@@ -45,6 +45,7 @@ namespace BeyondChaos.PR
             StartSkills.Tag = SnesRages.Tag = SnesNaturalMagic.Tag = "[bc]";
             SnesRages.LearnRagesOnWin = () => On("o", "w");
             SnesRages.Apply(h, ownTriggers: true);
+            StartSkills.ApplyStartingLores(h, () => Plugin.BcMode ? BcSeeds.Active?.StartLores : null);
             Hooks.Patch(h, typeof(Last.Systems.BattleResultProvider), "Genelate", typeof(BcSkills), prefix: nameof(Result_Prefix));
             PrKit.Harness.Register("bcskills", _ => Check(),
                 "bcskills: BC's shared skills (o), rages after wins (o/w), lores and dances after wins (o): per character, what each set counts");
@@ -155,14 +156,15 @@ namespace BeyondChaos.PR
             if (s.NaturalMoved.Count > 0)
                 try { Natural(s.NaturalMoved); } catch (Exception e) { Hooks.WarnOnce("bc-natural", e); }
             bool o = On("o"), w = On("w");
-            if (!o && !w) return;
+            if (!o && !w && s.StartLores == null) return;
             try
             {
+                if (s.StartLores != null) StartSkills.Teach(StartSkills.Lore, s.StartLores, queue: false);
+                if (!o && !w) return;
                 var notes = new List<string>();
                 if (o)
                 {
                     int n = 0;
-                    if (s.StartLores.Count > 0) n += StartSkills.Teach(StartSkills.Lore, s.StartLores, queue: false);
                     n += ByHighestLevel();
                     if (n > 0) notes.Add($"{n} start lores / SwdTech / Blitz taught");
                 }
@@ -197,7 +199,7 @@ namespace BeyondChaos.PR
             });
             return $"bcskills: share {(On("o") ? "on" : "off")}, rages on wins {(On("o", "w") ? "on" : "off")}; wins {SnesRages.Wins}; " +
                    $"chars [{string.Join(" | ", chars)}]; sets [{string.Join("; ", shared)}]; " +
-                   $"last win: {LastWin}; last rages: {SnesRages.Last}; last sync: {LastSync}; start lores {s.StartLores.Count}; " +
+                   $"last win: {LastWin}; last rages: {SnesRages.Last}; last sync: {LastSync}; start lores {s.StartLores?.Count ?? 0}; " +
                    $"natural magic changed for [{string.Join(",", s.NaturalMoved)}]: {LastNatural}";
         }
     }

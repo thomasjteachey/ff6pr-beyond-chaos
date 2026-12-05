@@ -826,7 +826,6 @@ LEVEL_MOD = [0, 2, 5, -3]                # C0/A228: the char_props level modifie
 # each character props' level modifier type (ED/7CA0 + 22 * props + 0x15, bits 2-3): vanilla's, which BC keeps with
 # worringtriad (characterstats randomizes them only without it), so a ROM-free seed needs no ROM byte for it
 LEVEL_TYPES = [0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 2, 1, 1, 0, 3, 2, 1, 3, 1, 0, 0, 3, 0, 1, 1, 0, 0, 1, 2]
-START_LORES, LORE_BASE = 0x26F564, 140   # ED/F564: the Lores known at the start (24 bits); PR Lore abilities 140 + n
 SCRIPTS["worringtriad"] = [OPENING]
 
 
@@ -915,7 +914,9 @@ def wor_start(rom):
     out["airship"] = out["airship"] or any(i.name == "bit_set" and _bit(i) == 0x1B9 for i in ins)
     # the Lores known from the start (ED/F564, 24 bits: BC adds some at random with worringtriad), as PR abilities
     # (Lore 140 + n, Worlds Collide's mapping, wc_seed start_skills)
-    out["lores"] = [LORE_BASE + n for n in range(24) if rom[START_LORES + n // 8] >> (n % 8) & 1]
+    from ff6snes import starting_lore_slots
+    from idmap import spell
+    out["lores"] = [spell(slot) for slot in starting_lore_slots(rom)]
     return out
 
 

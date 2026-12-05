@@ -27,7 +27,7 @@ namespace BeyondChaos.PR
             public Dictionary<string, int[]> CommandWeapons = new Dictionary<string, int[]>();
             public Dictionary<int, int> AuctionItems = new Dictionary<int, int>();   // sale's vanilla content -> BC's (bc_data)
             public HashSet<int> NaturalMoved = new HashSet<int>();           // characters whose natural magic BC changed (bc_data)
-            public List<int> StartLores = new List<int>();                   // BC's starting Lores with o/supernatural (bc_data)
+            public List<int> StartLores;                   // BC's starting Lores with o/supernatural (bc_data)
             public Dictionary<int, Command> Commands = new Dictionary<int, Command>();   // BC's commands by PR command id
             public List<(string Title, string[] Lines)> Guide = new List<(string, string[])>();   // tools/bc_guide.py
             public int GuideMessages;                                        // the in-game guide's messages (sc_bc_guide; BcGuide)
@@ -108,7 +108,10 @@ namespace BeyondChaos.PR
             if (r.TryGetProperty("natural_moved", out var nm) && nm.ValueKind == JsonValueKind.Array)
                 foreach (var x in nm.EnumerateArray()) s.NaturalMoved.Add(x.GetInt32());
             if (r.TryGetProperty("start_lores", out var sl) && sl.ValueKind == JsonValueKind.Array)
+            {
+                s.StartLores = new List<int>();
                 foreach (var x in sl.EnumerateArray()) s.StartLores.Add(x.GetInt32());
+            }
             if (r.TryGetProperty("guide", out var guide) && guide.ValueKind == JsonValueKind.Array)
                 foreach (var g in guide.EnumerateArray())
                     s.Guide.Add((g.GetProperty("title").GetString(),
