@@ -32,6 +32,16 @@ added for BC's junction effects and the cave modes, more events counted; owners 
 
 ## Live progress (newest first)
 
+- 2026-12-10: **BC 0.1.8 (GitHub pre-release): Sort and rearrange Lores, Dances and Rages.** The kit's AbilitySort
+  (PrKit/Ff6/AbilitySort.cs, from BNW 0.26.85/0.26.87) gives the Abilities menu's Lore, Dance and Rage lists the Sort window
+  Magic has: ID, Alphabetical (the shown names), Learned, Custom, and for Lore MP up/down; battle lists read the same stored
+  order. Plugin.cs AbilitySorting(), deferred like the other kit features and only in BcMode. Kit pin bc-0.1.8-abilitysort
+  1d51531 = bc-0.1.7-feet 0572b6f + MenuKeys (the pin lacked it) + AbilitySort + its choices. Gate: ff6-mod
+  pr/build/batches/bc-ability-sort.json on the laptop with the exact zip, the Deck's BNW saves copied under BC's names
+  (build/save_sandbox/absort_{leap,thamasa}_BeyondChaos): Gau's Rages Alphabetical then Custom swap, Mog's Dances Custom swap,
+  Strago's Lores MP-descending then Custom swap, Magic keeps the game's own choices; all PASS (shots
+  build/shots/ability_sort_mods/bc_*). Zip = 0.1.7's + DLL 34e19aff (reports 0.1.8), SHA-256 ad67154b...c4d5e188.
+
 - 2026-11-26 (BC session from coordinator local_e699d13a; the user: "Yes, both"): **BC 0.1.1 released as a GitHub
   pre-release** ("Beyond Chaos 0.1.1 (preview)": the race modes Kefka @ Narshe and Dragon Hunt, Santa's battle speech,
   bc_log_pr.txt, port marks from the audit). Zip `build/dist/BeyondChaos-PR-0.1.1.zip` 44,323,613 bytes, SHA-256

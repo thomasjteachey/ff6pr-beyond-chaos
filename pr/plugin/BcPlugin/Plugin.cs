@@ -19,7 +19,7 @@ namespace BeyondChaos.PR
     public class Plugin : BasePlugin
     {
         public const string Guid = "ff6mod.beyondchaos";
-        public const string Version = "0.1.6";
+        public const string Version = "0.1.8";
         public const string ModFolder = "BeyondChaos";   // its Magicite folder and its data folder (BepInEx/BeyondChaos)
         internal static ManualLogSource L;
         internal static string Folder;
@@ -101,6 +101,7 @@ namespace BeyondChaos.PR
             Defer("autobattle", () => PrKit.Ff6.SnesAutobattle.Patch(harmony));
             Defer("auto targets", () => PrKit.Ff6.AutoTargets.Apply(harmony, "[bc]"));   // auto acts never aim at an ally (kit)
             Defer("throw recovery", () => PrKit.Ff6.ThrowRecovery.Apply(harmony, "[bc]"));   // a throw that cannot start finishes (kit)
+            if (BcMode) Defer("ability sort", () => AbilitySorting(harmony));
             // the espers' level-up bonuses BC's `e` randomizes (the kit's, from Worlds Collide's)
             PrKit.Ff6.SnesEsperBonus.Seed = () => BcMode ? BcSeeds.Active?.EsperBonus : null;
             PrKit.Ff6.SnesEsperBonus.Vanilla = () => BcMode ? BcSeeds.Active?.EsperBonusVanilla : null;
@@ -128,6 +129,19 @@ namespace BeyondChaos.PR
         // the start's later parts, one a frame from the first (BcRunner.Update)
         static readonly Queue<(string Name, Action Run)> Deferred = new Queue<(string, Action)>();
         internal static bool Started => Deferred.Count == 0;
+
+        // Sort / rearrange on the Abilities menu's Lore, Dance and Rage lists like Magic (kit AbilitySort), each with these
+        // choices (Name shows as Alphabetical); Lore adds MP up / down
+        static void AbilitySorting(HarmonyLib.Harmony h)
+        {
+            PrKit.Ff6.AbilitySort.Apply(h, PrKit.Ff6.AbilitySort.Lore, PrKit.Ff6.AbilitySort.Dance, PrKit.Ff6.AbilitySort.Rage);
+            var o = new[] { PrKit.Ff6.AbilitySort.Option.Id, PrKit.Ff6.AbilitySort.Option.Name, PrKit.Ff6.AbilitySort.Option.Learned,
+                            PrKit.Ff6.AbilitySort.Option.Custom };
+            PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Rage, o);
+            PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Dance, o);
+            PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Lore, o[0], o[1], o[2], o[3],
+                PrKit.Ff6.AbilitySort.Option.MpAscending, PrKit.Ff6.AbilitySort.Option.MpDescending);
+        }
 
         static void Defer(string name, Action run) => Deferred.Enqueue((name, run));
 
