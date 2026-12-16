@@ -132,6 +132,7 @@ def port_in_process(rom, name, log):
         import profiles
         prof = profiles.Profile()
         prof.rom, prof.mod_name = rom, name
+        prof.rom_dialogue = False    # BC's text comes from its own tools, not the porter's ROM dialogue step
         prof.snes_ai = True          # monsters run BC's own SNES scripts in the plugin (the kit's SnesAiHost)
         prof.sprite_identity = "pointer"   # a monster's sprite by its graphics pointer (ROM-free: no graphics)
         prof.monster_names = True    # BC's monster and boss names (c with m, y) onto the PR's (port_names)
