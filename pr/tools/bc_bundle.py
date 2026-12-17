@@ -131,6 +131,9 @@ def art(gen, assets):
 
 # pr/data files of other mods (their tools aren't in the bundle, but a shared tool may name them)
 OTHER_DATA = ("ted_", "tedition", "_bnw", "snes_event_ted_", "wc_base")
+# the kinds of pr/data file a bundled tool may read: tables, and the menu font's text table (vwf.tbl: the kit's
+# ability descriptions decode with it; without it every seed's port failed in BC 0.1.13's first zip)
+DATA_KINDS = (".json", ".tbl")
 
 
 def data_files(gen):
@@ -146,9 +149,9 @@ def data_files(gen):
     sources = {f: os.path.join(folder, f) for folder in folders for f in os.listdir(folder)}
     taken = []
     for f in sorted(sources):
-        if not f.endswith(".json") or any(x in f for x in OTHER_DATA):
+        if not f.endswith(DATA_KINDS) or any(x in f for x in OTHER_DATA):
             continue
-        quoted = r"""["'/\\]""" + re.escape(f) + r"""["']|["']""" + re.escape(f[:-5]) + r"""["']"""
+        quoted = r"""["'/\\]""" + re.escape(f) + r"""["']|["']""" + re.escape(os.path.splitext(f)[0]) + r"""["']"""
         if re.search(quoted, text):
             shutil.copy2(sources[f], os.path.join(gen, "data", f))
             taken.append(f)
