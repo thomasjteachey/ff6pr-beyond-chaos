@@ -831,6 +831,15 @@ class BcRomFree(unittest.TestCase):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
 
 
+class BcRomFreeRegions(unittest.TestCase):
+    def test_the_natural_magic_compares_are_whole(self):
+        """The game's own check of who learns the natural-magic lists (C0/A182: CMP #0, BEQ, CMP #6, BEQ), which the
+        kit's natural_learners reads in BC's output: two bytes short, a seed whose options leave natural magic alone
+        took Celes's from her (found 2026-12-24)."""
+        import bc_basedata
+        self.assertTrue(any(s <= 0xA182 and e >= 0xA18A for s, e, _ in bc_basedata.load_regions()))
+
+
 @unittest.skipUnless(os.environ.get("BC_PARITY_TEST") == "1",
                      "BC_PARITY_TEST=1 makes a seed on the ROM and ROM-free and compares them (~3 min)")
 class BcRomFreeParity(unittest.TestCase):
