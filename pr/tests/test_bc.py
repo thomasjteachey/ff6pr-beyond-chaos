@@ -210,6 +210,16 @@ class BcParity(unittest.TestCase):
         os.replace(tmp, self.CACHE)
 
 
+class Bundle(unittest.TestCase):
+    """What a player's zip carries (tools/bc_bundle.py)."""
+
+    def test_the_settings_file_names_no_folder_of_this_pc(self):
+        import bc_bundle
+        got = bc_bundle.bc_config("[Version]\ncore = CE-6.1.3\n\n[Settings]\ninput_path = C:\\Users\\someone\\a 100%.sfc\n")
+        self.assertIn("core = CE-6.1.3", got)
+        self.assertNotIn("someone", got)
+
+
 class BcGuideInGame(unittest.TestCase):
     """The seed's guide in the game's message window (tools/bc_guide.py; BcPlugin/BcGuide.cs starts it)."""
 

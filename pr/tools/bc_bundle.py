@@ -99,14 +99,28 @@ def bc_source(dst, assets):
             break
 
 
+def bc_config(text):
+    """BC's config.ini for a player's machine: its versions, not the folders it was last used with on this PC (BC reads
+    those only to ask for a ROM; without the file it writes one as it starts)."""
+    import configparser
+    import io
+    c = configparser.ConfigParser()
+    c.read_string(text)
+    c.remove_section("Settings")
+    out = io.StringIO()
+    c.write(out)
+    return out.getvalue()
+
+
 def bc_home(dst, assets):
     """The folder BC works in (bc_run.HOME): the release's custom/ and remonsterate/, BC's config.ini."""
     import bc_run
     home = os.path.abspath(bc_run.HOME)
     os.makedirs(dst, exist_ok=True)
-    for f in ("config.ini",):
-        if os.path.exists(os.path.join(home, f)):
-            shutil.copy2(os.path.join(home, f), os.path.join(dst, f))
+    if os.path.exists(os.path.join(home, "config.ini")):
+        with open(os.path.join(home, "config.ini"), encoding="utf-8") as f, \
+                open(os.path.join(dst, "config.ini"), "w", encoding="utf-8") as g:
+            g.write(bc_config(f.read()))
     for d in ("custom", "remonsterate"):      # (not our caches there: bc_remon's, made on each machine)
         GB.copytree(os.path.join(home, d), os.path.join(dst, d), skip_dirs={"__pycache__"},
                     skip_files=[".image_sizes.json*", ".prepared_images.pickle*"])
