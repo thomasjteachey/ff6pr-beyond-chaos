@@ -21,12 +21,23 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 15% | 1.80 | the three cave modes, `d` with morefanatical, strangejourney's other doors, the race modes' real endings |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 35% | 4.20 | the three cave modes, strangejourney's other doors, the race modes' real endings |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **81.1 = 62.4%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **83.5 = 64.2%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-24 (workstream `tower`): **Kefka's Tower and the Fanatics' Tower as BC builds them** (`d`, `morefanatical`, the
+  dirk). `tools/bc_tower.py` records which room BC copies onto which unused map number and which doors it joins; the
+  kit's `room_clones.py` makes the rooms from the player's own files on map ids 644 on, and points the towers' doors at
+  them. Each room has BC's battles, chests, monster boxes, song and Warp rule. `tests/test_bc_tower.py` walks five seeds
+  on the game's collision against BC's own table of joined doors.
+  - The two tower rooms that had "leaked" battles (PR maps 549 and 570) are right to have them: BC gives random battles
+    to SNES maps 337 and 411 with `d`. What was wrong: battles of a map number BC reused went to the room that had it.
+  - Narshe with `d`: the school's guard is the airship's healer, as BC takes the school's rooms.
+  - `d` with `strangejourney`: BC's door shuffle starts from the game's own doors and undoes the tower. Here too.
+  - A seed can bring files the baseline doesn't have; the plugin deletes them when the seed goes.
+  - In game: batch `bc-tower` (made by `tests/bc_tower_batch.py`), waiting for the laptop.
 - 2026-12-24 (workstream `base` of the finishing plan): **the fixes that never left the workshop are in, and the audit
   lives here.** From the workshop's 2026-11-28 to 12-03 work: `levelcap`'s EXP split and next level, Umaro's menu and
   airship unequip, the Blizzard Orb's Storm swap, the Bushido gauge's speed, equip abilities past the first slot, the
@@ -224,7 +235,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 
 Beyond Chaos (CE 6.1.3, MIT, github.com/FF6BeyondChaos/BeyondChaosRandomizer) as a mod of its own,
 played like WC: seeds and flags chosen in the game, made in seconds, applied without a restart.
-Normal mode first; ancientcave / speedcave / racecave and `d` (random final dungeon) later.
+Normal mode first; ancientcave / speedcave / racecave later.
 Separate from WC and BNW (own plugin `plugin/BcPlugin`, own Magicite folder `BeyondChaos`, own data
 folder `BepInEx/BeyondChaos`, own saves `ModSaves "BeyondChaos"`, own repo pinned to the kit).
 
