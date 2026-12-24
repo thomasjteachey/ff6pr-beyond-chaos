@@ -236,6 +236,12 @@ folder `BepInEx/BeyondChaos`, own saves `ModSaves "BeyondChaos"`, own repo pinne
   ROM byte for byte, 14-16 s on the PC with the ROM. **A seed number gives BC's exe's game**: BC
   reseeds (`seed + counter`) before each stage, so a ROM-free stand-in only has to keep its own
   stage's draws.
+- **The exe's own seed** (what `test_bc.BcParity` and 15 of `test_bc_battle`'s tests compare with; without it they skip):
+  `build/beyond-chaos/Beyond Chaos CE 6.1.3 (New Player) 9859608359.sfc` and its `.txt`, beside `pr/`, never in git. To
+  make it: a folder with a copy of the release's `custom/`, and in it
+  `beyondchaos_console.exe "source=<vanilla .sfc>" "destination=<folder>" "seed=CE-6.1.3|normal|<New Player's flags, as in
+  BC's config.py>|9859608359"` with a few line ends on its input (35 s); rename what it writes. Remade 2026-12-24: equal
+  byte for byte.
 - **Generator** (`tools/bc_run.py`, `bc_seed.py`): BC's `randomize()` in process on buffers, then
   the shared porter, into a seed folder of full tables + text + changed files (as `wc_seed.py`,
   `wc_live.py`). ROM-free next (as WC: `bc_basedata.py` traces what BC reads, ships the ROM's

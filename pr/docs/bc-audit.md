@@ -349,7 +349,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | Feature | Status | Evidence / Note |
 |---|---|---|
 | The seed string `version\|mode\|flags\|seed` | ported | bc_run.py:50, bc_seed.json `seed_string` |
-| A seed gives the same game as BC's exe | ported | test_bc `test_source_makes_the_exes_rom`, `test_new_player_seed_is_the_same`; bc_parity.py ROM-free. Offline only. |
+| A seed gives the same game as BC's exe | ported | test_bc `test_source_makes_the_exes_rom`, `test_new_player_seed_is_the_same`; bc_parity.py ROM-free. Offline only; run again on branch `base` 2026-12-24 (6 MB equal byte for byte). |
 | Seeds made in game, applied live, saves keep their seed | tested | bcgen lines "check: 164/164 rows as the seed's, 555/555 files in place" |
 | Sharing: seed number, flag string copy and paste | ported | PrKit/Seeds/SeedScreen.cs:368-381; bc.md:170 reports the screen's in-game self-test, but there's no log for it in build/test_logs |
 | BC's spoiler log ("game guide": chests, Colosseum, shops, monsters, rages...) | partial | Written to the seed folder as bc_log.txt (bc_seed.py:281-282), but not shown in game. Since 2026-11-26 also as bc_log_pr.txt in the PR's names (`tools/bc_spoiler.py`: every SNES item, spell/skill and esper name matched by id to the seed's PR name; monster names kept; tests `BcSpoiler`). |
