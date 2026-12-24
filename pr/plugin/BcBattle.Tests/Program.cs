@@ -62,6 +62,9 @@ static class Program
         Check(BcBattleRules.FirstWeighted(new float[] { 0, 3, 5 }) == 1 && BcBattleRules.FirstWeighted(new float[] { 0, 0 }) == -1, "norng picks the first entry with weight");
         Check(BcBattleRules.VigorBoost(40) == 60 && BcBattleRules.VigorBoost(41) == 61 && BcBattleRules.VigorBoost(200) == 255, "Vigor +50%, capped");
         Check(BcBattleRules.AddStat(120, 10, 128) == 128 && BcBattleRules.AddStat(5, -10) == 0 && BcBattleRules.AddStat(50, 7) == 57, "a hidden relic's stat");
+        // absorb 4, no effect 3, half 2, weak 1, none 0; the game's own kinds (5, 401-403) stay
+        Check(BcBattleRules.ElementAnswer(1, 4) == 4 && BcBattleRules.ElementAnswer(3, 2) == 3 && BcBattleRules.ElementAnswer(0, 1) == 1
+              && BcBattleRules.ElementAnswer(401, 4) == 401 && BcBattleRules.ElementAnswer(2, 5) == 5, "a hidden relic's element beside the gear's");
         Check(BcBattleRules.CurseCounter(9, 10) == 255, "cursepower: the 10th battle (9 counted) uncurses");
         Check(BcBattleRules.CurseCounter(8, 10) == 8, "cursepower: the 9th (8 counted) doesn't");
         Check(BcBattleRules.CurseCounter(40, 0) == 40 && BcBattleRules.CurseCounter(40, 256) == 40, "cursepower off: the PR's own count");

@@ -73,6 +73,7 @@ namespace BeyondChaos.PR
         {
             BcCodes.Patch(h);
             BcItems.Patch(h);
+            BcItemEffects.Patch(h);
             BcWeaponSpecials.Patch(h);
         }
 
@@ -81,6 +82,8 @@ namespace BeyondChaos.PR
             if (PrKit.Ff6.UmaroEquipment.RetryWhenReady())
                 Kit.Info($"[bc] Umaro's equipment, again: {PrKit.Ff6.UmaroEquipment.State}");
             BcItems.Update();
+            BcItemEffects.Update();
+            PrKit.Ff6.SnesColiseum.Update();    // no running from the Colosseum, but with fightclub
             BcWeaponSpecials.Update();
             BcEquipAnything.Update();
             BcNoRng.Update();

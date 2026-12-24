@@ -11,11 +11,11 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
 | bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 73% | 11.00 | the opening's colours, saved flag sets |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 69% | 17.33 | Tintinabar and the other item-id relics, the Rename Card, dance terrain, monsters in event gifts, the engine bug probes |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 79% | 19.64 | dance terrain, monsters in event gifts, in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
-| bc-04 Item specials: procs, breaks, relic bits | 6 | 57% | 3.43 | Tools (collateraldamage), relic bits (masseffect), specials the porter can't map (darkworld) |
+| bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
 | bc-05 Names and explanations in the PR's own words | 4 | 54% | 2.16 | original names in menus, the party gear screen, the esper menu, `save_check` |
-| bc-06 Small codes that are plugin code | 8 | 70% | 5.63 | dearestmolulu's every-step battles, mementomori, equipanything, removeflashing, slowerbg |
+| bc-06 Small codes that are plugin code | 8 | 74% | 5.91 | removeflashing, slowerbg, in-game checks |
 | bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
 | bc-07 Light events | 8 | 87% | 6.93 | Ralse's look, the demon chocobo, in-game checks |
 | bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
@@ -23,7 +23,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 15% | 1.80 | the three cave modes, `d` with morefanatical, strangejourney's other doors, the race modes' real endings |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **81.1 = 62.4%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **85.1 = 65.4%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
@@ -42,6 +42,20 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
     on top of BC's AI. Seeds carry the battle scripts now (Worlds Collide had the same gap).
   - The next seed didn't undo rooms this one had given random battles (the `map` table).
   - Found, not fixed: BC may put a monster in eight event gifts (audit gap 39).
+- 2026-12-24 (workstream `items`): **every item effect Beyond Chaos moves goes with its item**, and audit gaps 6, 16, 19,
+  21 and 24 are closed.
+  - The remaster decides 27 relic effects by the item's id. The kit's `Ff6/ItemTables.cs` now takes a list a tool writes
+    (`tools/item_tables.py`: which SNES item bit each of the game's lists stands for) and answers with the seed's items,
+    also where the id is a number inside the game's code. BNW and Worlds Collide keep their own lists on the same class.
+  - Three effects the game has nowhere are the kit's `Ff6/SnesItemEffects.cs`: evade at random, Reflect at Near Fatal, a
+    critical hit for 28-35 MP.
+  - The Rename Card (m + t + q) gets an equipment row of its own (`item_identity="changed"`), so the porters change every
+    chest, shop, drop and gift that has it. Tools and scrolls that cast a spell get a hidden row to cast it from.
+  - Gear that teaches spells taught nothing in a seed: the kit's `EquipmentSpellLearning` was never switched on.
+  - `mementomori`: elements were claimed but never hooked; item effects, spells taught and the Status line are new.
+  - Monsters' special attacks: the 31 monsters the remaster gives none of their own, and Image, Frozen and Life 3
+    (`port_specials`).
+  - The engine bugs `b` fixes were each read in the remaster's code: it has none of them.
 - 2026-12-11 to 12-24: releases **0.1.11** (a boss's hand-off to the monsters it brings in keeps the battle going),
   **0.1.12** (worn Regen heals), **0.1.13** and **0.1.14** (kit main; monster spells bounce off Reflect), **0.1.15**
   (desperation conditions), **0.1.16** and **0.1.17** (kit main 38ce2dc, then 8382213), and the offline audit
@@ -521,6 +535,6 @@ here):
   the BC screen): sketch (an SNES memory-corruption glitch), relicmyhat (the PR's equipment and shop screens already do
   it), tastetherainbow (SNES aura palette cycling), removeflashing (SNES animation-script bytes; the PR's effects are its
   own, as with WC's left-out battle flashes), and `b`'s SNES-only fixes (the random-table shuffle, X-Zone/Runic hide, Imp
-  skimp, Gogo portrait, item-return buffer, Flyaway, death abuse; `b`'s data parts are carried). equipanything is "partly" (2026-11-20, bc-battle's BcEquipAnything: in a BC game with the code, head, body and relic
-  armor can be held in a hand, as the PR's shields are; left out: consumables in a hand (the PR's equip lists hold only
-  weapons and armor), "anyone may hold it" (the PR's job check doesn't know the slot), an armor read as a weapon). Re-homed: morefanatical to the `d` row, thescenarionottaken to its own row, espercutegf to bc-junction.
+  skimp, Gogo portrait, item-return buffer, Flyaway, death abuse, Allergic Dog, stacking immunities, Banon's Life 3: each read
+  in the PR's code 2026-12-24, the audit's (e2) rows; `b`'s data parts are carried). equipanything is "partly" (bc-battle's BcEquipAnything: in a BC game with the code any weapon, armor or relic can be
+  held in a hand, by anyone; left out: consumables, since a PR equip slot holds a weapon or an armor row). Re-homed: morefanatical to the `d` row, thescenarionottaken to its own row, espercutegf to bc-junction.

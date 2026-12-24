@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**67.0% by feature and 62.4% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**70.6% by feature and 65.4% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -44,14 +44,14 @@ though those three are `partial` anyway. The weighted figure below is also given
 
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
-| b fix_exploits | Bug and exploit fixes: shuffles the random table, Setzer's slots (with w), Vanish/Doom, Evade/MBlock, X-Zone, Imp Skimp, Allergic Dog, Flyaway, death abuse, Gogo's portrait, item-return buffer; with f it also changes the encounter rates | partial | BC:randomizer.py:2173-2189, :5606-5607, :5957-5961; slots and encounter rates through the porter and `BcCodes.cs:93-127` | Vanish/Doom and Evade are n/a because the PR already fixes them (docs/engine.md:28, :51). Not checked in the PR, only called SNES-only in bc.md: X-Zone, Imp Skimp, Flyaway, death abuse, Gogo's portrait, the item-return buffer. Missing: Allergic Dog (a relic's own Float takes Interceptor away, BC:patches.py:13). |
+| b fix_exploits | Bug and exploit fixes: shuffles the random table, Setzer's slots (with w), Vanish/Doom, Evade/MBlock, X-Zone, Imp Skimp, Allergic Dog, Flyaway, death abuse, Gogo's portrait, item-return buffer; with f it also changes the encounter rates | ported | BC:randomizer.py:2173-2189, :5606-5607, :5957-5961; slots and encounter rates through the porter and `BcCodes.cs:93-127`; item 19 checked in the remaster's code, `bc.items.dog` | Vanish/Doom and Evade are n/a because the PR already fixes them (docs/engine.md:28, :51). Not the PR's bugs either, each read in its code (rows of (e2)): X-Zone, Imp Skimp, Flyaway, death abuse, Gogo's portrait, the item-return buffer, stacking immunities, Allergic Dog. |
 | c random_palettes_and_names | New character palettes, monster palettes and shapes (with m), new names, dungeon/town and world-map palettes | partial | `bc_sprites.py`, `bc_monsters.py:252-262`, porter `character_names`/`monster_names` (bc_seed.py:137-138) | Missing: the map palettes (BC:randomizer.py:5918-5921 `manage_colorize_dungeons`, which also does the World of Ruin and esper world at :3566-3567). No port code; `bc_basedata.py:133,146` only ships those palettes as BC's input. |
 | d random_final_dungeon | Kefka's Tower rebuilt from shuffled rooms (`towerrandomizer`), plus the secret dirk item | missing | none (bc.md:25 "later") | In 6 of the 7 presets. BC still writes its tower data into the seed, and what the porter makes of it is unchecked. |
 | e random_espers | Esper spells and level-up bonuses; a new "LV + 50%" bonus; the Ragnarok event | tested | porter (esper learning rows), `seed_info.py` and the kit's `Ff6/SnesEsperBonus.cs`, `bc_gifts.py`; logs/20261202-195243_bc-shared-hooks.harness.txt "ok: code 7, level 3 -> 2 (wanted 2)", "ok: code 8, level 3 -> 4 (wanted 4), EXP 305" | Exercised: BC's two new level-up bonuses (code 7 is LV -1, code 8 is LV +50%). A seed's own spell lists and the Ragnarok event ran offline only. |
 | f random_formations | Formations, formation sets, hidden formations, dragons; encounter rates (with b) | ported | porter, `bc_battle.py:27-30` (encounter rules), `BcCodes.cs:93-127` | No in-game line exercised a seed's formations. The harness forced battles by id. |
 | g random_dances | Dance steps, dance names, dance backgrounds | partial | port_dances (steps), `bc_data.py` `dance_names` (names), `bc_data.py` `dance_backgrounds` (BC's background-to-dance table, 2026-11-24), `bc_codes.py:21` | The backgrounds BC gives another dance (Colosseum and Thamasa) reach the PR's learning rows (offline test). Missing: BC's random terrain for each dance (the battle background a dance shows, BC:randomizer.py:4750-). |
 | h random_final_party | The final battle's three parties at random | tested | `plugin/BcPlugin/BcEvents.cs:183-221` | bc-ev-A's "final parties: 3 9 2 1 \| 4 5 7 6 \| 10" came from the harness's `bcfinalparty`, which calls RandomFinalParty() directly. The game's own hook (OrganizeLastBattleParty) wasn't exercised, and `battle 436` crashed in EncountBoss. Tested through the game's own menu: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-hmenu, sc_e_1003_3's パーティ編成：ラストバトル then "final battle's parties at random (h): 6 2 12 9 | 1 5 7 3 |" (2026-11-21). |
-| i random_items | New item stats, elements, spells cast and taught, breaks and procs, specials; throwable weapons; Tintinabar unhardcoded; extended breaks; auto-equip | partial | `bc_items.py:336-422`, `BcItems.cs`; in game: logs/20261121-010252_bc-data "[bc] Runic/Bushido weapons: runic: 51 -> 90; bushido: 28 -> 90"; build/test_logs/20261121-053947_bc-data-2@laptop.log:176-177 "PASS bc.data.weapons: runic: the seed's 90 weapons" (bc-data-2, laptop: the Runic/Bushido weapon lists tested) | Missing: BC's Tintinabar unhardcode (BC:itemrandomizer.py:1319); relic effects the PR keys on an item's id (Tintinnabulum, Sprint Shoes, Moogle Charm, Charm Bangle), when BC moves them (the kit's `Ff6/ItemTables.cs` already moves the first three's ids for BNW and WC); `sprint_shoes_break`, `modify_auto_equip` and `buy_owned_breakable_tools` (see (e2)). |
+| i random_items | New item stats, elements, spells cast and taught, breaks and procs, specials; throwable weapons; Tintinabar unhardcoded; extended breaks; auto-equip | ported | `bc_items.py:336-422`, `BcItems.cs`; in game: logs/20261121-010252_bc-data "[bc] Runic/Bushido weapons: runic: 51 -> 90; bushido: 28 -> 90"; build/test_logs/20261121-053947_bc-data-2@laptop.log:176-177 "PASS bc.data.weapons: runic: the seed's 90 weapons" (bc-data-2, laptop: the Runic/Bushido weapon lists tested); relic effects: `bc_items.py id_effects`, `BcItemEffects.cs`, the kit's `Ff6/ItemTables.cs`, `Ff6/SnesItemEffects.cs`, `tools/item_tables.py`; test_bc_battle.ItemEffects | Every relic effect follows the item BC gave it to: the 27 the PR keys on an item's id (step healing, dash, encounters, x2 EXP and gil, steal, the Gauntlet, MP criticals, ...) through the kit's item tables, and the three the PR has nowhere (evade at random, Reflect at Near Fatal, the dearer MP critical). Gear BC made teach spells teaches them. The Tools and scrolls that cast do it from the battle Item list. Worn Stop, Sleep and Near Fatal are given once at battle start, as on the SNES. One small difference: gear with the Merit Award's effect opens the PR's own list of heavy gear. |
 | j randomize_forest | The Phantom Forest's exits shuffled; the forced trip to the healing spring removed | tested | `bc_events.py:364`; logs/20261121-025657_bc-ev-A: "bcev: ... map 353 cell 17,11" after `warp 351 2; press up` | |
 | k random_clock | Zozo's clock answer and the townsfolk's hints | tested | `bc_events.py:632`; bc-ev-A: "[bc] events: call BC:log zozo clock solved" | |
 | l random_blitz | New Blitz inputs | ported | `bc_codes.py:101`, `PrKit/Ff6/SnesBlitzInputs.cs` | The in-game self-test says "mapping not learned yet (no seed with `l` asked)". No preset has `l`: until 2026-12-24 a player's generator lacked the table its lengths come from and drew shorter inputs than BC's (tools/bc_basedata.py `EXTRA`; now equal, `bc_parity.py --codes`). |
@@ -121,18 +121,18 @@ though those three are `partial` anyway. The weighted figure below is also given
 
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
-| collateraldamage | Every item breaks; Fight and Item only; enemies use items | partial | bc_items.py:352, BcItems.cs:43 | Tools not done yet (bc_flags_export.py:106). |
+| collateraldamage | Every item breaks; Fight and Item only; enemies use items | ported | bc_items.py `equipment` (twins), `BcItemEffects.cs`, the kit's `Ff6/BattleItemCasts.cs`; test_bc_battle `test_a_tool_and_a_scroll_that_cast` | Tools and scrolls too: used from the Item list they cast BC's spell (a hidden armor row carries it; one is used up when BC says so), and Edgar's Tools command still uses them as Tools. |
 | cursepower | Battles needed to uncurse the Cursed Shield | ported | `bc_codes.py:138`, `BcCodes.cs:184-227` | |
 | dancelessons | Dances never stumble | ported | `bc_codes.py:21` | |
 | dancingmaduin | Each esper can only be equipped by certain characters | tested | `bc_data.py` (`esper_equip` from BC's 27 allocation masks), `BcEspers.cs` (SetMagicStone guard; the Magicite list greys the others out); logs/20261124-225917_bc-esper-bonuses-and-restrictions.log "ok: 1 denied esper 62" | The Paladin Shield's spell and the equip masks are carried. The greyed list was captured (build/shots/bc/magicite_3.png, bc-magicite-shot, 2026-11-25); the party screen's esper slot uses the same guard. In the Advanced and Chaotic presets. (Updated 2026-11-26.) |
-| darkworld | Hard mode (with m) | partial | bc_items.py:447, BcItems.cs:20 | Specials the porter can't map (notes/bc-battle-spec-items.md:303). The port's status gives no gap list. |
+| darkworld | Hard mode (with m) | ported | bc_items.py `rerise_monsters`, BcItems.cs; the kit's `port_specials.py` (`rom_battle_bits`: `specials`); test_porter_items.SpecialBytes | Every special attack BC can roll is built from its byte: also for the 31 monsters the PR gives no special of their own (they fell back to Fight), and Image, Frozen and Life 3, which came out as another status or not at all. Without their status, but with the hit: Dance and Rage (one monster or so in a darkworld seed) and Morph, which the PR reads from the target's own command or gauge; Near Fatal (it follows HP) and Chanting (a pose) do nothing on the SNES either; Magitek, Hidden and Interceptor come up once in a thousand rolls. |
 | easymodo | Monsters have 1 HP | ported | BC writes the monster data (randomizer.py:6199-6210); porter | |
-| electricboogaloo | Items can break for almost any skill | partial | bc_flags_export.py:107 | Skills that aren't magic as item spells are "to check". |
+| electricboogaloo | Items can break for almost any skill | ported | bc_items.py `break_copy`; test_bc_battle `test_a_spell_that_is_no_magic` | A Bushido technique, a Lore or an enemy's own skill as an item's spell: a copy of the skill's row that costs nothing and can't be reflected, as with magic. |
 | expboost | EXP multiplier | ported | BC writes the monsters' EXP; porter (bc.md:331-332) | |
 | gpboost | Gil multiplier | ported | same | |
 | lessfanatical | No forced Magic command in Fanatics' Tower | tested | bc-ev-A "battle 172 ... tower status on 0 of 3 players" | |
 | madworld | Tierless: monsters and shops anywhere | ported | BC's own draws; porter | |
-| masseffect | More rogue effects on equipment | partial | bc_flags_export.py:89 | As with `i`, the relic bits and statuses not carried. |
+| masseffect | More rogue effects on equipment | ported | as `i`; the kit's `tools/item_tables.py EFFECTS` and `UNCODED` | Every relic bit and worn status BC can set is carried: in the two seeds measured (Chaotic, Race Insane) none the port lists is left without its effect. |
 | mpboost | AP (magic points) multiplier | ported | the formations' AP; porter | |
 | nobreaks | No item breaks | ported | `bc_items.py` destroy_rate | |
 | norng | Battle random rolls removed | tested | selftest-2: "codes: norng: ok: GetRand(100) 0, ..." (`BcCodes.cs:229`) | QA-flagged run. BC's `fix_norng_npcs` (randomizer.py:4380) is n/a: BcNoRng only affects battles, so field NPCs still wander. |
@@ -148,8 +148,8 @@ though those three are `partial` anyway. The weighted figure below is also given
 |---|---|---|---|---|
 | bsiab | Unbalanced monster boxes | ported | porter chests, `seed_info.monster_chests` (bc_seed.py:419), PrKit ChestBattles | |
 | cursedencounters | 16 encounters per zone | ported | BC's formation sets (randomizer.py:6134-6135); porter | |
-| dearestmolulu | No random encounters | partial | `BcCodes.cs:89-91`, bc_flags_export.py:108 | Missing: the Moogle Charm's battle on every step. |
-| fightclub | Colosseum rewards hidden; you can run | partial | bc_seed.py:416-418, BcData.cs:10 | Missing: running from Colosseum fights. |
+| dearestmolulu | No random encounters | ported | `BcCodes.cs` (`BcEncounters`), `BcItemEffects.cs`; test_bc_battle `test_moved_relic_effects` | The Moogle Charm's row of BC's rate table (a battle every step) is used for whoever wears an item with that effect; the game's own test, which would stop every battle, is quiet. |
+| fightclub | Colosseum rewards hidden; you can run | ported | bc_seed.py, BcData.cs (`CanRun`), the kit's `Ff6/SnesColiseum.cs` | The PR lets the party run from any match and keeps the wager. That is now this code's alone: without it a BC seed's matches can't be run from, as on the SNES (C2/5BEF). |
 | mimetime | Gogo hides in the World of Ruin, disguised | tested | `bc_events.py:1229` | In game (bc-ev-D): "sc_bc_gogo_4e didn't start". Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-gogo, sc_bc_gogo_4e in South Figaro's back room (map 224): "ScenarioFlag4 2 = 1", Gogo (13) in the party (2026-11-21). |
 | morefanatical | A harder Fanatics' Tower (inside `d`) | missing | bc_flags_export.py:137 ("later") | Comes with `d`. In the Advanced preset. |
 | nomiabs | No monster boxes | ported | porter | |
@@ -169,7 +169,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | cap_type | Random or Chaos caps | ported | BC rolls them; `bc_codes.py:126` reads back the caps | bc_flags.json says "no". |
 | cap_min | Lowest cap | ported | same | |
 | cap_max | Highest cap | ported | same | |
-| mementomori | Innate relics | partial | `BcCodes.cs:606-746`; selftest-2 "mementomori: ok" | In: the seed's innate relic with its stats and statuses. Missing: relic effects the PR keys on an item's id, spells the relic teaches, the Status screen's line. |
+| mementomori | Innate relics | ported | `BcCodes.cs` (`BcMementoMori`), `BcItemEffects.cs`, `BcMementoLine.cs`; selftest-2 "mementomori: ok" (stats and statuses) | The innate relic's stats, statuses, elements, item-id effects and the spells it teaches, and its name on the Status screen above the class. |
 | metronome | Everyone has R-Chaos | ported | `bc_commands.py:256`, `BcCommands.cs:42` | |
 | naturalmagic | Espers and equipment teach no spells | ported | BC data (randomizer.py:6212-6225); porter | bc_flags.json says "partly" without naming a gap. |
 | naturalstats | No esper stat bonuses | ported | SnesEsperBonus (Plugin.cs:103-106) | |
@@ -185,7 +185,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
 | airship | Airship after Narshe and from chocobo stables | tested | `bc_events.py:934`; logs/20261121-042253_bc-ev-save.harness.txt 04:40:05-09: "menu answered 0 (script sc_chocobo_20071_1)", then "map 1 cell 84,34" (the stable's call lands the airship on the world map) | The stable path is tested; the Narshe/collapse placements aren't run. BC's forced Locke/Celes menus aren't carried (notes/bc-events.md:13). |
-| equipanything | Anything can be equipped in a hand | partial | `BcCodes.cs:819-`; selftest-2 "a helmet fits a hand" | Missing: consumables in a hand, and "anyone may hold it". |
+| equipanything | Anything can be equipped in a hand | partial | `BcCodes.cs` (`BcEquipAnything`); selftest-2 "a helmet fits a hand"; `bc.items.hands` | In: any weapon, armor or relic in a hand, for anyone. Left, for good: consumables. A PR equip slot holds a weapon or an armor row, and an `item` row has none of their columns (power, evasion, wear groups), so a Potion in a hand would have nothing to give. |
 | sketch | Keeps the Sketch glitch | n/a | bc_flags_export.py:132 | Holds: the PR has no Sketch memory bug. |
 
 **Experimental**
@@ -238,13 +238,13 @@ The Note column counts the preset's flags that aren't fully carried.
 
 | Feature | Maps to BC's flags | Status | Evidence | Note (flags not fully carried) |
 |---|---|---|---|---|
-| New Player | yes | tested | bc-art "bcgen 9859608359 normal New Player: ... made in 74.5 s" | Left out: p, slowerbg. Partial: b, c, g, i, o, alasdraco. |
-| Intermediate Player | yes | tested | bc-art-2b "bcgen 1234567890 normal Intermediate Player" | Missing: d. Left out: p, slowerbg. Partial: b c g i o u alasdraco electricboogaloo. |
-| Advanced Player | yes | ported | bc_flags.json presets | Missing: d, morefanatical. Partial: as Intermediate, plus dancingmaduin and mementomori. |
-| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Missing: d, thescenarionottaken. Partial: 12 flags, including dancingmaduin, masseffect, supernatural, mementomori. |
-| Race Easy | yes | ported | | Missing: d. Partial: b c g i o. |
-| Race Medium | yes | ported | | Missing: d. Partial: b c g i o u electricboogaloo. |
-| Race Insane | yes | ported | | Missing: d. Partial: as Race Medium, plus darkworld and mementomori. |
+| New Player | yes | tested | bc-art "bcgen 9859608359 normal New Player: ... made in 74.5 s" | Left out: p, slowerbg. Partial: c, g, t, alasdraco. |
+| Intermediate Player | yes | tested | bc-art-2b "bcgen 1234567890 normal Intermediate Player" | Missing: d. Left out: p, slowerbg. Partial: c, g, t, alasdraco. |
+| Advanced Player | yes | ported | bc_flags.json presets | Missing: d, morefanatical. Left out: p, slowerbg. Partial: c, g, t, alasdraco. |
+| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Missing: d, thescenarionottaken. Left out: p, slowerbg. Partial: c, g, t, alasdraco. |
+| Race Easy | yes | ported | | Missing: d. Left out: p, slowerbg. Partial: c, g, t. |
+| Race Medium | yes | ported | | Missing: d. Left out: p, slowerbg. Partial: c, g, t. |
+| Race Insane | yes | ported | | Missing: d. Left out: p, slowerbg. Partial: c, g, t. |
 
 ### (e) Steps BC runs on every seed (counted)
 
@@ -268,8 +268,8 @@ The Note column counts the preset's flags that aren't fully carried.
 | Poem | `randomize_poem`: a random poem (dialogue 0x9FC) | ported | `bc_events.py` `always_texts` (BC's pick recorded in `prepare`; the PR's E0735_00_475_a_01, its own page code), test_bc_events `test_always_on_texts_in_the_prs_lines` | Not run in game. (2026-11-21, bc-events) |
 | Passwords | `randomize_passwords`: the Returner passwords line (0xE0) | ported | `bc_events.py` `always_texts` (the three choices E0075_00_060_c_01..03), same test | Not run in game. (2026-11-21, bc-events) |
 | Namingway | A renaming NPC on both airships | ported | `bc_events.py` `namingway` (an NPC in Map_20171_1 and Map_20391_1's entity_default, script table rows 9212-9213, "Rename lead character?" -> the leader's own naming call), test `test_namingway_on_both_airships` | Not run in game. The PR has no other way to rename a character. (2026-11-21, bc-events) |
-| Stacking immunities fix | Assassin's fix | missing | BC:patches.py:2328, randomizer.py:6261 | Nobody checked whether the PR has this SNES bug. |
-| Banon's Life 3 | `banon_life3` | missing | BC:patches.py:40, randomizer.py:6262 | Nobody checked whether the PR has this SNES bug. |
+| Stacking immunities fix | Assassin's fix | n/a | BC:patches.py:2328, randomizer.py:6261; the PR's `PlayerCharacterParameter.ConfirmedResistanceCondtionList` | Not the PR's bug: on the SNES a second item with the same immunity takes it away again (C2/2918); the PR adds up the lists of everything worn. |
+| Banon's Life 3 | `banon_life3` | n/a | BC:patches.py:40; the PR's `ConditionUtility.IsGameOverByUnit`, `BattleController.IsWaitReraise` | Not the PR's bug: Banon's rule asks IsGameOverByUnit, which answers no while the unit holds Reraise (condition type 602), and the battle waits for it to act. |
 | Party gear screen | `improved_party_gear`: original slot name and equipped esper | missing | BC:patches.py:1028, randomizer.py:6263 | |
 | Mastered espers | `mastered_espers`: a star on fully learned espers (with dancingmaduin, who may equip) | n/a | BC:patches.py:264, randomizer.py:6264 | The PR does this itself: its Magicite list draws its own gold star after an esper whose spells the character has all learned (seen 2026-11-26, build/shots/bc/mastered_star.png from bc-race-3's bc-mastered-star: Ramuh and Kirin starred right after their spells were taught). A star of ours (tried that night) only doubled it and was taken out. dancingmaduin's "who may equip" is the greyed list (`BcEspers.cs`). |
 | Y equips relics | `y_equip_relics` when relicmyhat is off | n/a | BC:randomizer.py:6291-6294 | The PR's equip screen already covers relics. |
@@ -284,16 +284,16 @@ The Note column counts the preset's flags that aren't fully carried.
 | manage_rng (random table shuffle) | b | n/a | The PR's RNG isn't a table. |
 | randomize_slots | b with w | ported | porter (bc.md:15 "Slots") |
 | vanish_doom, evade_mblock | b | n/a | docs/engine.md:51, :28 (the PR fixed both) |
-| fix_xzone, imp_skimp, fix_flyaway, death_abuse, fix_gogo_portrait, item_return_buffer_fix | b | n/a (by bc.md:374-375) | Asserted, not checked in the PR. |
-| allergic_dog | b | missing | BC:patches.py:13 |
+| fix_xzone, imp_skimp, fix_flyaway, death_abuse, fix_gogo_portrait, item_return_buffer_fix | b | n/a | Read in the PR's code. X-Zone: `DejongConditionFunction` hides its target when the status lands, so a Runic catch or a miss never hides anyone. Death abuse: a lost battle fades to the title or the load screen, and nothing of it is kept. Flyaway: BC takes one command out of a shared event subroutine (CA/CBAD, 3A: the party may walk while the event still runs); a PR script holds the controls until it ends, and has no such command. Imp Skimp (C1/2F7F), Gogo's portrait (C3/5F51) and the item-return buffer (C1/12D5): the SNES's battle graphics, menu and RAM code, which the PR doesn't run. |
+| allergic_dog | b | n/a | BC:patches.py:13. On the SNES gear that floats its wearer rewrites the status byte Interceptor shares (C3/91C4). In the PR Interceptor is a status of its own (condition 52) that only KO and Petrify suspend, and worn statuses are kept in a list apart. Probe `bc.items.dog`. |
 | manage_encounter_rate (Moogle Charm nerf, high-rate dungeons) | b with f, or dearestmolulu | ported | `bc_battle.py:27`, BcEncounters |
 | Veldt formations (BC's formations and sets, which Gau's Leap and the Veldt draw from) | f, m | partial | port_veldt (kit; fixed 2026-11-21: test_porter_items.VeldtFlags). The PR holds 400 Veldt entries (BeastFieldEncount.TableElementMaxSize): vanilla's first, then BC's by ID; BC's beyond that are dropped. New Player 9859608359: 400 kept, 108 dropped (0x190 up), max flag_index 399. On the SNES BC also leaves the "not on the Veldt" bit clear for Vargas's formation (BC's own data, so the port is faithful to carry it); Vargas's party 436 was among the dropped here, so its EncountBoss no longer overruns the save's Veldt flags (the in-game crash bc-events found). |
-| unhardcode_tintinabar | i | missing | BC:itemrandomizer.py:1319. The kit's `Ff6/ItemTables.cs` has the PR side (the item id its step healing reads). |
+| unhardcode_tintinabar | i | ported | BC:itemrandomizer.py:1319; bc_items.py `STEP_HEAL` (byte 12 bit 7), the kit's ItemTables (both places the PR heals per step); test_bc_battle `test_moved_relic_effects` |
 | extend_item_breaks (including the Life break fix) | i | ported | bc_items.py (extend_item_breaks referenced) |
-| sprint_shoes_break | i | missing | BC:patches.py:463 (also makes the Rename Card usable in battle) |
-| modify_auto_equip (Selective Reequip) | i | missing | BC:randomizer.py:2480-2524. Nobody checked whether the PR's Optimize already behaves this way. |
-| buy_owned_breakable_tools | i | missing | BC:shoprandomizer.py:179 |
-| Secret item: the Rename Card becomes equipment | m + t + q | missing | BC:randomizer.py:5643-5677. idmap.py:33-34 maps it to the PR's consumable item 24, where equipment stats can't go. In 5 presets. |
+| sprint_shoes_break | i | ported | BC:patches.py:463 (C2/273D: slots 230 and 231 cast their spell in battle like the gear before them); bc_items.py `equipment` does that for every slot; test_bc_battle `test_sprint_shoes_that_break` |
+| modify_auto_equip (Selective Reequip) | i | ported | BC:randomizer.py:2480-2524; the PR re-equips when the old or new relic is in its own list (Gauntlet, Genji Glove, Merit Award): the kit's ItemTables (`optimize`) puts BC's items there. The PR also does it when both have the effect, where BC doesn't. |
+| buy_owned_breakable_tools | i | n/a | BC:shoprandomizer.py:179. The PR has no "one of each Tool" rule to lift: `ShopUtility.CanBuy` only compares the owned count with 99, and every product row's purchase_limit is 0. |
+| Secret item: the Rename Card becomes equipment | m + t + q | ported | BC:randomizer.py:5643-5677; the kit's `item_identity` "changed": slot 231 gets a weapon or armor row of its own (stats, name, battle pictures of the item BC copied), and every chest, shop, drop, steal and gift that has it gives that row; test_bc_battle `test_the_rename_card_as_a_weapon` |
 | Secret item: the dirk | d (or the caves) with m + t + q | missing | BC:randomizer.py:5629-5642 |
 | screw_tutorial_bosses (Vargas, TunnelArmr, Ultros) | m / o / w | ported | data and AI (snes_ai) |
 | house_hint | m or f | ported | `bc_events.py` `always_texts` (N002_C00_201_04_01; BC's skill in the PR's name) |
@@ -388,11 +388,11 @@ The Note column counts the preset's flags that aren't fully carried.
 <!-- figures:features -->
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
-| (a) flags | 23 | 9 | 6 | 5 | 1 | 1 | 1 | 15.8/22 = 71.8% |
-| (b) codes (excluding the caves) | 94 | 15 | 53 | 18 | 2 | 2 | 4 | 64.6/90 = 71.8% |
+| (a) flags | 23 | 9 | 8 | 3 | 1 | 1 | 1 | 16.6/22 = 75.5% |
+| (b) codes (excluding the caves) | 94 | 15 | 60 | 11 | 2 | 2 | 4 | 67.4/90 = 74.9% |
 | (c) modes | 6 | 1 | 0 | 2 | 3 | 0 | 0 | 1.8/6 = 30.0% |
-| (e) always-on steps | 26 | 3 | 8 | 2 | 7 | 0 | 6 | 10.2/20 = 51.0% |
-| **Total** | **149** | 28 | 67 | 27 | 13 | 3 | 11 | **92.4/138 = 67.0%** |
+| (e) always-on steps | 26 | 3 | 8 | 2 | 5 | 0 | 8 | 10.2/18 = 56.7% |
+| **Total** | **149** | 28 | 76 | 18 | 11 | 3 | 13 | **96.0/136 = 70.6%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -406,20 +406,15 @@ numbers are the first audit's; one that is gone is done.
 | # | Id | Left to do (rows) | Where | Size |
 |---|---|---|---|---|
 | 4 | tower | `d`, `morefanatical`, the dirk secret item: Kefka's Tower remap (~23 rooms in spare map ids) and BC's checkpoints, the Fanatics' Tower's part. `d` is in 6 of the 7 presets. Until then a `d` seed's rebuilt rooms leak into the game's own tower: the porter gives two of its rooms the battles BC put in the SNES maps it reused (337 and 411: PR maps 549 and 570 in seed 4242424242). | new bc_tower.py, the kit's map tools | L |
-| 6 | items | The Rename Card as equipment (m + t + q; in 5 presets): BC's stats on a spare armor or weapon id, in place of the game's item 24 where it's found or given | bc_items.py, the kit's item tables | M |
 | 9 | visuals | `c`'s map palettes: dungeons, towns, the World of Ruin, the esper world | new bc_maps step, the kit's recolouring | M-L |
 | 11 | events-ui | Namingway: code and offline test in; his naming screen was never opened in game | bc_events.py | S (in game) |
 | 12 | events-ui | The opening's random colours (the seed display is in) | BcPlugin | S |
 | 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
 | 14 | doors | `strangejourney`: count the destinations again with today's door index, the doors not rewired, the ~119 split by story version, the first in-game run; the events BC skips with it (its tables/skipevents.txt "Strange" lines): a player's seed keeps the Fanatics' Tower's magic-only rule, which BC drops (CC/5173; a seed made with the ROM drops it, `bc_parity.py --codes`) | bc_entrances.py, BcEntrances.cs, BcDoorRules.cs | M |
 | 15 | junctions | The 34 partial effects; Caller's esper switching; `description_disruption`; a seed whose own effects fire in game | BcJunction*.cs | M-L |
-| 16 | items | `i`: Tintinabar's step healing, Sprint Shoes and Moogle Charm when BC moves them (smaller than it was: the kit's `Ff6/ItemTables.cs` moves these ids already), Charm Bangle, `sprint_shoes_break`, `modify_auto_equip` (Selective Reequip), `buy_owned_breakable_tools` | bc_items.py, BcItems.cs | M |
 | 17 | visuals | `g`: each dance's own terrain | bc_data.py, the kit's dance hook | S |
-| 19 | items | `b`: Allergic Dog; one probe each for the bugs called SNES-only: X-Zone, Imp Skimp, Flyaway, death abuse, Gogo's portrait, item-return buffer, stacking immunities, Banon's Life 3 | harness, the kit's Ff6 level for a real one | S each |
 | 20 | ingame | `levelcap`: the EXP split in a battle, the Status screen at the cap | batch `bc-base-recovered` | S |
-| 21 | items | `mementomori`: item-id relic effects (as 16), spells the relic teaches, the Status screen's line | BcCodes.cs | S-M |
 | 23 | ingame | `u` / `q`: Umaro's menu and airship unequip on the kit's code; a Blizzard Orb cast | batch `bc-base-recovered` | S |
-| 24 | items | dearestmolulu (a battle every step with the Moogle Charm: as 16), fightclub (running from the Colosseum), collateraldamage (Tools), electricboogaloo (item spells that aren't magic), masseffect (relic bits), darkworld (specials the porter can't map), equipanything (consumables and "anyone" in a hand) | BcCodes.cs, BcItems.cs, bc_items.py | S each |
 | 25 | visuals | `alasdraco`: Ralse's look, the thrown prop's art | bc_sprites.py, bc_events.py | S-M |
 | 26 | visuals | `halloween`: the demon chocobo | bc_sprites.py | S |
 | 28 | events-ui | Each character's original name on the party and Status screens | BcPlugin | S |
@@ -433,9 +428,10 @@ numbers are the first audit's; one that is gone is done.
 | 37 | events-ui | katn's and dragonhunt's real ending (the staff roll, sc_e_1031_1..) in place of our end screen; dragonhunt's `dragon=` extras (robber and ship flags) | bc_events.py | M |
 | 39 | events-ui | **New.** `t`: a monster in the box of the Sealed Gate's and Owzer's paintings' eight event gifts (BC's command 6F: the line, then the battle); now the game's own gift stays | bc_gifts.py, the kit's ChestBattles.cs | S-M |
 
-Done since the first audit: 1, 2, 3, 5, 7, 8, 10, 18, 22, 27, 31, 38 (techniques that follow the command, bingoboingo, the
+Done since the first audit: 1, 2, 3, 5, 6, 7, 8, 10, 16, 18, 19, 21, 22, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
 exported statuses, dancingmaduin, katn and dragonhunt, window colours, Dance and Rage descriptions, the esper bonuses,
-supernatural, the always-on texts, the auction, Gau's auto-recruit).
+supernatural, the always-on texts, the auction, Gau's auto-recruit; workstream `items`, 2026-12-24: the Rename Card, item-id
+effects, the engine bug probes, mementomori, the small item codes).
 
 The first audit's section 4 (disagreements between it, bc_flags.json and bc.md) is settled: both now take their statuses
 and figures from here.
@@ -449,11 +445,11 @@ the effort each area takes.
 | Area | Weight | Rows | tested | ported | partial | missing | left out | n/a | Score | Points |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bc-01 Seeds in game | 15 | 4 | 1 | 1 | 1 | 0 | 0 | 1 | 2.2/3 = 73.3% | 11.00 |
-| bc-02 Randomized data | 25 | 32 | 6 | 16 | 5 | 3 | 0 | 2 | 20.8/30 = 69.3% | 17.33 |
+| bc-02 Randomized data | 25 | 32 | 6 | 19 | 2 | 1 | 0 | 4 | 22.0/28 = 78.6% | 19.64 |
 | bc-03 Custom commands | 12 | 8 | 2 | 6 | 0 | 0 | 0 | 0 | 6.8/8 = 85.0% | 10.20 |
-| bc-04 Item specials | 6 | 7 | 0 | 3 | 4 | 0 | 0 | 0 | 4.0/7 = 57.1% | 3.43 |
+| bc-04 Item specials | 6 | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 5.6/7 = 80.0% | 4.80 |
 | bc-05 Names and explanations | 4 | 12 | 1 | 5 | 1 | 3 | 0 | 2 | 5.4/10 = 54.0% | 2.16 |
-| bc-06 Small codes | 8 | 28 | 3 | 15 | 3 | 0 | 2 | 5 | 16.2/23 = 70.4% | 5.63 |
+| bc-06 Small codes | 8 | 28 | 3 | 17 | 1 | 0 | 2 | 5 | 17.0/23 = 73.9% | 5.91 |
 | bc-07 Light events | 8 | 19 | 10 | 6 | 2 | 0 | 0 | 1 | 15.6/18 = 86.7% | 6.93 |
 | bc-08 Sprites | 10 | 21 | 4 | 14 | 1 | 1 | 1 | 0 | 15.6/21 = 74.3% | 7.43 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
@@ -461,7 +457,7 @@ the effort each area takes.
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 0 | 3 | 5 | 0 | 0 | 1.2/8 = 15.0% | 1.80 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **81.1/130 = 62.4%** |
+| **Total** | **130** | **149** | | | | | | | | **85.1/130 = 65.4%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots

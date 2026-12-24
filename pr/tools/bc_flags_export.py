@@ -93,7 +93,7 @@ PORT_NOTE = {
     "relicmyhat": "The Pixel Remaster's equipment and shop screens already work this way.",
     "tastetherainbow": "SNES status-aura palette cycling; the Pixel Remaster draws status effects its own way.",
     "removeflashing": "Edits SNES animation scripts; the Pixel Remaster's effects are its own.",
-    "equipanything": "Armor and relics can be held in a hand, as a shield is; items that aren't equipment can't (the game's equip lists hold only weapons and armor).",
+    "equipanything": "Any weapon, armor or relic can be held in a hand, by anyone; items that aren't equipment can't (the game's equip slots hold only weapons and armor).",
     "morefanatical": "Later in this port (with the random final dungeon).",
     "thescenarionottaken": "Later in this port (Divergent paths).",
 }

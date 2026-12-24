@@ -226,7 +226,8 @@ MEMENTO_RELIC = 0x4B8F3       # C4/B8E4 + $11 x id: `C9 id D0 0D AD xx 1E 29 bit
 
 def mementomori(on, out, rom, spoiler, log):
     """`mementomori` (BC's draws: how many characters, who, which relics; read back from the stubs it writes): each
-    chosen character's invisible 7th relic, {PR character status id: {"armor", "content", "snes"}}."""
+    chosen character's invisible 7th relic, {PR character status id: {"armor", "content", "snes"}}. The plugin counts it as
+    worn everywhere: BcMementoMori (stats, statuses, elements), BcItemEffects (effects by item id, spells taught)."""
     import ff6snes as S
     import idmap as M
     d = S.rom_bytes(rom)

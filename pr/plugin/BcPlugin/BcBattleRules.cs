@@ -87,6 +87,10 @@ namespace BeyondChaos.PR
         // a hidden relic's (mementomori) stat added to the PR's, kept in 0..max
         public static int AddStat(int stat, int bonus, int max = 255) => Math.Max(0, Math.Min(max, stat + bonus));
 
+        // two answers to one element (ResistanceAttributeType): the one the SNES reaches first (C2/0BD3: absorb 4, no
+        // effect 3, half 2, weak 1); the game's own special kinds (5, 401-403) stay
+        public static int ElementAnswer(int a, int b) => a > 4 ? a : b > 4 ? b : Math.Max(a, b);
+
         // cursepower: the Cursed Shield's battle counter (the PR uncurses at 256) moved so this battle uncurses it
         // when it reaches BC's goal; else unchanged
         public static int CurseCounter(int counter, int goal) => goal > 0 && goal < 256 && counter + 1 >= goal && counter < 255 ? 255 : counter;

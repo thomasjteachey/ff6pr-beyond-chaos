@@ -122,6 +122,13 @@ class port_lock:
         return False
 
 
+def weapon_animation(rom, slot):
+    """A weapon's 8 battle animation bytes in BC's ROM: vanilla's table, and BC's own for the slots past the weapons
+    (itemrandomizer.py write_stats: F0/4700)."""
+    at = 0x2CE408 + 8 * slot if slot < 93 else 0x304700 + 8 * (slot - 93)
+    return bytes(rom.data[at:at + 8]).ljust(8, b"\0")
+
+
 def port_in_process(rom, name, log):
     """port.py's main in this process, BC's output in memory (ff6snes.MEMORY)."""
     import contextlib
@@ -139,6 +146,11 @@ def port_in_process(rom, name, log):
         prof.character_names = True  # BC's names for the 14 characters (c, makeover) onto MSG_CHAR_NAME_* (port_names)
         prof.guest_commands = True   # BC's `o` gives the guests (Ghosts, Moogles ...) commands too
         prof.metamorph_monsters = True   # BC re-rolls each monster's metamorph set and odds (port_procs)
+        prof.rom_battle_bits = frozenset({"specials"})   # mutate_special keeps to vanilla's meanings (port_specials)
+        # an item BC put in a slot of another kind (m + t + q: a weapon or shield in the Rename Card's) gets a row of its
+        # own, looking like the vanilla item its battle pictures are of
+        prof.item_identity = "changed"
+        prof.weapon_animation = weapon_animation
         # the menus' help (audit gap #10): each Dance lists its steps and each Rage its two attacks (port_dances; no
         # words of BC's own: {} = every Rage described from its abilities), as BC's menus show them
         prof.dance_descriptions = True
