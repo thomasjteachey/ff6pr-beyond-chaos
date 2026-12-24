@@ -78,12 +78,14 @@ namespace BeyondChaos.PR
 
         internal static void Update()
         {
+            if (PrKit.Ff6.UmaroEquipment.RetryWhenReady())
+                Kit.Info($"[bc] Umaro's equipment, again: {PrKit.Ff6.UmaroEquipment.State}");
             BcItems.Update();
             BcWeaponSpecials.Update();
             BcEquipAnything.Update();
             BcNoRng.Update();
             BcPlaysItself.Update();
-            BcMagicNumbers.Update();
+            PrKit.Ff6.SnesMpNumbers.Update();   // MP damage / healing digits' colours
         }
     }
 }

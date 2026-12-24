@@ -87,8 +87,6 @@ class BcFlags(unittest.TestCase):
         a status changes by editing the audit's row and re-exporting (tools/bc_flags_export.py), never by an
         override in the exporter."""
         import bc_flags_export as E
-        if not os.path.exists(E.AUDIT):
-            self.skipTest("no docs/bc-audit.md (the public repo)")
         audit = E.audit_ports(set(self.doc["flags"]))
         self.assertGreaterEqual(len(audit), 110, "the audit's flag tables didn't parse")
         self.assertEqual(sorted(set(self.doc["flags"]) - set(audit)), [], "flags the audit has no row for")
@@ -98,6 +96,16 @@ class BcFlags(unittest.TestCase):
         self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "partly"))
         src = open(E.__file__, encoding="utf-8").read()
         self.assertNotRegex(src, r"port_of\.update\(", "a hard-coded port override in bc_flags_export.py")
+
+    def test_audit_figures_are_its_rows(self):
+        """The totals of docs/bc-audit.md and docs/bc.md are counted from the audit's rows, never typed."""
+        import bc_audit_doc as D
+        with open(D.DOC, encoding="utf-8") as f:
+            audit = f.read()
+        with open(D.STATUS, encoding="utf-8") as f:
+            status = f.read()
+        self.assertEqual(D.written(audit), audit, "run tools/bc_audit_doc.py --write")
+        self.assertEqual(D.status(status, audit), status, "run tools/bc_audit_doc.py --write")
 
     def test_screen_strings_read_by_bcs_parser(self):
         if not os.path.exists(CASES):
@@ -200,6 +208,16 @@ class BcParity(unittest.TestCase):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"fp": self.inputs_fp(), "when": time.strftime("%Y-%m-%d %H:%M")}, f)
         os.replace(tmp, self.CACHE)
+
+
+class Bundle(unittest.TestCase):
+    """What a player's zip carries (tools/bc_bundle.py)."""
+
+    def test_the_settings_file_names_no_folder_of_this_pc(self):
+        import bc_bundle
+        got = bc_bundle.bc_config("[Version]\ncore = CE-6.1.3\n\n[Settings]\ninput_path = C:\\Users\\someone\\a 100%.sfc\n")
+        self.assertIn("core = CE-6.1.3", got)
+        self.assertNotIn("someone", got)
 
 
 class BcGuideInGame(unittest.TestCase):
@@ -439,6 +457,66 @@ class BcDataSteps(unittest.TestCase):
         self.assertEqual(n, len(moved))
         self.assertTrue(all(r["content_id"] == "497" for r in after.values() if r["value1"] in ("29", "31")))
         self.assertEqual(self.D.dance_backgrounds(self.out, bytes(vanilla), bytes(vanilla)), 0)   # nothing changed
+
+    def _tables(self, *names):
+        import prdata as P
+        for n in names:
+            t = P.Table(n)
+            path = os.path.join(self.out, *self.L.MASTER_PATH.split("/"), n + ".csv")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(t.to_csv(t.rows.keys()))
+
+    def _table(self, name):
+        import prdata as P
+        with open(os.path.join(self.out, *self.L.MASTER_PATH.split("/"), name + ".csv"), encoding="utf-8", newline="") as f:
+            return P.Table(name, f.read())
+
+    def test_blizzard_orb_casts_bcs_spell(self):
+        """u (audit gap #23): C2/1710's `LDA #spell` (BC's pick in place of Storm, $54) -> ability 199, Umaro's Blizzard
+        Orb act, takes that spell's row and name but stays Umaro's (type 622, no MP, nothing blocking it)."""
+        import bc_codes as C
+        import idmap as M
+        self._tables("ability", "content")
+        rom = bytearray(C.STORM_SPELL + 2)
+        rom[C.STORM_SPELL], rom[C.STORM_SPELL + 1] = 0xA9, 0x54
+        self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "u", log=lambda m: None))      # Storm: unchanged
+        rom[C.STORM_SPELL + 1] = 0x02                                                        # SNES Bolt
+        self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "b c", log=lambda m: None))    # no u: unchanged
+        before = self._table("ability")
+        res = C.blizzard_orb(self.out, bytes(rom), "b u", log=lambda m: None)
+        pr = M.spell(0x02)
+        self.assertEqual(res, {"spell": 2, "ability": pr})
+        ab, ct = self._table("ability"), self._table("content")
+        orb, src, old = ab[C.UMARO_STORM], before[pr], before[C.UMARO_STORM]
+        for k in ("standard_value", "attribute_id", "battle_function_group_id", "battle_effect_asset_id", "renge_id"):
+            self.assertEqual(orb[k], src[k], k)
+        for k in ("type_id", "use_value", "condition_group_id", "sort_id", "ability_wait"):
+            self.assertEqual(orb[k], old[k], k)
+        names = {r["type_value"]: r["mes_id_name"] for r in ct.rows.values() if r["type_id"] == "4"}
+        self.assertEqual(names[str(C.UMARO_STORM)], names[str(pr)])
+
+    def test_rage_order_is_alphabetical(self):
+        """#10: every seed's Rage list in the alphabetical order of the seed's names (BC's manage_reorder_rages),
+        the same sort_id values handed out again."""
+        import bc_codes as C
+        import seed_live
+        self._tables("ability", "content")
+        src = os.path.join(PR, "vanilla", *seed_live.MESSAGE_PATH.split("/"), "system_en.txt")
+        shutil.copy(src, os.path.join(self.msg, "system_en.txt"))
+        before = self._table("ability")
+        C.rage_order({"ability": before, "content": self._table("content")}, lambda m: None, self.out)
+        rages = [a for a, r in before.rows.items() if r["type_id"] == str(C.RAGE_ABILITY_TYPE)]
+        self.assertGreater(len(rages), 200)
+        import re
+        with open(src, encoding="utf-8") as f:
+            msg = dict(line.rstrip("\r\n").split("\t", 1) for line in f if "\t" in line)
+        name = {int(r["type_value"]): re.sub(r"<[^>]+>", "", msg.get(r["mes_id_name"], "")).strip().lower()
+                for r in self._table("content").rows.values() if r["type_id"] == "4"}
+        listed = sorted(rages, key=lambda a: int(before[a]["sort_id"]))
+        self.assertEqual([name.get(a, "") for a in listed], sorted(name.get(a, "") for a in rages))
+        self.assertEqual(sorted(int(before[a]["sort_id"]) for a in rages),
+                         sorted(int(self._table("ability")[a]["sort_id"]) for a in rages))
 
     def test_coral_name_title_cases_capitals(self):
         import ff6snes as S
@@ -751,6 +829,15 @@ class BcRomFree(unittest.TestCase):
 
     def test_load_is_the_roms_size(self):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
+
+
+class BcRomFreeRegions(unittest.TestCase):
+    def test_the_natural_magic_compares_are_whole(self):
+        """The game's own check of who learns the natural-magic lists (C0/A182: CMP #0, BEQ, CMP #6, BEQ), which the
+        kit's natural_learners reads in BC's output: two bytes short, a seed whose options leave natural magic alone
+        took Celes's from her (found 2026-12-24)."""
+        import bc_basedata
+        self.assertTrue(any(s <= 0xA182 and e >= 0xA18A for s, e, _ in bc_basedata.load_regions()))
 
 
 @unittest.skipUnless(os.environ.get("BC_PARITY_TEST") == "1",

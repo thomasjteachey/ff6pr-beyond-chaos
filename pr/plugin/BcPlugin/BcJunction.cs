@@ -389,23 +389,13 @@ namespace BeyondChaos.PR
         {
             var items = new List<int>();
             if (m == null || !(monsterSteal || monsterDrop)) return items;
-            if (monsterSteal && !Stolen(enemy))
+            if (monsterSteal && !StealRecord.Taken(enemy, m))
                 foreach (int c in new[] { m.StealContentId1, m.StealContentId2, m.StealContentId3, m.StealContentId4 })
                     if (c > 0) items.Add(c);
             if (monsterDrop)
                 foreach (int c in new[] { m.DropContentId1, m.DropContentId2, m.DropContentId3, m.DropContentId4, m.DropContentId5, m.DropContentId6, m.DropContentId7, m.DropContentId8 })
                     if (c > 0) items.Add(c);
             return items;
-        }
-
-        static bool Stolen(BattleEnemyData enemy)
-        {
-            try
-            {
-                var plug = BattlePlugManager.Instance()?.BattleStealItemPlug;
-                return enemy != null && plug != null && plug.StealCountMaxByMonster(enemy.UniqueId, 1);
-            }
-            catch { return false; }
         }
 
         // BC's jun-checker: the unit has the effect, and no Junction Jammer roll stops it

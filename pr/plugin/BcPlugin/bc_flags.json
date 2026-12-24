@@ -153,14 +153,14 @@
    "label": "Random final dungeon",
    "code": "d",
    "help": "Randomize final dungeon.",
-   "port": "no",
+   "port": "yes",
    "type": "bool"
   },
   "e": {
    "label": "Random espers",
    "code": "e",
    "help": "Randomize esper spells and levelup bonuses.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "f": {
@@ -233,7 +233,7 @@
    "label": "Shuffle commands",
    "code": "o",
    "help": "Shuffle characters' in-battle commands.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "p": {
@@ -268,14 +268,14 @@
    "label": "Random treasure, shops and drops",
    "code": "t",
    "help": "Randomize treasure including chests, colosseum, shops, and enemy drops.",
-   "port": "yes",
+   "port": "partly",
    "type": "bool"
   },
   "u": {
    "label": "Umaro's berserk for someone",
    "code": "u",
    "help": "Umaro risk. (Random character will be berserk)",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "w": {
@@ -934,7 +934,7 @@
    "label": "Harder Fanatics' Tower",
    "code": "morefanatical",
    "help": "Later in this port (with the random final dungeon).  Fanatic's Tower is even more confusing than usual.",
-   "port": "no",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "ancientcave"
@@ -1051,7 +1051,7 @@
    "label": "Level cap",
    "code": "levelcap",
    "help": "Set a maximum level for your characters. Toggle on to reveal additional options.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "children": [
     "cap_type",
