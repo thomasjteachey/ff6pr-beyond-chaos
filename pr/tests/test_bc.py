@@ -625,6 +625,51 @@ class BcGifts(unittest.TestCase):
         tag = [m["operands"]["sValues"][:2] for m in self.script("sc_e_0769_1")["Mnemonics"] if m["mnemonic"] == "Tag"]
         self.assertEqual(tag, [["ITEM_N", self.G.name_key(207)]])
 
+    BOXES = {0xB30E5: "sc_e_0450", 0xB3103: "sc_e_0451", 0xB3121: "sc_e_0452", 0xB313F: "sc_e_0453",
+             0xB4A84: "sc_e_0767_1", 0xB4AC4: "sc_e_0768_1", 0xB4B03: "sc_e_0769_1", 0xB4B42: "sc_e_0770_1"}
+
+    def test_a_monster_in_a_gifts_box(self):
+        """BC's command 6F in the Sealed Gate's and Owzer's eight: the line, nothing given, the box marked opened as the
+        game's own gift marks it, then the battle, last."""
+        import pr_script as S
+        import script_machine as W
+        asked = {}
+
+        def boxes(packs, maps):
+            asked.update(packs=packs, maps=maps)
+            return {p: 1000 + n for n, p in enumerate(sorted(packs))}
+        items = [{"pointer": p, "after": {"type": 0x20, "contents": 40 + n}} for n, p in enumerate(self.BOXES)]
+        written, done = self.G.apply(self.out, items, "t", log=lambda m: None, boxes=boxes)
+        self.assertEqual((len(written), len(done)), (8, 8))
+        self.assertEqual(asked["packs"], {f"{p:05X}": 40 + n for n, p in enumerate(self.BOXES)})
+        for ptr, name in self.BOXES.items():
+            with self.subTest(name):
+                party = 1000 + sorted(asked["packs"]).index(f"{ptr:05X}")
+                self.assertEqual(asked["maps"][f"{ptr:05X}"], S.rel(name).split("/")[-2])
+                runs = []
+                for sc in (S.load(name), self.script(name)):
+                    run = W.Run(sc, W.State())
+                    self.assertEqual(run.end, ("Exit",))
+                    runs.append([(mn, list(iv), list(sv)) for _, mn, iv, sv in run.trace
+                                 if mn not in ("Nop", "Jump", "Call", "Return", "Exit")])
+                van, ours = runs
+                self.assertIn("GetItem", [d[0] for d in van])
+                self.assertNotIn("GetItem", [d[0] for d in ours])
+                self.assertEqual((ours[-1][0], ours[-1][1][:1]), ("EncountBoss", [party]))
+                self.assertEqual([d for d in ours if d[0] == "SetFlag"], [d for d in van if d[0] == "SetFlag"])
+                self.assertTrue([d for d in ours if d[0] == "SetFlag"])
+                said = [[d[2][0] for d in r if d[0] == "Msg"] for r in runs]
+                self.assertEqual(said[1], said[0][:-1] + [self.G.BOX_LINE])
+        import seed_live
+        self.assertIn("onster", seed_live.full_messages(name="story_mes_en")[0][self.G.BOX_LINE])
+
+    def test_a_monster_without_a_battle_keeps_the_games_gift(self):
+        said = []
+        items = [{"pointer": 0xB313F, "after": {"type": 0x20, "contents": 40}}]
+        for boxes in (None, lambda packs, maps: {}):
+            self.assertEqual(self.G.apply(self.out, items, "t", log=said.append, boxes=boxes), ([], {}))
+        self.assertEqual(len(said), 2)
+
     def test_another_steps_script_without_the_give_is_passed_by(self):
         import pr_script as S
         sc = S.load("sc_e_0238")

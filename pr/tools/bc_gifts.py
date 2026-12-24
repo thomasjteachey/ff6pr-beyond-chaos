@@ -13,9 +13,12 @@ seed folder when another step wrote them (bc_events: notawaiter's cut scenes car
 script with no vanilla give left is passed by), else vanilla's; bc_live puts every script here in the baseline.
 
 Not here: the opening's two Sleeping Bags (CA/A00A, CA/A00C: the PR's opening gives none), the text BC shows
-with gifts the PR gives silently (Kohlingen's six, the Ragnarok sword, the Masamune, the Auto Crossbow), and a monster
-in the box: BC may put one (its event command 6F: "Monster-in-a-box!", then the battle) in the Sealed Gate's and
-Owzer's paintings' four each, and here those keep the game's own gift.
+with gifts the PR gives silently (Kohlingen's six, the Ragnarok sword, the Masamune, the Auto Crossbow).
+
+BC may put a monster in the box of eight gifts, the Sealed Gate's four and Owzer's paintings' four (its event command
+6F: "Monster-in-a-box!", then the battle of that chest content). Here the script says the game's own line for it and,
+once it has marked the box opened, starts the battle, which the kit's box resolver picks as it does for chests
+(seed_info.box_parties).
 """
 import json
 import os
@@ -68,8 +71,9 @@ GIFTS = {
     0xC0B80: ([("sc_e_0874", 213)], [("sc_e_0874", "E0847_00_015_a_02", GOT)]),        # the Cursed Shield
     0xC5598: ([("sc_e_0879_1", 127)], [("sc_e_0879_1", "E0879_00_483_a_01", GOT)]),    # Fanatics' Tower: Holy Lance
 }
-BC_ITEM, BC_GIL = 0x40, 0x80     # BC's content types (gil: contents x 100)
-CONTENT = {0x20: "monster in a box", 0x10: "empty box"}
+BC_ITEM, BC_GIL, BC_MONSTER = 0x40, 0x80, 0x20     # BC's content types (gil: contents x 100; a monster: its event pack)
+CONTENT = {0x10: "empty box"}
+BOX_LINE = "T0001_04_01"         # "Monster-in-a-box!" (the PR's chests')
 
 
 def scripts():
@@ -125,11 +129,21 @@ def line_ops(sc, key):
     return out
 
 
-def apply(out, event_items, flags, log=print):
+def monster_boxes(event_items):
+    """The gifts BC made monster boxes: ({pointer: the event pack in it}, {pointer: the PR map it's in})."""
+    packs = {f"{e['pointer']:05X}": e["after"]["contents"] for e in event_items or []
+             if e.get("pointer") in GIFTS and GIFTS[e["pointer"]][0] and (e.get("after") or {}).get("type") == BC_MONSTER}
+    return packs, {p: S.rel(GIFTS[int(p, 16)][0][0][0]).split("/")[-2] for p in packs}
+
+
+def apply(out, event_items, flags, log=print, boxes=None):
     """BC's rerolled gifts (bc_seed.json event_items: [{pointer, before, after: {type, contents}}]) into the seed
-    folder `out`: its scripts in files/<rel>, its lines in system_en. Returns (files written, {pointer: what})."""
+    folder `out`: its scripts in files/<rel>, its lines in system_en. Returns (files written, {pointer: what}).
+    boxes(packs, maps) -> {pointer: the PR party}: the battles of monster_boxes (the kit's seed_info.box_parties)."""
     import bc_events
     ctx = bc_events.Ctx(out, flags)
+    packs, maps = monster_boxes(event_items)
+    parties = boxes(packs, maps) if packs and boxes else {}
     plan = {}          # script -> [(op, new values)] found first on the script as it was, then applied
     lines, done = [], {}
     for e in event_items or []:
@@ -150,6 +164,9 @@ def apply(out, event_items, flags, log=print):
         elif kind == BC_GIL:
             new, count = GIL, value * 100
             text = {"gil": count}
+        elif kind == BC_MONSTER and parties.get(f"{ptr:05X}"):
+            new, count = None, int(parties[f"{ptr:05X}"])
+            text = {"party": count}
         else:
             log(f"bc_gifts: {ptr:05X}: BC's {CONTENT.get(kind, f'content type {kind}')} isn't ported, the game's own gift stays")
             continue
@@ -157,13 +174,17 @@ def apply(out, event_items, flags, log=print):
         for script, van in gives:
             sc = ctx.script(script)
             for i in give_ops(sc, van):
-                plan.setdefault(script, []).append((i, "give", (new, count)))
+                plan.setdefault(script, []).append((i, "give", (new, count)) if new else (i, "battle", count))
                 found += 1
         if not found:
             log(f"bc_gifts: {ptr:05X}: no vanilla give left in {[s for s, _ in gives]} (another step's)")
             continue
         for n, (script, key, texts) in enumerate(says):
             sc = ctx.script(script)
+            if kind == BC_MONSTER:
+                for i in [j for _, j in line_ops(sc, TAG)] if key == TAG else line_ops(sc, key):
+                    plan.setdefault(script, []).append((i, "msg", BOX_LINE))
+                continue
             line = texts[0 if kind == BC_ITEM else 1].format(**text)
             if key == TAG and kind == BC_ITEM:
                 for t, _ in line_ops(sc, TAG):
@@ -175,7 +196,8 @@ def apply(out, event_items, flags, log=print):
                 plan.setdefault(script, []).append((i, "msg", k))
             if ops:
                 lines.append((k, line))
-        done[f"{ptr:05X}"] = text.get("name") or f"{text['gil']} gil"
+        done[f"{ptr:05X}"] = (text.get("name") or (f"{text['gil']} gil" if "gil" in text else
+                                                   f"monster in the box, party {text['party']}"))
     for script, changes in plan.items():
         sc = ctx.script(script)
         ops = _ops(sc)
@@ -185,6 +207,10 @@ def apply(out, event_items, flags, log=print):
                 iv = list(_iv(ops[i])) + [0] * max(0, 2 - len(_iv(ops[i])))
                 iv[0], iv[1] = v
                 o["iValues"] = iv
+            elif what == "battle":       # nothing given; the battle once the script has done the rest of its work
+                ops[i] = S.op("Nop", kind=ops[i].get("type", 1))
+                end = next(k for k in range(i + 1, len(ops)) if ops[k]["mnemonic"] == "Exit")
+                S.hook(sc, end, "bc_gift_box", [S.op("EncountBoss", i=[v])])
             else:
                 sv = list(_sv(ops[i]))
                 sv[1 if what == "tag" else 0] = v

@@ -428,8 +428,13 @@ def main():
     import bc_gifts
     try:
         if capture.get("event_items"):
-            gift_files, info["event_gifts"] = bc_gifts.apply(out, capture["event_items"], eff,
-                                                             lambda m: log.write(m + "\n"))
+            import seed_info
+
+            def note(m):
+                log.write(m + "\n")
+            gift_files, info["event_gifts"] = bc_gifts.apply(
+                out, capture["event_items"], eff, note, boxes=lambda packs, maps: seed_info.box_parties(
+                    S.Rom(P.VANILLA_ROM), S.Rom(rom), packs, maps, out, note, make_missing=True))
             files.extend(f for f in gift_files if f not in files)
         esper_files, espers = bc_gifts.espers(out, data, S.rom_bytes(P.VANILLA_ROM), eff,
                                               lambda m: log.write(m + "\n"))

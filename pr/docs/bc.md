@@ -11,7 +11,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
 | bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 73% | 11.00 | the opening's colours, saved flag sets |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 79% | 19.64 | dance terrain, monsters in event gifts, in-game checks |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 81% | 20.18 | dance terrain, monsters in event gifts, in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
 | bc-05 Names and explanations in the PR's own words | 4 | 54% | 2.16 | original names in menus, the party gear screen, the esper menu, `save_check` |
@@ -21,9 +21,9 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 35% | 4.20 | the three cave modes, strangejourney's other doors, the race modes' real endings |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 45% | 5.40 | the three cave modes, strangejourney's other doors |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **87.5 = 67.3%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **89.2 = 68.6%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 

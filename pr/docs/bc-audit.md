@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**71.8% by feature and 67.3% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**72.8% by feature and 68.6% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -62,7 +62,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | q random_character_stats | Character stats (CharacterStats), who can equip what, command-changer relics, the Cursed Shield, guests' equipment | ported | porter (`guest_gear`: the Ghosts' and Moogles' too, since workstream `items`); `bc_items.py:401-418` (changers) | Not seen in game. |
 | r shuffle_wor | The World of Ruin recruits recast | ported | `bc_events.py:1121`, test_bc_events `test_r_recasts_the_recruit_sites` | logs/20261121-025657_bc-ev-D failed: "script sc_e_0790 didn't start". In game: the recast name box passed (logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-text "cha E0790_02_496_a_01 = Gau"); the Sasquatch scene didn't run (the party was full, so Mog couldn't join). |
 | s swap_sprites | Character sprites swapped | tested | logs/20261121-010252_bc-art "bc_ff6_p001/Idle_00 ... (the seed's)" | The seed's bc_seed.json "sprites" has Terra = Relm. |
-| t random_treasure | Chests, shops, the Colosseum, drops, steals, metamorphs, event gifts, starting gil, the auction's items, monster boxes, the Striker | partial | logs/20261121-033448_bc-player-2.log:178-187 "[selftest] PASS bc.data.auction: 4 sales changed", "...a fine Black Belt!", "PASS bc.data.coliseum: 255 wagers answered from the seed", :193 "gift lines naming BC's item: 11 of 11"; build/test_logs/20261121-053947_bc-data-2@laptop.log:158-178 bc-data-2 on the laptop (Chaotic 3141592653 made in 154.3 s, "coliseum ok (253 wagers)"; selftest bc.data.* 4 passed) | Exercised: the Colosseum, the auction's sales and lines, the gift lines. No auction sale or gift happened in game, and chests and shops weren't exercised. Monster boxes: a box never fights a story battle party (seed_info.BOX_SCRIPTS), and a formation the PR has no party for gets one made. **Missing, found 2026-12-24: BC may put a monster in eight event gifts** (the Sealed Gate's four, Owzer's paintings' four: BC's event command 6F); here those keep the game's own gift (`bc_gifts.py`, gap 39). |
+| t random_treasure | Chests, shops, the Colosseum, drops, steals, metamorphs, event gifts, starting gil, the auction's items, monster boxes, the Striker | tested | logs/20261121-033448_bc-player-2.log:178-187 "[selftest] PASS bc.data.auction: 4 sales changed", "...a fine Black Belt!", "PASS bc.data.coliseum: 255 wagers answered from the seed", :193 "gift lines naming BC's item: 11 of 11"; build/test_logs/20261121-053947_bc-data-2@laptop.log:158-178 bc-data-2 on the laptop (Chaotic 3141592653 made in 154.3 s, "coliseum ok (253 wagers)"; selftest bc.data.* 4 passed) | Exercised: the Colosseum, the auction's sales and lines, the gift lines. No auction sale or gift happened in game, and chests and shops weren't exercised. Monster boxes: a box never fights a story battle party (seed_info.BOX_SCRIPTS), and a formation the PR has no party for gets one made. **A monster in the box of an event gift** (the Sealed Gate's four, Owzer's paintings' four: BC's event command 6F), since 2026-12-24: the script says "Monster-in-a-box!", gives nothing, marks the box opened and starts the battle the kit's box resolver picks (`bc_gifts.py` `monster_boxes`; tests `BcGifts`). Not seen in game. |
 | u random_zerker | A random character is the berserker; the orbs go to them; Umaro's equip lock | ported | `bc_codes.py` `umaro_risk`, `blizzard_orb`; `BcCodes.cs`, `BcEvents.cs`, `PrKit/Ff6/UmaroEquipment.cs` | Umaro's equip menu passed 4/4 and the airship's unequip all four cases on 2026-12-02 (`bc-umaro-equip`, `bc-umaro-airship`), but on code since rewritten for the kit (2026-12-24: one rule shared with BNW and WC), so both are to be run again. A Blizzard Orb cast (BC's spell in PR ability 199) was never run in game. |
 | w replace_commands | New commands (random, chain, combo, N-times, skills) replace old ones | tested | logs/20261120-150601_bc-battle: "slot 0 uses Random Ice (command 29, ability 7732) on monster 26" | Later self-tests ran the rest (logs/20261202-203657_bc-junction.harness.txt): "combo in battle: ok: Arise + Cyclonic: 35 then 315", "chain in battle: ok", "three rounds of a combo: ok". An N-times command: "skipped (no multiple command in this seed)". |
 | y randomize_magicite | Espers shuffled between locations, the lines that name them, the Phoenix Cave, the Ragnarok sword, the esper bosses' looks | tested | `bc_gifts.py:214-330`; logs/20261121-033448_bc-player-2.log:191-192 "PASS bc.data.text: the Ragnarok sword is <IC_SRD>Raiden", "Ifrit's gift line: <CT>Obtained Carbuncle magicite!"; build/test_logs/20261121-053947_bc-data-2@laptop.log:171-172 (bc-data-2, laptop: Raiden, Carbuncle magicite) | Only the text was exercised; no esper was received in game. The esper bosses' looks are left out, decided by the lead on 11-21 (notes/bc-sprites.md:17): there's no PR art. The reason holds. |
@@ -221,11 +221,11 @@ though those three are `partial` anyway. The weighted figure below is also given
 | Feature | What BC does (forced / prohibited) | Status | Evidence | Note |
 |---|---|---|---|---|
 | normal | The story as usual | tested | every bcgen line, e.g. bc-data "bcgen 3141592653 normal Chaotic Player: ... check: 164/164 rows as the seed's" | |
-| katn | Up to Kefka at Narshe: random starting espers, fixed Lete River encounters, no Charm drops, the game ends at the fight. Prohibits d k r airship alasdraco worringtriad mimetime morefanatical lessfanatical regionofdoom fightclub | partial | `bc_events.py` `katn` (BC's espers from its code at 0x305000 as GetItem in the opening; the raft's rolls always fight; sc_e_0259_1's win -> our end screen), `BcEvents.cs` BC:raceover/BC:totitle; tests `test_katn_espers_and_lete_river`, `test_race_modes_end_on_our_screen`; no Charm drops ride on BC's own drop data | Partial: our own end screen (race over, time played, seed, flags, then the title), not BC's credits (gap 37). Tested in game: the starting espers (logs/20261121-053907_bc-race.harness.txt 05:44:17 "magicite [62 63 65 67 72 77]" right after New Game: BC's six, as PR content ids); 2026-11-26 bc-race-3 (logs/20261126-005045_bc-race-3.harness.txt): New Game with the espers, then the real fight (sc_e_0259's EncountBoss, killed), its after-battle script -> "race over (katn): 0:00:44", the end screen's text, "race over: at the title". Selectable on the seed screen since (bc_flags_export.py PORTED_MODES). The Lete River's forced fights: not run in game. |
+| katn | Up to Kefka at Narshe: random starting espers, fixed Lete River encounters, no Charm drops, the game ends at the fight. Prohibits d k r airship alasdraco worringtriad mimetime morefanatical lessfanatical regionofdoom fightclub | ported | `bc_events.py` `katn` (BC's espers from its code at 0x305000 as GetItem in the opening; the raft's rolls always fight; sc_e_0259_1's win -> THE END, `race_end`), `BcEvents.cs` BC:raceover; tests `test_katn_espers_and_lete_river`, `test_race_modes_end_on_the_end`, `test_the_end_is_the_games_own_screen`; no Charm drops ride on BC's own drop data | The race ends as BC's does: BC stops the music and runs event command BB (E5/F400), THE END on black, which never lets go: no staff roll and no save (measured 2026-12-24 by running BC's own bytes at the start of the ROM's opening). Here: the PR's own THE END letters (Map_40012, `ev_e_1032`) after the race's time, seed and flags, then the title. Tested in game before that change: the starting espers (logs/20261121-053907_bc-race.harness.txt 05:44:17 "magicite [62 63 65 67 72 77]" right after New Game: BC's six, as PR content ids); 2026-11-26 bc-race-3 (logs/20261126-005045_bc-race-3.harness.txt): New Game with the espers, then the real fight (sc_e_0259's EncountBoss, killed), its after-battle script -> "race over (katn): 0:00:44", the end screen's text, "race over: at the title". Selectable on the seed screen since (bc_flags_export.py PORTED_MODES). The Lete River's forced fights: not run in game. |
 | ancientcave | Long cave (forces ancientcave) | missing | bc.md:25 | |
 | speedcave | Medium cave | missing | bc.md:25 | |
 | racecave | Short cave | missing | bc.md:25 | |
-| dragonhunt | World of Ruin with the airship; the game ends at the 8th dragon. Forces worringtriad; prohibits j alasdraco thescenarionottaken rushforpower shadowstays strangejourney airship | partial | `bc_events.py` `dragonhunt` (each dragon's win checks all 8 flags -> our end screen); worringtriad via BC's effective flags (`bc_run.effective_flags`); test `test_race_modes_end_on_our_screen` | Partial: our own end screen, not BC's credits (gap 37); manage_wor_skip's `dragon=` extras (the robber/ship flags) not carried. Tested in game 2026-11-26 (bc-race-3): New Game starts in the World of Ruin (map 2, events [worringtriad]); with 7 dragons' flags set, the Ice Dragon's real fight (sc_e_0779, killed) set flag 138 and ended the race ("race over (dragonhunt): 0:00:31", "All eight dragons have fallen.", back at the title). Selectable on the seed screen since. |
+| dragonhunt | World of Ruin with the airship; the game ends at the 8th dragon. Forces worringtriad; prohibits j alasdraco thescenarionottaken rushforpower shadowstays strangejourney airship | ported | `bc_events.py` `dragonhunt` (each dragon's win checks all 8 flags -> THE END, as katn); worringtriad via BC's effective flags (`bc_run.effective_flags`); tests `test_race_modes_end_on_the_end`, `test_dragonhunt_starts_on_the_falcon`, `test_dragonhunt_puts_two_tower_dragons_in_reach` | Since 2026-12-24 manage_wor_skip's `dragon=` extras: the start on the Falcon with its story behind it, "But first we need to kill the dragons!", and the two tower dragons BC moves out (the Gold Dragon to the Zone Eater, the Skull Dragon to Owzer's house). Tested in game before that, 2026-11-26 (bc-race-3): New Game starts in the World of Ruin (map 2, events [worringtriad]); with 7 dragons' flags set, the Ice Dragon's real fight (sc_e_0779, killed) set flag 138 and ended the race ("race over (dragonhunt): 0:00:31", "All eight dragons have fallen.", back at the title). Selectable on the seed screen since. |
 
 The forced and prohibited lists in bc_flags.json match BC's options.py, BC's own bug included: a missing comma
 makes `'regionofdoom' 'morefanatical'` one string, so BC never actually prohibits those two in the cave modes. The
@@ -311,8 +311,8 @@ The Note column counts the preset's flags that aren't fully carried.
 | Esper bosses' looks | y | left out (sound) | notes/bc-sprites.md:17 |
 | fix_norng_npcs | norng | n/a | BcNoRng only affects battles. |
 | nerf_paladin_shield | dancingmaduin | ported | bc_flags_export.py:109 |
-| start_with_random_espers, set_lete_river_encounters, the_end_comes_beyond_katn | katn | partial | Our end screen, not BC's credits; see (c). |
-| the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | partial | The same. |
+| start_with_random_espers, set_lete_river_encounters, the_end_comes_beyond_katn | katn | ported | See (c). |
+| the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | ported | THE END, and the `dragon=` extras; see (c). |
 | no_kutan_skip, chocobo_merchant, diverge | thescenarionottaken | missing | |
 
 ### (f) Cosmetics (a view across the flags above; not counted)
@@ -388,11 +388,11 @@ The Note column counts the preset's flags that aren't fully carried.
 <!-- figures:features -->
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
-| (a) flags | 23 | 9 | 9 | 3 | 0 | 1 | 1 | 17.4/22 = 79.1% |
+| (a) flags | 23 | 10 | 9 | 2 | 0 | 1 | 1 | 18.0/22 = 81.8% |
 | (b) codes (excluding the caves) | 94 | 15 | 61 | 11 | 1 | 2 | 4 | 68.2/90 = 75.8% |
-| (c) modes | 6 | 1 | 0 | 2 | 3 | 0 | 0 | 1.8/6 = 30.0% |
+| (c) modes | 6 | 1 | 2 | 0 | 3 | 0 | 0 | 2.6/6 = 43.3% |
 | (e) always-on steps | 26 | 3 | 8 | 2 | 5 | 0 | 8 | 10.2/18 = 56.7% |
-| **Total** | **149** | 28 | 78 | 18 | 9 | 3 | 13 | **97.6/136 = 71.8%** |
+| **Total** | **149** | 29 | 80 | 15 | 9 | 3 | 13 | **99.0/136 = 72.8%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -424,8 +424,6 @@ numbers are the first audit's; one that is gone is done.
 | 34 | events-ui | Saved flag sets; the bingo questions | the kit's SeedScreen.cs | S |
 | 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
 | 36 | ingame | Ported with no in-game pass: f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an event gift, monster boxes, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
-| 37 | events-ui | katn's and dragonhunt's real ending (the staff roll, sc_e_1031_1..) in place of our end screen; dragonhunt's `dragon=` extras (robber and ship flags) | bc_events.py | M |
-| 39 | events-ui | **New.** `t`: a monster in the box of the Sealed Gate's and Owzer's paintings' eight event gifts (BC's command 6F: the line, then the battle); now the game's own gift stays | bc_gifts.py, the kit's ChestBattles.cs | S-M |
 
 Done since the first audit: 1, 2, 3, 4, 5, 6, 7, 8, 10, 16, 18, 19, 21, 22, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
 exported statuses, dancingmaduin, katn and dragonhunt, window colours, Dance and Rage descriptions, the esper bonuses,
@@ -445,7 +443,7 @@ the effort each area takes.
 | Area | Weight | Rows | tested | ported | partial | missing | left out | n/a | Score | Points |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bc-01 Seeds in game | 15 | 4 | 1 | 1 | 1 | 0 | 0 | 1 | 2.2/3 = 73.3% | 11.00 |
-| bc-02 Randomized data | 25 | 32 | 6 | 19 | 2 | 1 | 0 | 4 | 22.0/28 = 78.6% | 19.64 |
+| bc-02 Randomized data | 25 | 32 | 7 | 19 | 1 | 1 | 0 | 4 | 22.6/28 = 80.7% | 20.18 |
 | bc-03 Custom commands | 12 | 8 | 2 | 6 | 0 | 0 | 0 | 0 | 6.8/8 = 85.0% | 10.20 |
 | bc-04 Item specials | 6 | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 5.6/7 = 80.0% | 4.80 |
 | bc-05 Names and explanations | 4 | 12 | 1 | 5 | 1 | 3 | 0 | 2 | 5.4/10 = 54.0% | 2.16 |
@@ -454,10 +452,10 @@ the effort each area takes.
 | bc-08 Sprites | 10 | 21 | 4 | 14 | 1 | 1 | 1 | 0 | 15.6/21 = 74.3% | 7.43 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
 | bc-11 Junction effects | 8 | 7 | 0 | 0 | 7 | 0 | 0 | 0 | 2.8/7 = 40.0% | 3.20 |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 2 | 3 | 3 | 0 | 0 | 2.8/8 = 35.0% | 4.20 |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 4 | 1 | 3 | 0 | 0 | 3.6/8 = 45.0% | 5.40 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **87.5/130 = 67.3%** |
+| **Total** | **130** | **149** | | | | | | | | **89.2/130 = 68.6%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
