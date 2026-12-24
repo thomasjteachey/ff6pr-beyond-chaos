@@ -161,8 +161,8 @@ def resident_source():
 
 def pause_songs(rom):
     """The songs after which the interrupted song resumes (the sound code's list, which BC rewrites to its battle
-    tiers): the kit's, through the driver's own reader."""
-    return MUSIC.pause_songs(rom)
+    tiers)."""
+    return MUSIC.pause_songs(rom, MUSIC.home_driver(rom))
 
 
 def apply(out_dir, rom, vanilla_rom, flags, log=None):
@@ -178,7 +178,7 @@ def apply(out_dir, rom, vanilla_rom, flags, log=None):
     if tl is None:
         _say(log, "music: johnnydmad's tracklist isn't loaded (BC didn't run here): slot names unknown")
         tl = {}
-    got = MUSIC.read(data, MUSIC.main_driver(data))     # through the driver's own readers
+    got = MUSIC.read(data, MUSIC.home_driver(data))     # BC leaves the driver in place; a ROM-free seed has no code
     songs = got["songs"]
     info = {}
     for slot, song in songs.items():
