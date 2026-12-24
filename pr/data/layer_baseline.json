@@ -1,0 +1,78 @@
+{
+ "_doc": [
+  "The breaches of the levels shared -> game -> mod that the kit's tools/layer_check.py found here when it was added, by reason.",
+  "The rule: the kit's pr/docs/layers.md. This list may only shrink: fix one, then run the check with --update."
+ ],
+ "mod": "bc",
+ "upstream_modules": [
+  "appearance",
+  "bcg_junction",
+  "character",
+  "chestrandomizer",
+  "config",
+  "dialoguemanager",
+  "monsterrandomizer",
+  "music",
+  "musicinterface",
+  "options",
+  "randomizer",
+  "randomtools",
+  "remonsterate",
+  "skillrandomizer",
+  "utils"
+ ],
+ "known": [
+  {
+   "rule": "import",
+   "reason": "Borrows Worlds Collide's script machine, so these tests run only in the workshop. The kit's branch bc-base adds one for everyone (script_machine.py).",
+   "where": {
+    "pr/tests/test_bc_events.py -> test_wc": 13
+   }
+  },
+  {
+   "rule": "import",
+   "reason": "Borrows another mod's reader or trace tool, so it runs only in the workshop. Next: the shared part goes into the kit.",
+   "where": {
+    "pr/tools/bc_junction.py -> ted_battle": 1,
+    "pr/tools/bc_trace.py -> port_trace": 1
+   }
+  },
+  {
+   "rule": "copies-kit",
+   "reason": "The same function as the kit's. The file is being changed in open work; next: call the kit's.",
+   "where": {
+    "pr/plugin/BcPlugin/BcWeaponSpecials.cs -> pr/plugin/PrKit/Ff6/ItemTables.cs": 1,
+    "pr/tools/bc_entrances.py -> pr/tools/snes_maps.py": 1,
+    "pr/tools/bc_music.py -> pr/tools/snes_music.py": 1
+   }
+  },
+  {
+   "rule": "mod-names-mod",
+   "reason": "Names another mod for a rule both have. Next: a neutral name.",
+   "where": {
+    "pr/plugin/BcPlugin/BcJunctionMore.cs -> ted": 2,
+    "pr/tools/bc_junction.py -> ted": 1
+   }
+  },
+  {
+   "rule": "mod-names-mod",
+   "reason": "Clears Worlds Collide's flag variable, which the kit's porter reads, and writes the flag file's version under the key the kit reads. Both go once the kit has neutral names.",
+   "where": {
+    "pr/tools/bc_flags_export.py -> wc": 1,
+    "pr/tools/bc_seed.py -> wc": 1
+   }
+  },
+  {
+   "rule": "mod-names-mod",
+   "reason": "Only one FF VI mod may be active, and the bundle leaves other mods' tools out: these know the others by name.",
+   "where": {
+    "pr/tests/test_bc.py -> wc": 3,
+    "pr/tools/bc_bundle.py -> bnw": 2,
+    "pr/tools/bc_bundle.py -> ted": 1,
+    "pr/tools/bc_bundle.py -> wc": 3,
+    "pr/tools/bc_testinstall.py -> bnw": 1,
+    "pr/tools/bc_testinstall.py -> wc": 1
+   }
+  }
+ ]
+}
