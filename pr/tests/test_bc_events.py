@@ -834,8 +834,9 @@ class Flags(unittest.TestCase):
                     story[k] = t
             vanilla = P.messages("story_mes", "en")
             codes = lambda t: re.findall(r"<[^>]+>|\\n|\(FULL_SPACE\)", t)   # noqa: E731
-            self.assertGreater(len(story), 40)
-            for k, t in story.items():
+            sung = {k: t for k, t in story.items() if k in B.OPERA_LINES}      # (a seed changes other lines too: the hints)
+            self.assertGreater(len(sung), 40)
+            for k, t in sung.items():
                 self.assertEqual(codes(t), codes(vanilla[k]), k)
             line = story["E0315_02_114_a_01"]
             for want in (v["maria"], v["draco"], v["operawest"]):
