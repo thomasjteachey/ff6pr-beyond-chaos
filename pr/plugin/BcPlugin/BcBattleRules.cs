@@ -61,6 +61,19 @@ namespace BeyondChaos.PR
         // levelcap: the level a level-up pass may read (0: no cap)
         public static int CappedLevel(int level, int cap) => cap > 0 && level > cap ? cap : level;
 
+        // levelcap: a member at his cap (SNES F0/3128: level >= cap)
+        public static bool AtCap(int level, int cap) => cap > 0 && level >= cap;
+
+        // levelcap's EXP split (BC's C2/5DEA -> F0/30E2: vanilla's LDX $3A76 count of living members becomes the
+        // living members under their cap, at least 1; the payout loop still pays every living member): the
+        // expValue to hand the PR's Genelate, which divides it by all its sharers, so that each gets total / uncapped
+        public static int SplitExpValue(int total, int sharers, int uncapped)
+        {
+            if (total <= 0 || sharers <= 1 || uncapped >= sharers) return total;
+            int share = total / Math.Max(1, uncapped);
+            return (int)Math.Min(int.MaxValue / 2, (long)share * sharers);
+        }
+
         // norng: GetRandWeight with every roll 0 picks the first entry that weighs anything (-1: none)
         public static int FirstWeighted(IReadOnlyList<float> weights)
         {

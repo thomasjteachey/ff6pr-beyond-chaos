@@ -107,13 +107,12 @@ namespace BeyondChaos.PR
         {
             var e = monster.TryCast<BattleEnemyData>();
             var m = e?.MonsterMaster ?? monster.GetMonster();
-            var plug = BattlePlugManager.Instance()?.BattleStealItemPlug;
-            if (m == null || e == null || plug == null || plug.StealCountMaxByMonster(e.UniqueId, 1)) return;
+            if (m == null || e == null || StealRecord.Taken(e, m)) return;
             if (!BcJunctionMath.StealHits(BcJunctionStats.Level(thief), BcJunctionStats.Level(monster), BcJunction.Rng.Next(128))) return;
             int item = BcJunction.Rng.Next(8) == 0 ? m.StealContentId2 : m.StealContentId1;
             if (item <= 0) item = m.StealContentId1 > 0 ? m.StealContentId1 : m.StealContentId2;
             if (item <= 0) return;
-            plug.CountUpStealMonster(e.UniqueId, 1);
+            StealRecord.Mark(e, m);   // the game's own Steal finds nothing left either
             new Last.Management.OwnedItemClient().AddOwnedItem(item, 1);
             Steals++;
             Kit.Info($"{BcJunction.Tag} Add Steal: {BcJunction.Who(thief)} stole item {item} from monster {m.Id}");

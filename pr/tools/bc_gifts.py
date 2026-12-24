@@ -13,8 +13,9 @@ seed folder when another step wrote them (bc_events: notawaiter's cut scenes car
 script with no vanilla give left is passed by), else vanilla's; bc_live puts every script here in the baseline.
 
 Not here: the opening's two Sleeping Bags (CA/A00A, CA/A00C: the PR's opening gives none), the text BC shows
-with gifts the PR gives silently (Kohlingen's six, the Ragnarok sword, the Masamune, the Auto Crossbow), monster
-boxes (BC never puts one in an event gift: its event gifts have no monster set).
+with gifts the PR gives silently (Kohlingen's six, the Ragnarok sword, the Masamune, the Auto Crossbow), and a monster
+in the box: BC may put one (its event command 6F: "Monster-in-a-box!", then the battle) in the Sealed Gate's and
+Owzer's paintings' four each, and here those keep the game's own gift.
 """
 import json
 import os
@@ -68,6 +69,7 @@ GIFTS = {
     0xC5598: ([("sc_e_0879_1", 127)], [("sc_e_0879_1", "E0879_00_483_a_01", GOT)]),    # Fanatics' Tower: Holy Lance
 }
 BC_ITEM, BC_GIL = 0x40, 0x80     # BC's content types (gil: contents x 100)
+CONTENT = {0x20: "monster in a box", 0x10: "empty box"}
 
 
 def scripts():
@@ -149,7 +151,7 @@ def apply(out, event_items, flags, log=print):
             new, count = GIL, value * 100
             text = {"gil": count}
         else:
-            log(f"bc_gifts: {ptr:05X}: BC's content type {kind} isn't ported")
+            log(f"bc_gifts: {ptr:05X}: BC's {CONTENT.get(kind, f'content type {kind}')} isn't ported, the game's own gift stays")
             continue
         found = 0
         for script, van in gives:

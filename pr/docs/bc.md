@@ -4,34 +4,48 @@ Owner: BC lead. Moved verbatim from `pr/PORTING.md` on 2026-11-20 (roadmap item 
 
 ## Status
 
-**By the source audit (2026-11-21, pr/docs/bc-audit.md section 5): each area's figure below is its audited
-features (tested 1, ported 0.8, partial 0.4, missing 0); feature-weighted the port is 57.7%. Earlier figures were
-estimates.**
+What is done, feature by feature with its evidence, is in [bc-audit.md](bc-audit.md) (section 1), and what is left is its
+section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.py --write`): tested in game 1, ported
+0.8, partial 0.4, missing 0.
 
-**Beyond Chaos, weighted** (2026-11-20, a mod of its own on the kit and WC's base; plan in
-"Beyond Chaos port" below; Normal mode first, the cave modes and `d` later. Re-measured the same day by
-the BC lead against every flag in `plugin/BcPlugin/bc_flags.json` (20 yes, 11 partly, 82 no, 2 n/a): rows
-added for BC's junction effects and the cave modes, more events counted; owners are the BC child sessions):
-
-| Area | Weight | Done | Points | Owner |
+| Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
-| Seeds in game: options screen (BC's flags, codes and modes), generator (BC's own code, ROM-free, a seed = BC's exe's), live apply, saves keep their seed (2026-11-20: all but ROM-free and the player's bundle; checked headless in game) | 15 | 73% | 10.99 | bc-seeds |
-| Randomized data through the porter: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek; left: the partly-ported data flags (b, g, i, o, t, bsiab), y, alphalores, cursepower, dancingmaduin, fightclub, and WC's plugin features BC's data needs (natural magic, esper bonuses, Coliseum, rages, steal) moved into the kit | 25 | 67% | 16.82 | bc-seeds |
-| Custom commands (`w`): R-/W-/X-/9x commands, combos, R-Limit, R-Chaos, allcombos, nocombos, endless9, replaceeverything, metronome, suplexwrecks, desperation (2026-11-20: all as PR command rows, random ones on the PR's random-ability function, Random Ice seen working in a battle; repeats and combos in the plugin, their battle test pending) | 12 | 82% | 9.84 | bc-battle |
-| Item specials: procs, breaks, relic bits; MBlock; collateraldamage, electricboogaloo, nobreaks, unbreakable, masseffect, darkworld (2026-11-20: the porter carries BC's weapon effects; each "?" item's description says what changed; left: MBlock, 7 armor procs, 3 relic bits, the break codes) | 6 | 57% | 3.42 | bc-battle |
-| Names and explanations in the PR's own words (no SNES abbreviations; 2026-11-20: items, skills and commands in the PR's words, all fitting the game's boxes; a per-seed guide for newcomers, on the BC screen and in game right after the opening's controls tutorial (`BcGuide.cs`: sc_bc_guide on Map_20010 when the field help closes; the game's message window, a Yes/No question then a page a topic); built and passed in-game (bc-guide-2b, 2026-11-24); BC's new character names through the porter's new `character_names` option (port_names.port_character_names: MSG_CHAR_NAME_01..14; New Player renames all 14: Terra is "Kei"), its monster names through `monster_names`, both switched on in bc_seed.py by bc-seeds; a "Who's who" guide page ("Kei is Terra (looks like ...)"); left: the Coral key item's rename) | 4 | 50% | 2.0 | BC lead |
-| About 30 small codes that are plugin code (swdtechspeed, norng, playsitself, dearestmolulu, levelcap, mementomori, naturalstats, supernatural, informativemiss, magicnumbers, mpparty, equipanything, espercutegf, l, u, ...) (2026-11-20: the boosts (data), dancelessons, esper bonuses for `e`) | 8 | 66% | 5.26 | bc-battle |
-| Junction effects: espffect, effectmas, effectory, effectster, treaffect, jejentojori (BC's `bcg_junction.py`, ~57 SNES assembly patches, each a battle effect, as plugin code) | 8 | 40% | 3.2 | bc-junction |
-| Light events: worringtriad, r, h, notawaiter, lessfanatical, regionofdoom, mimetime, rushforpower, airship, shadowstays, j, k (+ alasdraco's text) | 8 | 84% | 6.75 | bc-events |
-| Sprites: makeover (characters, its sprite categories, cloneparty, partyparty, quikdraw, kupokupo, bravenudeworld), remonsterate (monsters), palettes (c, p, n), s | 10 | 73% | 7.3 | BC lead (bc-sprites done; in game 11-21) |
-| Music: johnnydmad, johnnyachaotic (an SNES sound chip and FF6's driver in the plugin, streamed over the game's track); alasdraco (the opera) later | 10 | 90% | 9 | BC lead (bc-music done) |
-| Testing and release (2026-11-20: offline tests, headless runs through the PC test runner; the player's bundle and zip by bc-seeds (2026-11-20: bundled Python, generator/bundle.json, a player install set up in 9.7 s; its in-game check bc-player-1 queued); left: PC + Deck installs, a playthrough of a seed, the release) | 4 | 50% | 2 | BC lead |
-| Other modes: ancientcave, speedcave, racecave (BC's `ancient.py`), `d` (random final dungeon, `towerrandomizer.py`, with morefanatical, which BC applies only inside `d`'s tower remap), strangejourney (entrances); scoped 2026-11-20: all three reuse vanilla room layouts (no new map art): strangejourney rewires the PR's own exits (small), `d` clones ~23 rooms into spare map ids and rewires them (medium), the cave modes do that for 300/85/50 rooms plus rest stops and new start/end scripts (largest); order strangejourney, `d`, caves (plan: the lead's notes, bc-lead.md) | 12 | 15% | 1.8 | BC lead (a bc-modes session when RAM allows) |
-| Divergent paths (thescenarionottaken: PowerPanda's scenario, BC's `tables/divergentedits.txt`: 549 writes, ~504 KB: 144 dialogue lines rewritten, NPC/event tables, ~9 KB of event code, ~303 KB of repacked map tilemaps, the World of Balance map and exits; Terra + Banon via Baren Falls and the Veldt, Sabin + Edgar via Doma and the Phantom Train, Locke + Celes straight to Narshe; needs the kit's snes_rooms/snes_maps for its layouts) | 8 | 0% | 0 | BC lead (later, its own session) |
-| **Total** (weighted: points / 130 weights) | **130** | | **78.38 = ~60%** (2026-11-26: dancingmaduin tested, supernatural ported, mastered espers n/a: the PR's own star) | |
+| bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 73% | 11.00 | the opening's colours, saved flag sets |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 69% | 17.33 | Tintinabar and the other item-id relics, the Rename Card, dance terrain, monsters in event gifts, the engine bug probes |
+| bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
+| bc-04 Item specials: procs, breaks, relic bits | 6 | 57% | 3.43 | Tools (collateraldamage), relic bits (masseffect), specials the porter can't map (darkworld) |
+| bc-05 Names and explanations in the PR's own words | 4 | 54% | 2.16 | original names in menus, the party gear screen, the esper menu, `save_check` |
+| bc-06 Small codes that are plugin code | 8 | 70% | 5.63 | dearestmolulu's every-step battles, mementomori, equipanything, removeflashing, slowerbg |
+| bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
+| bc-07 Light events | 8 | 87% | 6.93 | Ralse's look, the demon chocobo, in-game checks |
+| bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
+| bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
+| bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 15% | 1.80 | the three cave modes, `d` with morefanatical, strangejourney's other doors, the race modes' real endings |
+| bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
+| **Total** (weighted: points / 130 weights) | **130** | | **81.1 = 62.4%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-24 (workstream `base` of the finishing plan): **the fixes that never left the workshop are in, and the audit
+  lives here.** From the workshop's 2026-11-28 to 12-03 work: `levelcap`'s EXP split and next level, Umaro's menu and
+  airship unequip, the Blizzard Orb's Storm swap, the Bushido gauge's speed, equip abilities past the first slot, the
+  field tiles' switch, Steal shared by the junction effects and the command. What another mod could use went to the kit
+  first (kit PR of the same name): Umaro's equipment on the shared equipment policy, `StealRecord`, MP colours
+  (`SnesMpNumbers`), the seed fixes below. Found and fixed on the way:
+  - `j` in a Divergent Paths seed (the Chaotic preset) failed with "no PR door": Divergent Paths turns the forest around
+    before BC shuffles it. The links now go on the remaster's own doors (`bc_events.forest_unturned`). An event step that
+    fails is now a warning on the seed screen, like the other steps'.
+  - A scripted chest's gil gift showed `PRKIT_GIL_GIFT`: a seed kept only the port's system text. It keeps the lines the
+    port adds too.
+  - A seed left out the battle scripts the porter had cleaned of vanilla AI, so the game's copy (Nelapa's Condemned) ran
+    on top of BC's AI. Seeds carry the battle scripts now (Worlds Collide had the same gap).
+  - The next seed didn't undo rooms this one had given random battles (the `map` table).
+  - Found, not fixed: BC may put a monster in eight event gifts (audit gap 39).
+- 2026-12-11 to 12-24: releases **0.1.11** (a boss's hand-off to the monsters it brings in keeps the battle going),
+  **0.1.12** (worn Regen heals), **0.1.13** and **0.1.14** (kit main; monster spells bounce off Reflect), **0.1.15**
+  (desperation conditions), **0.1.16** and **0.1.17** (kit main 38ce2dc, then 8382213), and the offline audit
+  (`tools/bc_audit.py`, 2026-12-23).
 - 2026-12-10: **BC 0.1.10 (GitHub pre-release): no unit of an earlier battle in a new battle's act.** Kit SnesAiHost: enemy AI targets (SnesAiTargets) were kept in maps keyed by act and unit addresses and cleared only when a later enemy act was made, so a new battle's party act at a reused address could get an earlier battle's party member back (12-10 BNW Deck freeze: a second strike hit the old unit and its throw waited on a missing sprite). Now `planned` and the kept maps clear in Create_Postfix, a kept entry applies only to the attacker it was made for, and a restored unit must be in this battle; a dropped entry logs `<who>'s act is at an old enemy act's address`. Harness `aikept stash p<N>` / `aikept plant [nocheck]`. Kit pin bc-0.1.10-ai-kept 2bbef7b = 0.1.9's bc-0.1.9-stale-side 765e1ea + the BNW 0.26.91 change (bnw-0.26.91-ai-kept a30a552). Gate: ff6-mod pr/build/batches/bc-0.1.10-gate.json on the laptop with the exact zip (pr/build/ai-kept/make_gates.py; formation 37 twice, only party member 0 acting in the second): reuse-nocheck reproduces (`Mog -> a monster` after the planted entry) and reuse-check drops the entry (`Celes's act is at an old enemy act's address`), back on the field; both PASS (report 20261210-135928). Zip = 0.1.9's + DLL 660c4ea2 (reports 0.1.10), SHA-256 c49bcc1f...c6c000.
 - 2026-12-10: **BC 0.1.9 (GitHub pre-release): a second strike never hits an ally you didn't aim at.** Kit
   AutoTargets.RepairStale (BNW 0.26.80's guard, here since 0.1.5) swapped any party member from an earlier battle for
@@ -55,6 +69,38 @@ added for BC's junction effects and the cave modes, more events counted; owners 
   Strago's Lores MP-descending then Custom swap, Magic keeps the game's own choices; all PASS (shots
   build/shots/ability_sort_mods/bc_*). Zip = 0.1.7's + DLL 34e19aff (reports 0.1.8), SHA-256 ad67154b...c4d5e188.
 
+- 2026-12-10: **0.1.7** (GitHub pre-release, BC main ac0c26d; kit bc-0.1.7-feet 0572b6f = 0.1.6's pin 66f0dd4 + the
+  porter's grid feet with vanilla boxes for the ROM-free generator; zip = 0.1.6's + generator tools/port_encounters.py +
+  data/snes_monster_boxes.json + bundle.json's tools stamp, SHA-256 1fec2636...33e5, download verified): a seed's grid
+  parties stand each monster's feet where the SNES draws them (from BNW 0.26.83, docs/bnw.md 2026-12-10). Gate
+  build/release-bc-0.1.7/laptop_gate2.py (seed 9859608359 / New Player made in game, its two most-moved grid parties
+  2174 + 2461 fought after bcapply) PASS on the laptop; shots build/shots/bc_feet. Deck generator = 0.1.7 (.pre017.bak);
+  the PC's BC is an older dev install (65 tools differ from 0.1.6): not touched. Not yet: snes_party_feet.json for
+  seeds (Extra Options' SNES backgrounds), which needs the seed apply to carry the file.
+- 2026-12-09: **0.1.6** (GitHub pre-release, BC repo 73a7ebb on branch release-0.1.6, merged into main 8661e2d; kit
+  bc-0.1.6-slots d102c86 = 0.1.5's pin a156a3c + SnesRages.PartyMonsters; main's kit bc-main-slots = 977e1d7 + the
+  same; zip = 0.1.5's + DLL md5 f8850322, SHA-256 aa091217...37533): rages on win (`o`, `w`) read all nine monster
+  slots of the won party (they read 1-6; 669 of a seed's 1480 parties use slots 7-9, vanilla's party 4 has monster
+  99 only in slot 8). Gate build/batches/bc-rages-slots.json (party 4 -> rages 899,898) PASS on the exact zip on the
+  laptop. PC + Deck mod-shelf DLLs = 0.1.6 (.pre016.bak). From BNW's 0.26.79 Leap fix (docs/bnw.md 2026-12-09).
+- 2026-12-02: The Equip menu lets Umaro change weapons and armor for seeds with `u` or `q`. The hook reads the
+  active seed whenever the game asks which slots can change. BC and Brave New World share the hook in
+  `PrKit/Ff6/UmaroEquipment.cs`. The four `bc-umaro-equip` cases passed in a PC test copy with saves unchanged.
+  Both Release builds and the BC offline suite passed.
+- 2026-12-02: The airship's bulk unequip services now include Umaro for `u` or `q`. All four cases in
+  `bc-umaro-airship` passed on the Blackjack. The all option removed his weapon under `q`, and the reserve
+  option under `u` removed it only when he was outside the active party. The unseeded control kept it equipped.
+  Saves were unchanged. A fresh `4242 u` seed put Flare into the Blizzard Orb's ability row. Its battle cast
+  still needs an in-game check.
+- 2026-11-28 (night, BC worker forked from the "what's left" session; offline only, nothing deployed): **audit gaps
+  #2, #10, #20 closed, #23 half.** #20 levelcap: BC's EXP split (C2/5DEA -> F0/30E2, read against the vanilla ROM:
+  the divisor is the living members under their cap, at least 1) as a Genelate prefix (`BcBattleRules.SplitExpValue`)
+  and the Status screen's next level (C3/60A3: none at the cap) as a GetNextExp postfix, in the levelcap self-test
+  too. #23 `u`: the Blizzard Orb's Storm becomes BC's pick (C2/1710 -> ability 199, `bc_codes.blizzard_orb`); BC's
+  lifted Equip menu lock left (BNW's vtable unlock in BnwPlugin to move into the kit first). #2 bingoboingo and #10
+  (descriptions, Rage order) were already in code since 2026-11-21: marked Done, a Rage-order test added.
+  bc_flags.json re-exported (levelcap yes). Tests: test_bc 43 OK (4 skipped), BcBattle.Tests 70/70, BcPlugin Debug
+  builds. In game still: a capped seed's battle split and Status screen, a `u` seed's Blizzard Orb cast.
 - 2026-11-26 (BC session from coordinator local_e699d13a; the user: "Yes, both"): **BC 0.1.1 released as a GitHub
   pre-release** ("Beyond Chaos 0.1.1 (preview)": the race modes Kefka @ Narshe and Dragon Hunt, Santa's battle speech,
   bc_log_pr.txt, port marks from the audit). Zip `build/dist/BeyondChaos-PR-0.1.1.zip` 44,323,613 bytes, SHA-256

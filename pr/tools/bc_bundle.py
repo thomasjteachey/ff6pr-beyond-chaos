@@ -63,6 +63,8 @@ BC_SKIP_DIRS = {"__pycache__", ".git", ".github", "gui_themes", "test", "tests"}
 # battle scripts and data; the maps' entities), whole folders so other flags reading other files there work
 VANILLA_DIRS = ["master", "message", "monster_ai", "battle_script", "battleextradata", "assetspath"]
 VANILLA_GLOBS = ["map_*/**/entity_default.json",
+                 # a seed's field scripts: the battle and warp scripts they name are looked up in the rooms' script lists
+                 "map_*/**/package.json",
                  # the world maps' encounter grids and ground types (port_encounter_rates: BC's encounter rules)
                  "map_10010/**/encount_grid.json", "map_10010/**/attribute.json",
                  "map_10020/**/encount_grid.json", "map_10020/**/attribute.json"]

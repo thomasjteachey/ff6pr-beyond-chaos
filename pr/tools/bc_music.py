@@ -29,14 +29,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import snes_music as MUSIC  # noqa: E402
 import snes_songs as SS  # noqa: E402
 
-MAP_SONGS = 0x2D8F00 + 0x1C      # + map * 0x21: a map's song
-MAP_SIZE = 0x21
-FORM_AUX = 0xF5900               # + formation * 4: byte 3 bits 3-5 = battle song index, bit 7 = keep music
-BATTLE_SONGS = 0x2BF3B           # the 8 battle song slots the index picks from
-PAUSE_SONGS = 0x506F9            # the sound code's list of songs that keep the song they interrupt (BC writes it)
-FORMATIONS = 576
+MAP_SONGS, MAP_SIZE = MUSIC.MAP_SONGS, MUSIC.MAP_SIZE      # the kit's (tools/snes_music.py)
+FORM_AUX, BATTLE_SONGS, FORMATIONS = MUSIC.FORM_AUX, MUSIC.BATTLE_SONGS, MUSIC.FORMATIONS
 # BC's ff6_* file names that aren't a track name of BC's (track_ids.txt) -> FF6's slot
 FF6_ALIASES = {"forest": 0x18, "final": 0x50, "dmad": 0x3B, "inn": 0x38, "death": 0x3E, "fanfare": 0x2F,
                "balance": 0x06, "omen3": 0x04}
@@ -101,59 +98,10 @@ def tracklist():
     return out, names
 
 
-MAP_PAIRS_FILE = "bc_music_maps.json"    # the generator bundle's copy of the SNES -> PR map pairs (bundle_data)
-
-
-def map_pairs():
-    """{SNES map id (str): [{"pr_id": PR map id, "cross", "how", "coverage"}, ...]}: tools/snes_maps.py's
-    table (data/snes_pr_maps.json with its hand-confirmed pairs first; less its lookalikes: a tiles/layout pair
-    whose PR room is another place's, like Mobliz's inn on Thamasa's, or another room of the same basement), or the
-    generator bundle's compact
-    copy beside this file ([pr_id, cross, how, coverage] per pair; older copies' bare ids or manual flag still read)."""
-    path = os.path.join(HERE, MAP_PAIRS_FILE)
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-        out = {}
-        for k, v in d.items():
-            out[k] = [{"pr_id": e} if isinstance(e, int) else
-                      {"pr_id": e[0], "cross": bool(e[1]), "coverage": e[3],
-                       "how": e[2] if isinstance(e[2], str) else ("manual" if e[2] else "")}
-                      for e in v]
-        return out
-    import snes_maps as SM
-    if not os.path.exists(SM.DATA_FILE):
-        return None
-    return {str(m): [dict(mt._asdict()) for mt in ms if mt.pr_id is not None and not getattr(mt, "lookalike", False)]
-            for m, ms in SM.table().items()}
-
-
-# how surely a pair is right, by how snes_maps found it (data/snes_pr_maps.json "_source"): hand-confirmed; by chest
-# contents or by following exits; by vanilla's doors from a pair; by the layouts alone (many interiors share one); an
-# event copy of another map's layout
-HOW_RANK = {"manual": 0, "chests": 1, "exits": 1, "door": 2, "door-in": 2, "tiles": 3, "layout": 4}
-
-
-def pair_rank(e):
-    """How surely a PR map is this SNES map's room, for a PR map two SNES maps share (lower first): by how the pair
-    was found (HOW_RANK), then by how much of the room matched."""
-    return (HOW_RANK.get(e.get("how"), 5), -(e.get("coverage") or 0.0))
-
-
-def same_world(cands):
-    """A PR map's pairs [(rank, SNES map, entry)] less its cross pairs (snes_maps' "cross": the SNES map one world's
-    alone, the PR map the other's alone, as each side's nearest world map by doors says) that a pair of the PR map's
-    own world, found structurally (hand-confirmed, chests, exits, doors) and at least as surely, outweighs. The world
-    tag is a hint (the airship isn't a door; Figaro Castle's basement is nearest the World of Ruin by its cave, though
-    both worlds use it), so cross pairs stay when the PR map's only same-world pairs are lookalike layouts (the
-    World of Balance basement, like its World of Ruin twin, takes BC's basement song); World of Ruin Mobliz and
-    Kohlingen, paired by exits with both SNES towns, take only the World of Ruin town's (seed 1234567890: BC changed
-    only the World of Balance towns')."""
-    same = [c[0][0] for c in cands if not c[2].get("cross")]
-    if not same or min(same) >= HOW_RANK["tiles"]:     # lookalike layouts never outweigh a pair
-        return cands
-    best = min(same)
-    return [c for c in cands if not c[2].get("cross") or c[0][0] < best]
+# the SNES -> PR map pairs and area-song rules are the kit's (tools/snes_music.py; names kept for bc_bundle and tests)
+MAP_PAIRS_FILE = MUSIC.MAP_PAIRS_FILE
+map_pairs, HOW_RANK, pair_rank, same_world = MUSIC.map_pairs, MUSIC.HOW_RANK, MUSIC.pair_rank, MUSIC.same_world
+door_graph, inherit_kept = MUSIC.door_graph, MUSIC.inherit_kept
 
 
 def bundle_data(tools_dir):
@@ -179,127 +127,15 @@ def bundle_data(tools_dir):
 
 
 def map_overrides(vanilla, rom, log=None):
-    """PR maps whose SNES map BC gave another song: {pr map id: {"from": [PR bgm ids], "slot": s}}."""
-    import csv
-    pairs = map_pairs()
-    if pairs is None:
-        _say(log, "music: no SNES -> PR map pairs (data/snes_pr_maps.json): no area songs")
-        return {}
-    import prdata as P
-    bgm, names = {}, {}
-    try:
-        with open(os.path.join(P.VANILLA, "master", "Assets", "GameAssets", "Serial", "Data", "Master", "map.csv"),
-                  encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                bgm[int(r["id"])] = int(r["bgm_id"] or 0)
-                names[int(r["id"])] = r["map_name"]
-    except OSError:
-        pass
-    # a PR map two SNES maps share (a town's two worlds, rooms the PR merged, lookalike layouts) plays the song of
-    # the SNES map that is surest its room (pair_rank), among those BC changed, leaving out the cross-world pairs a
-    # same-world pair outweighs (same_world)
-    by_pr = {}
-    for sm, lst in pairs.items():
-        for e in lst:
-            by_pr.setdefault(e["pr_id"], []).append((pair_rank(e), int(sm), e))
-    out = {}
-    for pid, cands in sorted(by_pr.items()):
-        cands = same_world(cands)
-        got = []
-        for rank, sm, e in sorted(cands, key=lambda c: (c[0], c[1])):
-            a = MAP_SONGS + sm * MAP_SIZE
-            if a >= len(vanilla) or a >= len(rom):
-                continue
-            vs, bs = vanilla[a], rom[a]
-            if sm in EVENT_MAPS and rom[a] == EVENT_MAPS[sm][0]:
-                vs, bs = EVENT_MAPS[sm]
-            if vs == bs:
-                continue
-            f = set()
-            if vs in SS.FF6_SONG_PR_BGM:
-                f.add(SS.FF6_SONG_PR_BGM[vs])
-            if bgm.get(pid):
-                f.add(bgm[pid])
-            if f:
-                got.append((sm, bs or -1, f))
-        if not got:
-            continue
-        sm, slot, f = got[0]
-        for sm2, slot2, f2 in got[1:]:
-            if slot2 == slot:
-                f |= f2
-            else:
-                _say(log, f"music: PR map {pid} is SNES maps {sm:#x} (slot {slot:#x}) and {sm2:#x} (slot {slot2:#x}); "
-                          f"{sm:#x}'s kept (its pair is surer)")
-        out[pid] = {"from": sorted(f), "slot": slot, "snes_map": sm}
-    return inherit_kept(out, by_pr, vanilla, rom, bgm, names, door_graph(), log)
-
-
-def door_graph():
-    """{PR map name: {PR maps its vanilla doors lead to or come from}}: the entrance index's copy (bc_entrances, in
-    the generator bundle too); None without it."""
-    try:
-        import bc_entrances
-        return bc_entrances.graph_of(bc_entrances.load_index())
-    except Exception:  # noqa: BLE001 - no index: no inherited area songs
-        return None
-
-
-def inherit_kept(out, by_pr, vanilla, rom, bgm, names, graph, log=None):
-    """The area songs `out` plus the rooms that keep them: on the SNES a map whose song is 0 keeps the song that
-    plays (Mobliz's houses keep BC's town song), while the PR's room names its track again (Map_20111_4: the town's
-    21) and the game asks for it, so without a rule of its own it would play the game's track. A PR room with no
-    rule, a track of its own (not 0: the PR keeps the song itself), and real SNES pairs that all keep the song in
-    BC's game too, takes the rule of the rooms its doors join that play that track as an area song, when they agree
-    on one slot (to a fixed point: a house's back room too)."""
-    if not graph:
-        return out
-    ids = {n: i for i, n in names.items()}
-
-    def keeps(cands):
-        for _, sm, _ in cands:
-            a = MAP_SONGS + sm * MAP_SIZE
-            if a >= len(vanilla) or a >= len(rom) or vanilla[a] != 0 or rom[a] != 0:
-                return False
-        return bool(cands)
-    kept = {pid for pid, cands in by_pr.items() if pid not in out and bgm.get(pid) and keeps(cands)}
-    added = 0
-    while True:
-        new = {}
-        for pid in kept - set(out):
-            b = bgm[pid]
-            slots = {out[n]["slot"] for n in (ids.get(x) for x in graph.get(names.get(pid), ())) if n in out and b in out[n]["from"]}
-            if len(slots) == 1:
-                src = next(n for n in (ids.get(x) for x in graph.get(names.get(pid), ())) if n in out and b in out[n]["from"])
-                new[pid] = {"from": [b], "slot": slots.pop(), "snes_map": out[src].get("snes_map"), "kept_from": src}
-        if not new:
-            break
-        out.update(new)
-        added += len(new)
-    if added:
-        _say(log, f"music: {added} PR rooms keep their area's song (SNES song 0: the song that plays)")
-    return out
+    """PR maps whose SNES map BC gave another song: {pr map id: {"from": [PR bgm ids], "slot": s}} (the kit's rules,
+    with BC's event changes)."""
+    return MUSIC.map_overrides(vanilla, rom, log, EVENT_MAPS)
 
 
 def formations(rom, vanilla, log=None):
     """PR monster party -> BC's battle song for it (slot, -1 to keep the field song) where it differs from
-    what the PR's own data plays."""
-    import idmap
-    table = rom[BATTLE_SONGS:BATTLE_SONGS + 8]
-    vtable = vanilla[BATTLE_SONGS:BATTLE_SONGS + 8]
-    out = {}
-    for f in range(FORMATIONS):
-        a = FORM_AUX + 4 * f
-        d, vd = rom[a:a + 4], vanilla[a:a + 4]
-        keep = bool(d[3] & 0x80)
-        slot = -1 if keep else table[(d[3] >> 3) & 7]
-        vkeep = bool(vd[3] & 0x80)
-        vslot = -1 if vkeep else vtable[(vd[3] >> 3) & 7]
-        row = {"slot": slot, "fanfare": not bool(d[1] & 0x02)}
-        if slot != vslot or row["fanfare"] != (not bool(vd[1] & 0x02)) or slot in (0x5E, 0x5F, 0x60, 0x61, 0x3B):
-            row["snes"] = f
-            out[idmap.party(f)] = row
-    return out
+    what the PR's own data plays (BC's battle and boss tiers and Dancing Mad always)."""
+    return MUSIC.formations(rom, vanilla, always=(0x5E, 0x5F, 0x60, 0x61, 0x3B))
 
 
 RESIDENT_FILE = "ff6_resident.json"    # the generator bundle's copy of FF6's resident waveforms (bundle_data)
@@ -324,14 +160,9 @@ def resident_source():
 
 
 def pause_songs(rom):
-    """The songs after which the interrupted song resumes (the sound code's list at C5/06F9, which BC rewrites
-    to its battle tiers; up to the first id >= $80 or $00)."""
-    out = []
-    for b in rom[PAUSE_SONGS:PAUSE_SONGS + 8]:
-        if b == 0 or b >= 0x80:
-            break
-        out.append(b)
-    return out
+    """The songs after which the interrupted song resumes (the sound code's list, which BC rewrites to its battle
+    tiers): the kit's, through the driver's own reader."""
+    return MUSIC.pause_songs(rom)
 
 
 def apply(out_dir, rom, vanilla_rom, flags, log=None):
@@ -347,7 +178,7 @@ def apply(out_dir, rom, vanilla_rom, flags, log=None):
     if tl is None:
         _say(log, "music: johnnydmad's tracklist isn't loaded (BC didn't run here): slot names unknown")
         tl = {}
-    got = SS.read_ff6_songs(data)
+    got = MUSIC.read(data, MUSIC.main_driver(data))     # through the driver's own readers
     songs = got["songs"]
     info = {}
     for slot, song in songs.items():

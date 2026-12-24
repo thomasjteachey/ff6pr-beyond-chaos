@@ -1,5 +1,5 @@
 """Beyond Chaos's light events (tools/bc_events.py): each flag's PR scripts, map files, lines and tables from BC's own
-output, checked offline (the scripts run in test_wc's script machine).
+output, checked offline (the scripts run in the kit's tools/script_machine.py).
 
   .venv/Scripts/python -m unittest tests.test_bc_events -v
 
@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PR = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PR, "tools"))
 sys.path.insert(0, HERE)
+import kitpath  # noqa: E402,F401  (the modding kit's tools, when it's this repository's kit/ submodule)
 import prdata as P  # noqa: E402
 import pr_script as S  # noqa: E402
 import bc_events as B  # noqa: E402
@@ -33,6 +34,7 @@ HAVE_ROM = os.path.exists(P.VANILLA_ROM)
 RUN = """
 import json, sys
 sys.path.insert(0, "tools")
+import kitpath
 import ff6snes as F, prdata as P, bc_run, bc_events
 capture = {}
 data, _ = bc_run.run(F.rom_bytes(P.VANILLA_ROM), sys.argv[1], sys.argv[4] if len(sys.argv) > 4 else "normal", sys.argv[2],
@@ -123,6 +125,7 @@ class Seed:
 EFF_RUN = r"""
 import json, sys
 sys.path.insert(0, "tools")
+import kitpath
 import bc_run, ff6snes as F, prdata as P
 capture = {}
 bc_run.run(F.rom_bytes(P.VANILLA_ROM), sys.argv[1], sys.argv[2], sys.argv[3], say=lambda l: None, capture=capture)
@@ -200,9 +203,9 @@ class Notawaiter(unittest.TestCase):
 
     def test_condensed_scenes_keep_their_state(self):
         """Every condensed scene: no show left, and the same state steps as the original on the same menu answers
-        (test_wc's script machine; menus answered 0, as the condenser does)."""
+        (the kit's script machine; menus answered 0, as the condenser does)."""
         import copy
-        import test_wc as W
+        import script_machine as W
         checked = 0
         for name in B.NAW_CUT:
             try:
@@ -220,6 +223,25 @@ class Notawaiter(unittest.TestCase):
             self.assertEqual(runs[0], runs[1], name)
             checked += 1
         self.assertGreater(checked, 150)
+
+
+class Forest(unittest.TestCase):
+    """Divergent Paths turns the forest around before `j` shuffles it: the same doors in the same order, so its links go
+    on the remaster's own doors (seed 4242424242, Chaotic: j used to stop at "no PR door")."""
+
+    USUAL = {132: [((28, 7), (133, 5, 8))], 133: [((5, 14), (132, 27, 8)), ((22, 14), (134, 12, 11))],
+             134: [((11, 7), ("train",)), ((12, 12), (133, 21, 13))]}
+
+    def test_a_usual_forest_is_left_alone(self):
+        self.assertIs(B.forest_unturned(self.USUAL), self.USUAL)
+
+    def test_a_turned_forest_goes_on_the_usual_doors(self):
+        turned = {132: [((6, 7), (134, 11, 8))], 133: [((5, 14), (132, 6, 8)), ((22, 14), (134, 3, 11))],
+                  134: [((3, 12), ("train",)), ((11, 7), (133, 21, 13))]}
+        self.assertEqual(B.forest_unturned(turned), {
+            132: [((28, 7), (134, 12, 11))],
+            133: [((5, 14), (132, 28, 8)), ((22, 14), (134, 11, 8))],
+            134: [((11, 7), ("train",)), ((12, 12), (133, 21, 13))]})
 
 
 @unittest.skipUnless(HAVE_ROM, "needs the vanilla ROM (BC's input)")
@@ -260,7 +282,7 @@ class Flags(unittest.TestCase):
             k = seed.part("k")
             self.assertEqual(k["time"], "6:50:30")
             self.assertEqual(len(k["hints"]), 8)
-            import test_wc as W
+            import script_machine as W
             sc = seed.script(B.CLOCK_SCRIPT)
             for answers, solved in (([2, 4, 2], True), ([2, 0, 4], False), ([2, 4, 1], False)):
                 st = W.State()
@@ -286,7 +308,7 @@ class Flags(unittest.TestCase):
             seed.close()
 
     def test_doom_gaze_from_the_wheel(self):
-        import test_wc as W
+        import script_machine as W
         seed = Seed("regionofdoom", bc_output("base", ""))
         try:
             wheel, arrive = seed.script("sc_e_FAoutboard"), seed.script("sc_e_FAoutboard_1")
@@ -446,7 +468,7 @@ class Flags(unittest.TestCase):
     def test_katn_espers_and_lete_river(self):
         """katn: BC's random starting espers (its code at 0x305000) as GetItem in the opening (not the title's demo), and
         every Lete River roll a fight; a normal seed has neither."""
-        import test_wc as W
+        import script_machine as W
         import idmap
         rom = bc_output("katn", "", mode="katn")
         espers = B.katn_espers(rom)
@@ -564,7 +586,7 @@ class Flags(unittest.TestCase):
         """Every seed but the cave modes: the renaming NPC in both airship rooms (its script table row), asking "Rename
         lead character?" -> the leader's own naming call; No -> nothing."""
         import seed_live as L
-        import test_wc as W
+        import script_machine as W
         seed = Seed(BASE, bc_output("base", ""))
         try:
             with open(os.path.join(seed.out, *L.MASTER_PATH.split("/"), "script.csv"), encoding="utf-8", newline="") as f:
@@ -615,7 +637,7 @@ class Flags(unittest.TestCase):
     def test_gau_auto_recruit(self):
         """o/w/t (every preset): Gau stays with the party after his first scene (no run-off), the dried-meat recruit
         marked done, and he rejoins as the Falcon rises; with r the Falcon's character is r's."""
-        import test_wc as W
+        import script_machine as W
         seed = Seed(BASE, bc_output("base", ""))
         try:
             st = W.State()
@@ -637,7 +659,7 @@ class Flags(unittest.TestCase):
         """Every seed: the auction's sale follows BC's chain (the espers first): Zoneseek while unsold; with both
         espers bought, Cherub Down in the World of Balance and the Hero Ring after the collapse (the model's random
         values are 0: no 50% skip taken)."""
-        import test_wc as W
+        import script_machine as W
         seed = Seed(BASE, bc_output("base", ""))
         try:
             sc = seed.script(B.AUCTION)
@@ -661,7 +683,7 @@ class Flags(unittest.TestCase):
 
     def test_seed_display_in_the_opening(self):
         """Every seed: the opening's first field dialogue shows BC's seed text (set live: BC:seedinfo)."""
-        import test_wc as W
+        import script_machine as W
         seed = Seed(BASE, bc_output("base", ""))
         try:
             key = seed.data["seedinfo"]["key"]
@@ -676,7 +698,7 @@ class Flags(unittest.TestCase):
     def test_race_modes_end_on_our_screen(self):
         """katn ends after Kefka at Narshe is won (not lost), dragonhunt once the 8th dragon falls (not before): the
         race-over line set live (BC:raceover), shown, then the title (BC:totitle)."""
-        import test_wc as W
+        import script_machine as W
         import seed_live as L
         rom = bc_output("base", "")
         for mode in ("katn", "dragonhunt"):
@@ -727,7 +749,7 @@ class Flags(unittest.TestCase):
             seed.close()
 
     def test_mobliz_letters_at_once(self):
-        import test_wc as W
+        import script_machine as W
         seed = Seed("notawaiter", bc_output("base", ""))
         try:
             sc = seed.script(B.LETTERS)
@@ -754,7 +776,7 @@ class Flags(unittest.TestCase):
         script, the talk (Zone Eater's recruit with Sabin along, else the PR's brush-off), the room showing him only in
         the World of Ruin until he's found, and the Zone Eater holding Gau instead."""
         import seed_live as L
-        import test_wc as W
+        import script_machine as W
         seed = Seed(f"{BASE} mimetime", bc_output("mimetime", "mimetime"), capture=capture_of("mimetime"))
         try:
             part = seed.part("mimetime")
@@ -835,7 +857,7 @@ class Flags(unittest.TestCase):
             seed.close()
 
     def test_airship_from_the_stables_and_the_wheel(self):
-        import test_wc as W
+        import script_machine as W
         seed = Seed("airship", bc_output("base", ""))
         try:
             st = W.State()
@@ -858,7 +880,7 @@ class Flags(unittest.TestCase):
             seed.close()
 
     def test_worringtriad_starts_in_the_world_of_ruin(self):
-        import test_wc as W
+        import script_machine as W
         seed = Seed("worringtriad", bc_output("worringtriad", "worringtriad"))
         try:
             part = seed.part("worringtriad")

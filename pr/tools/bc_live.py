@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401  (the modding kit's tools, when it's this repository's kit/ submodule)
 import seed_live  # noqa: E402
 from seed_live import (MESSAGE_FILES, AI_SLOTS, MASTER_PATH, MESSAGE_PATH,  # noqa: E402,F401
-                       full_table, full_messages)
+                       added_lines, full_table, full_messages, merge_messages)
 
 # the shared porter's tables, and the command table: BC's replaced commands are their PR command
 # rows (tools/bc_commands.py), so every seed carries the whole table and undoes the last one's
