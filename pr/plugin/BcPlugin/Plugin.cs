@@ -88,7 +88,7 @@ namespace BeyondChaos.PR
             Defer("chest battles", () =>
             {
                 ChestBattles.Tag = "[bc]";
-                ChestBattles.Chests = () => BcMode ? BcSeeds.Active?.MonsterChests : null;
+                ChestBattles.Chests = () => BcMode ? BcSeeds.Active?.ChestsIn(Last.Management.UserDataManager.Instance()?.CurrentMapId ?? 0) : null;
                 ChestBattles.Patch(harmony);
             });
             // the SNES's battle rules (the kit's, from Worlds Collide): ATB fill and command waits, the status

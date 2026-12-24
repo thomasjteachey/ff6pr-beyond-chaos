@@ -105,6 +105,11 @@ def write_baseline(out, add):
         else:
             shutil.copyfile(os.path.join(P.VANILLA, *rel.split("/")), dest)
         add(rel)
+    write_packages(out, add)
+
+
+def write_packages(out, add):
+    """The package.json files that list our own scripts and entity layers. add(rel) for each."""
     by_map = {}
     for name, (group, folder, sub) in NEW_SCRIPTS.items():
         by_map.setdefault((group, folder, sub), []).append(name)
