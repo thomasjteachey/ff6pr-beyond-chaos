@@ -145,6 +145,7 @@ def port_in_process(rom, name, log):
         prof.monster_names = True    # BC's monster and boss names (c with m, y) onto the PR's (port_names)
         prof.character_names = True  # BC's names for the 14 characters (c, makeover) onto MSG_CHAR_NAME_* (port_names)
         prof.guest_commands = True   # BC's `o` gives the guests (Ghosts, Moogles ...) commands too
+        prof.guest_gear = True       # and `q` starting equipment (manage_equipment's tempchars)
         prof.metamorph_monsters = True   # BC re-rolls each monster's metamorph set and odds (port_procs)
         prof.rom_battle_bits = frozenset({"specials"})   # mutate_special keeps to vanilla's meanings (port_specials)
         # an item BC put in a slot of another kind (m + t + q: a weapon or shield in the Rename Card's) gets a row of its

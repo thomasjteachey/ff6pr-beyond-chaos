@@ -156,14 +156,28 @@ namespace BeyondChaos.PR
             return string.Join("; ", lines);
         }
 
+        // the spells each member has learned a part of, from an esper or an item
+        static string Learning()
+        {
+            var party = UserDataManager.Instance()?.GetPartyMemberData();
+            var lines = new List<string>();
+            if (party != null)
+                foreach (var c in party)
+                {
+                    var part = StartSkills.Entries(c, true, false).Where(x => x.SkillLevel is > 0 and < 100).Select(x => $"ability {x.Ability.Id} {x.SkillLevel}%").ToList();
+                    if (part.Count > 0) lines.Add($"{c.Name} learns {string.Join(", ", part)}");
+                }
+            return lines.Count == 0 ? "bcitems: nobody has learned a part of a spell" : string.Join("; ", lines);
+        }
+
         internal static void Register()
         {
             Harness.Register("bcitems", a =>
             {
                 // on the field, for the step healing check
                 if (a.Length > 0 && a[0] == "hurt" && UserDataManager.Instance()?.GetPartyMemberData() is { Count: > 0 } party) party[0].Parameter.CurrentHP = 1;
-                return State();
-            }, "bcitems [hurt]: the seed's item effects, innate relics and the last Status line; in a battle, whether the party can run; hurt: the leader at 1 HP first");
+                return a.Length > 0 && a[0] == "spells" ? Learning() : State();
+            }, "bcitems [hurt | spells]: the seed's item effects, innate relics and the last Status line; in a battle, whether the party can run; hurt: the leader at 1 HP first; spells: what each member has partly learned");
             BcSelfTests.Add("effects: evade at random", () =>
             {
                 var who = BcSelfTests.Player(0)?.ownedCharacterData;
