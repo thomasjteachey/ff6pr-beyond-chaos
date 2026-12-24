@@ -21,8 +21,8 @@ import ff6snes as S
 import prdata as P
 
 TOWER_JSON = "bc_tower.json"
-TOWER_ROOM = "Map_30871_1"        # a room of Kefka's Tower: its name on the menu, its step counts
-OF_THE_DUNGEON = ("area_id", "required_steps_min", "required_steps_max", "encount_effect_id")
+TOWER_ROOM = "Map_30871_1"        # a room of Kefka's Tower: its place names on the menu, its step counts
+OF_THE_DUNGEON = ("map_title", "area_id", "required_steps_min", "required_steps_max", "encount_effect_id")
 FANATICS_SONG = 77                # the Fanatics' Tower's copies have its song, and are of its own rooms
 FANATICS_MAPS = range(359, 371)   # its floors and rooms, SNES maps
 _CAPTURE = {}
