@@ -82,56 +82,9 @@ LABELS = {
     "airship": "Airship from the start", "equipanything": "Equip anything", "sketch": "Sketch glitch",
 }
 
-# Does the Pixel Remaster port carry the flag's effect (2026-11-20)? "yes": BC's randomized data,
-# which the porter carries; "partly"; "no": assembly, events, sprites or music still to port (the
-# flag still changes the seed's data as BC does); "na": no bearing on the Pixel Remaster; "later": planned
-# for a later stage of the port (the reasons for na and later: PORT_NOTE, shown first in the flag's help).
-PORT = {
-    "b": "partly", "c": "partly", "e": "yes", "f": "yes", "g": "partly", "i": "partly", "m": "yes", "o": "partly",
-    "q": "yes", "s": "partly", "t": "partly", "z": "yes",
-    "canttouchthis": "yes", "easymodo": "yes", "madworld": "yes", "randomboost": "yes", "nomiabs": "yes",
-    "cursedencounters": "yes", "randombosses": "yes", "penultima": "yes", "naturalmagic": "partly",
-    "darkworld": "partly", "masseffect": "partly", "bsiab": "partly", "questionablecontent": "yes",
-    "capslockoff": "yes", "nicerpoison": "na", "slowerbg": "na", "bingoboingo": "yes",
-    # BC writes these into the monsters' EXP / gil and the formations' AP: data the porter carries
-    "expboost": "yes", "gpboost": "yes", "mpboost": "yes",
-    "dancelessons": "yes",          # tools/bc_codes.py
-    # carried since (2026-11-20 survey of the code that landed: bc_codes, BcPlugin, PrKit/Ff6, bc_sprites, bc_palettes)
-    "alphalores": "yes",            # bc_codes: the Lore list's sort order
-    "cursepower": "yes",            # BcCursePower
-    "mpparty": "yes",               # BcMpParty
-    "swdtechspeed": "yes",          # Bushido's gauge waits
-    "naturalstats": "yes",          # esper bonuses off (seed_info.esper_bonus -> SnesEsperBonus)
-    "nobreaks": "yes", "unbreakable": "yes",     # bc_items
-    "l": "yes",                     # Blitz inputs (PrKit SnesBlitzInputs)
-    "n": "yes",                     # window colours (bc_palettes)
-    "levelcap": "partly",           # the cap (BcLevelCap); EXP split and the Status screen's next level: not yet
-    "supernatural": "yes",          # starting Lores from the seed; BcSkills teaches them on joins and in the field
-    "u": "partly",                  # Umaro's risk moves; Storm and Umaro's equipment: not yet
-    "collateraldamage": "partly",   # breaks, Fight + Item, monsters' items; Tools not yet
-    "electricboogaloo": "partly",   # as `i`; skills that aren't magic as item spells: to check
-    "dearestmolulu": "partly",      # no encounters; the Moogle Charm's battle every step: not yet
-    "dancingmaduin": "yes",         # Paladin Shield and the 27 esper equip masks (bc_data, BcEspers)
-    # bc-sprites (2026-11-20): makeover and its options, s, c's colours (names: porter character/monster names)
-    "makeover": "yes", "s": "yes", "c": "yes", "remonsterate": "yes",
-    # no bearing / later (the reasons are in PORT_NOTE)
-    "p": "na", "sketch": "na", "relicmyhat": "na", "tastetherainbow": "na", "removeflashing": "na",
-    "equipanything": "partly", "morefanatical": "later", "thescenarionottaken": "later",
-    "fightclub": "partly",          # the Colosseum's rewards hidden (BcData + kit SnesColiseum); running from its fights: not yet
-    # bc-seeds (2026-11-20): `t`'s last parts: event gifts (bc_gifts), auction (bc_data + BcData), starting gil, the
-    # Colosseum (BcData); bsiab's boxes are in chests only (BC's event gifts never hold monsters)
-    "t": "yes", "bsiab": "yes",
-    # y (bc_gifts.espers): every esper gift, the lines naming them, the Phoenix Cave, the Ragnarok sword's name, the
-    # bosses' names (porter); the esper bosses drawn as their replacements (BC copies the art): not yet
-    "y": "partly",
-    # bc-events (2026-11-21), passed in game (QA bc-5 / bc-6): the World of Ruin start, the Zozo clock, Shadow
-    # stays, the final battle's random parties
-    "worringtriad": "yes", "k": "yes", "shadowstays": "yes", "h": "yes",
-    "strangejourney": "partly",     # 666/951 entrances rewired (bc_entrances), 55 per-world doors (BcEntrances); ~119 story-version doors keep their own
-    "alasdraco": "partly",         # the opera's text and name boxes (bc-events, bc-6), its music (bc-music); the singers' sprites: bc-sprites
-}
-
-# why a flag is "na" or "later": the first words of its help on the Beyond Chaos screen
+# Whether the port carries a flag's effect is docs/bc-audit.md's to say (audit_ports below): "yes"; "partly"; "no" (the
+# flag still changes the seed's data as BC does); "na": no bearing on the Pixel Remaster.
+# why a flag is "na", or not here yet: the first words of its help on the Beyond Chaos screen
 PORT_NOTE = {
     "nicerpoison": "An SNES display fix: the Pixel Remaster draws Poison its own way.",
     "slowerbg": "An SNES display fix: the Pixel Remaster scrolls its backgrounds its own way.",
@@ -173,10 +126,8 @@ def audit_ports(codes, path=AUDIT):
     """The port status of each flag from the source audit's checklist (pr/docs/bc-audit.md sections (a) and (b): the
     BC lead's, 2026-11-21): tested/ported -> yes, partial -> partly, missing -> no, n/a -> na, left out -> na only
     when the audit says its reason holds (else no: the audit counts it missing). A row may name several codes
-    ("animals, anime, boys (7 rows, one each)"). {} without the audit (the public repo: PORT above then)."""
+    ("animals, anime, boys (7 rows, one each)")."""
     import re
-    if not os.path.exists(path):
-        return {}
     text = open(path, encoding="utf-8").read()
     if "### (a) Flags" not in text or "### (c) Modes" not in text:
         return {}
@@ -223,12 +174,12 @@ def export(out=OUT):
         os.chdir(cwd)
     flags, sections = {}, []
     by_cat = {}
-    port_of = {**PORT, **audit_ports({f.name for f in normal})}      # the audit wins where it has the flag: keep its rows current
+    port_of = audit_ports({f.name for f in normal})
     for f in normal:
         if f.category in HIDDEN_CATEGORIES:
             continue
         by_cat.setdefault(f.category, []).append(f)
-        d = {"label": label(f), "code": f.name, "help": HELP.get(f.name, f.long_description or ""), "port": port_of.get(f.name, "no")}
+        d = {"label": label(f), "code": f.name, "help": HELP.get(f.name, f.long_description or ""), "port": port_of[f.name]}
         if f.name in PORT_NOTE:
             d["help"] = PORT_NOTE[f.name] + "  " + d["help"]
         if f.input_type == "boolean":

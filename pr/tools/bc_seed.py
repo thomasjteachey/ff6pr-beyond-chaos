@@ -152,7 +152,7 @@ def port_in_process(rom, name, log):
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(traceback.format_exc())
-        say(f"error: the port failed: {e}")
+        say(f"error: the port failed: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     finally:
         os.chdir(cwd)
@@ -183,6 +183,9 @@ def pack(port_dir, out, log, keep=False):
             for k, v in text.items():
                 f.write(f"{k}\t{v}\r\n")
         texts[m] = len(changed)
+    for m, lines in L.added_lines(port_dir).items():     # the porter's own lines (a scripted gil gift's), for its scripts
+        L.merge_messages(out, m, lines)
+        texts[m] = len(lines)
     managed = set(L.managed_files())
     files, unmanaged = [], []
     for r, _, fs in os.walk(port_dir):
@@ -273,7 +276,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(bc_out.getvalue() + traceback.format_exc())
-        say(f"error: Beyond Chaos stopped: {e}")
+        say(f"error: Beyond Chaos stopped: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     log.write(bc_out.getvalue())
     # BC's effective flags (bc_run.effective_flags: the mode's forced ones, those BC turns on itself, minus the
@@ -360,7 +363,9 @@ def main():
         ev_files, ev = bc_events.apply(out, eff, rom=data, vanilla_rom=P.VANILLA_ROM, spoiler=spoiler,
                                        capture=capture, log=lambda m: log.write(m + "\n"), mode=a.mode)
         files.extend(f for f in ev_files if f not in files)
-        info["events"] = {k: v for k, v in ev.items() if k in ("flags", "lines")}
+        info["events"] = {k: v for k, v in ev.items() if k in ("flags", "lines", "failed")}
+        if ev.get("failed"):       # each left as the game's own (the reason is in generate.log)
+            say(f"warning: BC's events weren't all made, the game's own stay for: {', '.join(ev['failed'])}")
     except Exception as e:  # noqa: BLE001 - the seed still plays, with vanilla's events
         import traceback
         log.write(traceback.format_exc())

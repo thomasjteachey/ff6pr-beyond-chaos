@@ -277,6 +277,7 @@ def equipment(out, rom, log=print):
     import port
     import port_procs as PP
     import port_resist as PRs
+    from prkit import weapon_procs as WPK
     van, bc = S.Rom(P.VANILLA_ROM), S.Rom(rom)
     t = bc_commands._tables(out, ["weapon", "armor", "ability", "content", "function_group"])
     ab, ct, fg = t["ability"], t["content"], t["function_group"]
@@ -305,13 +306,8 @@ def equipment(out, rom, log=print):
         if m[0] == "weapon" and vi.raw[18] & 0x40 and m[1] in vprocs:
             procs.setdefault(spell, vprocs[m[1]])
 
-    def copy(spell, own):
-        k = max(ab.rows) + 1
-        ab.rows[k] = dict(ab[spell], id=str(k), sort_id=str(k), **own)
-        cid = max(ct.rows) + 1
-        ct.rows[cid] = {"id": str(cid), "mes_id_name": "None", "mes_id_battle": "None", "mes_id_description": "None",
-                        "icon_id": "0", "type_id": "4", "type_value": str(k)}
-        return k
+    def copy(spell, own):   # a break or proc copy: the kit's, with no name of its own (as FF VI's are)
+        return WPK.new_copy(ab, ct, spell, own)[0]
 
     def break_copy(spell):
         if spell not in breaks:

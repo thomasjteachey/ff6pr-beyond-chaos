@@ -112,7 +112,7 @@ def write_baseline(out, add):
         S.list_in_map(out, group, folder, sub, sorted(names))
         add(f"{group}/Assets/GameAssets/Serial/Res/Map/{folder}/package.json")
     for rel, (group, folder, sub, layer) in sorted(NEW_LAYERS.items()):
-        list_layer(out, group, folder, sub, layer)
+        S.list_in_map(out, group, folder, sub, entities=[layer])
         add(f"{group}/Assets/GameAssets/Serial/Res/Map/{folder}/package.json")
 
 
@@ -121,22 +121,6 @@ def empty_layer(name, objects=()):
     return {"id": 20, "name": name, "opacity": 1, "type": "group", "visible": True, "x": 0, "y": 0, "width": 0, "height": 0,
             "layers": [{"draworder": "topdown", "id": 21, "name": "GroundObject", "objects": list(objects), "opacity": 1,
                         "type": "objectgroup", "visible": True, "x": 0, "y": 0}]}
-
-
-def list_layer(out_root, group, folder, sub, name):
-    """An entity layer in its map's package.json "entity" list (the port's copy if there, else vanilla's)."""
-    tail = (group, "Assets", "GameAssets", "Serial", "Res", "Map", folder, "package.json")
-    path = os.path.join(out_root, *tail)
-    src = path if os.path.exists(path) else os.path.join(P.VANILLA, *tail)
-    with open(src, encoding="utf-8") as f:
-        doc = json.load(f)
-    entry = next(m for m in doc["map"] if m["name"] == sub)
-    asset = f"{sub}/{name}"
-    if not any(x["asset"] == asset for x in entry["entity"]):
-        entry["entity"].append({"name": name, "asset": asset})
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -149,23 +133,6 @@ def bc_rom(data):
     r.path, r.name, r.data, r.dialect, r.tables, r.size = "bc", "bc", bytes(data), E.US_DIALECT, E.Tables(), len(data)
     r.dialog_choices = None   # no dialogue read (ROM-free: BC's output has the dialogue bank only where BC wrote it);
     return r                  # the routines read here show no menus
-
-
-def _merge_messages(out, name, lines):
-    """{key: text} merged into the seed's message file `name` (other steps may write it too)."""
-    import seed_live as L
-    path = os.path.join(out, *L.MESSAGE_PATH.split("/"), name + ".txt")
-    have = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f.read().splitlines():
-                if "\t" in line:
-                    k, v = line.split("\t", 1)
-                    have[k] = v
-    have.update(lines)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(f"{k}\t{v}\r\n" for k, v in have.items()))
 
 
 class Ctx:
@@ -242,6 +209,7 @@ class Ctx:
     def finish(self):
         """Write everything; returns (seed-folder files (rels), bc_events.json's dict)."""
         import seed_live as L
+        S.require_continuations(self.out, self.scripts.values(), registrations=NEW_SCRIPTS)
         written = []
         for name, (rel, sc) in sorted(self.scripts.items()):
             dest = os.path.join(self.out, "files", *rel.split("/"))
@@ -267,7 +235,7 @@ class Ctx:
                     f.write(f"{k}\t{t}\r\n")
         for name, lines in ((STORY, self.story), (SPEAKERS, self.speakers if SPEAKERS_LIVE else {})):
             if lines:
-                _merge_messages(self.out, name, lines)
+                L.merge_messages(self.out, name, lines)
         self.data["lines"] = len(self.lines)
         self.data["story"] = sorted(self.story)
         self.data["speakers"] = len(self.speakers)
@@ -348,6 +316,28 @@ def _drop_prop(o, name):
     o["properties"] = [p for p in o.get("properties", []) if p["name"] != name]
 
 
+# Divergent Paths (thescenarionottaken) turns the forest around before BC shuffles it: the party comes in from the east,
+# so 132's door is on the west side and 134's way out and way back change places. The doors keep their order and their
+# part, so each is one of the usual forest's: {SNES map: {its tile there: the usual tile}}. The PR's rooms stay as the
+# game has them until Divergent Paths itself is ported (audit gap 13), so BC's links go on those doors.
+FOREST_TURNED = {132: {(6, 7): (28, 7)}, 134: {(3, 12): (11, 7), (11, 7): (12, 12)}}
+
+
+def _forest_arrival(m, tile):
+    """Where BC puts the party in front of a door (locationrandomizer.map_entrance_to_exit)."""
+    x, y = tile
+    return m, x, y + 1 if y < 10 else y - 1
+
+
+def forest_unturned(links):
+    """forest_links of a Divergent Paths game on the usual forest's doors; any other game's as they are."""
+    if (6, 7) not in [tile for tile, _ in links[132]]:
+        return links
+    arrivals = {_forest_arrival(m, a): _forest_arrival(m, b) for m, doors in FOREST_TURNED.items() for a, b in doors.items()}
+    return {m: [(FOREST_TURNED.get(m, {}).get(tile, tile), arrivals.get(dest, dest)) for tile, dest in ls]
+            for m, ls in links.items()}
+
+
 def forest_links(rom):
     """BC's forest: {SNES map: [(exit tile, ("train",) | (dest map, dest x, dest y))]} for 132-134 (132's west edge,
     the way back to the world map, left out: BC keeps it)."""
@@ -366,7 +356,7 @@ def forest_links(rom):
 
 
 def j(ctx):
-    links = forest_links(ctx.rom)
+    links = forest_unturned(forest_links(ctx.rom))
     docs = {m: ctx.map_file(MAP_REL.format(group=FOREST_GROUP, folder="Map_30421", sub=FOREST[m][0],
                                            file="entity_default.json")) for m in FOREST if m != 135}
     vanilla_train = None

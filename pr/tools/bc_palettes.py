@@ -10,8 +10,7 @@ tools/bc_sprites.py, which does `c`'s character palettes); served by the kit's A
 - `p` (random_animation_palettes): not ported. BC recolours the SNES's battle animation palettes; the
   PR's spell and weapon effects are its own art (particle effects and textured meshes, not palette
   sprites), so there is nothing they map onto.
-- `c` monsters (with `m`): BC's monster palette mutation is not ported yet (the PR's monster images
-  would be recoloured as BNW's recolors are, tools/port_sprites.py images mode).
+- `c` monsters (with `m`): tools/bc_monsters.py.
 """
 import os
 import sys
