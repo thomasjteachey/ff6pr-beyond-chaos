@@ -347,7 +347,8 @@ Done 2026-11-20 (the first stretch):
   `tools/bc_trace.py` (record: every random draw, by generator and line, and every ROM byte BC reads, by
   the BC function that read it; whole-ROM copies apart; `diff` stage by stage; `port`: what our porter and
   post-steps read of both ROMs), `bc_basedata.py` (the shipped data, `data/bc_base.bin`, by category),
-  `bc_romfree.py` (stand-ins), `bc_parity.py` (a seed made on the ROM and ROM-free, folders compared);
+  `bc_romfree.py` (stand-ins), `bc_parity.py` (a seed made on the ROM and ROM-free, folders compared; `--codes SEED`:
+  a handful of seeds covering every option no preset has, which the traced presets can't vouch for);
   `bc_seed.py` runs ROM-free wherever there's no ROM (FF6_BC_ROMFREE=1/0 forces it).
   - What BC reads: 330-370 KB per seed of 82,000-186,000 draws (New Player, Intermediate, Advanced,
     Chaotic presets traced; 44 reseeded stages each, plus remonsterate's own generator). The earlier
@@ -448,7 +449,7 @@ Done 2026-11-20 (the first stretch):
 - In a ROM-free seed BC's output has zeros where BC didn't write and the ROM had graphics, text, code or
   music. Read BC's choices (wrap at seed time, or its spoiler log), BC's own files, the PR's art. If a
   tool needs another small vanilla data table, add it to `EXTRA` + `RULES` in tools/bc_basedata.py (or ask
-  bc-seeds), then `tools/bc_basedata.py build`; check with `tools/bc_parity.py`.
+  bc-seeds), then `tools/bc_basedata.py build`; check with `tools/bc_parity.py` (a preset, and `--codes`).
 - Told: bc-sprites (portraits from graphics; portrait pointers added), bc-music (song/sample tables;
   battle-song slots added), bc-events (event bytes from BC's output).
 - **BC's "?" items** (the user: "what does the question mark mean though? ... BC is unparseable", then "? is

@@ -152,7 +152,7 @@ def port_in_process(rom, name, log):
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(traceback.format_exc())
-        say(f"error: the port failed: {e}")
+        say(f"error: the port failed: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     finally:
         os.chdir(cwd)
@@ -276,7 +276,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(bc_out.getvalue() + traceback.format_exc())
-        say(f"error: Beyond Chaos stopped: {e}")
+        say(f"error: Beyond Chaos stopped: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     log.write(bc_out.getvalue())
     # BC's effective flags (bc_run.effective_flags: the mode's forced ones, those BC turns on itself, minus the
