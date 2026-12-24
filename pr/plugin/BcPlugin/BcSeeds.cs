@@ -20,6 +20,10 @@ namespace BeyondChaos.PR
             public SnesAiData SnesAi;                                        // every monster's BC script, run by BcEnemyAi
             public HashSet<int> Magitek = new HashSet<int>();                // characters dealt MagiTek as a command
             public Dictionary<int, int> MonsterChests = new Dictionary<int, int>();   // chest flag -> party (ChestBattles)
+            // `d`: each room BC's Kefka's Tower adds (its map id; tools/bc_tower.py) -> its own monster boxes. A copied
+            // chest keeps the flag of the one it copies, with BC's contents for the new room
+            public Dictionary<int, Dictionary<int, int>> RoomChests = new Dictionary<int, Dictionary<int, int>>();
+            public Dictionary<int, int> ChestsIn(int map) => RoomChests.TryGetValue(map, out var own) ? own : MonsterChests;
             public HashSet<string> Boxes = new HashSet<string>();            // the SNES boxes' PR scripts
             public Dictionary<int, int> EsperBonusVanilla = new Dictionary<int, int>(), EsperBonus = new Dictionary<int, int>();
             public Dictionary<int, int[]> EsperEquip = new Dictionary<int, int[]>();   // dancingmaduin: magicite content id -> allowed status ids
@@ -85,6 +89,9 @@ namespace BeyondChaos.PR
                 foreach (var x in mt.EnumerateArray()) s.Magitek.Add(x.GetInt32());
             if (r.TryGetProperty("monster_chests", out var mch) && mch.ValueKind == JsonValueKind.Object)
                 foreach (var p in mch.EnumerateObject()) s.MonsterChests[int.Parse(p.Name)] = p.Value.GetInt32();
+            if (r.TryGetProperty("tower", out var tower) && tower.TryGetProperty("rooms", out var rooms))
+                foreach (var p in rooms.EnumerateObject())
+                    s.RoomChests[int.Parse(p.Name)] = p.Value.EnumerateObject().ToDictionary(x => int.Parse(x.Name), x => x.Value.GetInt32());
             if (r.TryGetProperty("boxes", out var bxs))
                 foreach (var x in bxs.EnumerateArray()) s.Boxes.Add(x.GetString());
             if (r.TryGetProperty("esper_bonus", out var eb))

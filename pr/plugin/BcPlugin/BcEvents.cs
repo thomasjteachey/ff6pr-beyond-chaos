@@ -481,7 +481,7 @@ namespace BeyondChaos.PR
             string cell = "?";
             try
             {
-                var fc = UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController;
+                var fc = global::PrKit.FieldMaps.Controller;
                 if (fc?.player != null)
                 {
                     var c = fc.ConvertWorldPositionToCellPosition(fc.player.transform.position);

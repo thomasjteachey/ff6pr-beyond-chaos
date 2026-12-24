@@ -64,7 +64,9 @@ def refs(seed_dir):
         for m in doc.get("Mnemonics") or []:
             if str(m.get("mnemonic", "")).startswith("Encount"):
                 iv = (m.get("operands") or {}).get("iValues") or [0]
-                add(iv[0], f"script {doc.get('Name') or os.path.basename(path)}")
+                # Encount picks one of iValues 0-3 (port_events.battle_slots); EncountBoss starts iValues[0]
+                for v in iv[:4 if m.get("mnemonic") == "Encount" else 1]:
+                    add(v, f"script {doc.get('Name') or os.path.basename(path)}")
         for g in doc.get("beast_field_encount_table") or []:
             for e in g.get("party_table") or []:
                 for k in ("monster_party_id", "encount_target_party_id"):

@@ -71,6 +71,14 @@ def patch_music():
         R.insertmfvi = insertmfvi
 
 
+def patch_junction():
+    """BC's junction codes (espffect, effectmas ...) read the item and esper descriptions, the menu code that finds
+    them first (and stop if it isn't there), to put the effects' names in and write the whole list again: text, nothing
+    drawn from it. Empty ones here; the port writes the Pixel Remaster's descriptions from the effects themselves."""
+    from bcg_junction import JunctionManager
+    JunctionManager.read_descriptions = lambda self, address, num_messages: [""] * num_messages
+
+
 def patch_remonsterate():
     """remonsterate's own patch (its monster_expansion_patch) checks the ROM's header and code it replaces:
     not enforced either (in its child process: tools/bc_remon.py child)."""
@@ -82,6 +90,7 @@ def patch():
     patch_validation()
     patch_opening()
     patch_music()
+    patch_junction()
     # remonsterate runs in a child process (tools/bc_remon.py child, which bc_run always uses): it applies
     # patch_remonsterate there when this is set (a child inherits the environment)
     import os
