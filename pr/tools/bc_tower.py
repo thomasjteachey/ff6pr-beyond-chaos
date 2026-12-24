@@ -24,6 +24,7 @@ TOWER_JSON = "bc_tower.json"
 TOWER_ROOM = "Map_30871_1"        # a room of Kefka's Tower: its name on the menu, its step counts
 OF_THE_DUNGEON = ("area_id", "required_steps_min", "required_steps_max", "encount_effect_id")
 FANATICS_SONG = 77                # the Fanatics' Tower's copies have its song, and are of its own rooms
+FANATICS_MAPS = range(359, 371)   # its floors and rooms, SNES maps
 _CAPTURE = {}
 
 
@@ -76,6 +77,16 @@ def prepare(capture):
         return routes
     randomize_tower._bc_tower = True
     randomizer.randomize_tower = randomize_tower
+
+
+def game_files():
+    """The game's files a tower may read (bc_bundle: the player's generator takes them from the player's game): any
+    room of the game may be copied, and the two towers' own get other doors."""
+    import bc_run
+    import room_clones as RC
+    with open(os.path.join(bc_run.SRC, "tables", "finaldungeonmaps.txt"), encoding="utf-8") as f:
+        towers = {int(line, 16) for line in f if line.strip()}
+    return RC.game_files(rewired=towers | set(FANATICS_MAPS))
 
 
 def plan(capture, data, vanilla, log=print):

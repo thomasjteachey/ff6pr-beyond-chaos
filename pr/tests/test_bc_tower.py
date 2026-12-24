@@ -8,11 +8,13 @@ BC's own tables are the oracle: the doors its run joined (recorded as it joined 
 """
 import collections
 import functools
+import json
 import os
 import sys
 import tempfile
 import unittest
 from concurrent import futures
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PR = os.path.dirname(HERE)
@@ -27,6 +29,7 @@ BOTH = ("13", "d strangejourney")
 STARTS = [(542, 1, 14, 17), (542, 1, 41, 18), (542, 1, 56, 22)]     # where the airship sets the three parties down
 SWITCHES = {(109, 40), (103, 43), (115, 42)}                       # the last room's three, on PR map 570
 LAST_ROOM, FIRST_ROOM = 570, 542
+NPCS, NARSHE = 0x41A10, 20        # the SNES table of people; the map
 HIDDEN_SONG = 21              # BC's song for its hidden treasure room
 READY = os.path.exists(P.VANILLA_ROM) and os.path.isfile(os.path.join(bc_run.SRC, "randomizer.py")) and \
     os.path.isdir(os.path.join(P.VANILLA, "map_30871"))
@@ -64,9 +67,21 @@ class Tower:
         import bc_tower
         import room_clones as RC
         self.flags, self.capture, self.data = set(flags.split()), capture["tower"], data
-        self.cloner = bc_tower.plan(capture, data, S.rom_bytes(P.VANILLA_ROM), log=lambda m: None)
-        self.tmp = tempfile.TemporaryDirectory()
-        self.files = self.cloner.write(self.tmp.name, {})
+        self.tmp, self.read = tempfile.TemporaryDirectory(), set()
+        vanilla, base = S.rom_bytes(P.VANILLA_ROM), os.path.normcase(os.path.abspath(P.VANILLA)) + os.sep
+
+        def opened(path, *a, _open=open, **kw):
+            name = os.path.normcase(os.path.abspath(path)) if isinstance(path, str) else ""
+            if name.startswith(base):
+                self.read.add(name[len(base):].replace(os.sep, "/"))
+            return _open(path, *a, **kw)
+        # the porter's match of the two games' chests: every seed's, from tables of its own in the player's bundle
+        import types
+        import port_chests as C
+        C.match_flags(C.snes_chests(types.SimpleNamespace(data=vanilla)))
+        with mock.patch("builtins.open", opened):
+            self.cloner = bc_tower.plan(capture, data, vanilla, log=lambda m: None)
+            self.files = self.cloner.write(self.tmp.name, {})
         self.world = RC.world(self.tmp.name, self.cloner.report()["rooms"], within=is_tower)
         self.reached, self.broken = [], []
         for start in STARTS:
@@ -191,6 +206,45 @@ class TowerTest(unittest.TestCase):
         (n, o, p), = t.world.room(c.map_id).of_type(RC.CHEST)
         self.assertEqual((p["content_id"], p["content_num"]), (M.item_content(chest["contents"]), 1))
         self.assertTrue(any(W.touches(r.get(c.map_id, ()), n, o) for r in t.reached))
+
+    @on_each
+    def test_reads_only_the_game_files_a_players_generator_has(self, tower):
+        import bc_bundle
+        rooms = {f for f in tower.read if "/res/map/" in f}
+        self.assertTrue(rooms)
+        self.assertEqual(set(), rooms - {f.lower() for f in bc_bundle.vanilla_files()})
+
+    def test_narshes_people_stand_where_bc_put_them(self):
+        """BC's output: the school's guard has the airship healer's event, the treasure house's man took the place of
+        the elder's, he took another's. The PR's: the healer's script and picture, the same places."""
+        import bc_events as B
+        import ff6snes as S
+        import seed_live as L
+        flag, data = SEEDS[0][1], next(iter(self.towers.values())).data
+        start = NPCS + int.from_bytes(data[NPCS + 2 * NARSHE:][:2], "little")
+        end = NPCS + int.from_bytes(data[NPCS + 2 * NARSHE + 2:][:2], "little")
+        event = {(data[o + 4] & 0x7F, data[o + 5] & 0x3F): int.from_bytes(data[o:o + 3], "little") & 0x3FFFF
+                 for o in range(start, end, 9)}
+        self.assertEqual([event.get(at) for at in ((33, 56), (37, 37), (42, 25), (46, 36))], [0x12240, 0x2D223, 0x2D1FB, None])
+        with tempfile.TemporaryDirectory() as out:
+            log = []
+            words = os.path.join(out, *L.MESSAGE_PATH.split("/"), "system_en.txt")
+            os.makedirs(os.path.dirname(words))
+            open(words, "w").close()
+            files, done = B.apply(out, flag, rom=data, vanilla_rom=S.rom_bytes(P.VANILLA_ROM), capture={}, log=log.append)
+            self.assertTrue(done.get("d"), log)
+
+            def read(rel):
+                with open(os.path.join(out, "files", *rel.split("/")), encoding="utf-8") as f:
+                    return json.load(f)
+            people = {(int(o["x"]) // 16, int(o["y"]) // 16 - 1): p for _, o, p in B._objects(read(B.NARSHE_PEOPLE))}
+            self.assertEqual([people.get(at, {}).get("message_key") for at in ((37, 37), (42, 25), (46, 36))],
+                             ["N004_C00_003_04_01", "N004_C00_003_02_01", None])
+            guard = [p for _, _, p in B._objects(read(B.NARSHE_GUARD)) if p.get("object_type") == 6]
+            self.assertEqual([p["asset_id"] for p in guard], [216])
+            script = read(B.script_rel(B.SCHOOL_GUARD))
+            self.assertIn("RecoveryHP", {m["mnemonic"] for m in script["Mnemonics"]})
+            self.assertEqual(script["Name"], "sc_e_0019")
 
     def test_the_door_shuffle_undoes_the_tower_as_bcs_does(self):
         """With strangejourney BC reads the game's own doors again: its copied rooms have none, and none is made."""

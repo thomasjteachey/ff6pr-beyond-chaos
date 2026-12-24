@@ -33,8 +33,8 @@ EVENTS_JSON = "bc_events.json"     # in the seed folder, for BcEvents.cs
 KEY = "BC_EV_{}_{:02d}"            # the seed's lines (system_en): BC_EV_<flag>_<n>
 
 # the flags this module ports (BC option names), in the order apply() runs them
-# (thescenarionottaken: its own work, bc-13 "Divergent paths"; morefanatical: with `d`, bc-12)
-FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "j", "k", "regionofdoom", "airship",
+# (thescenarionottaken: its own work, bc-13 "Divergent paths"; the rest of `d`, and morefanatical: bc_tower.py)
+FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
          "worringtriad", "r", "mimetime", "notawaiter", "alasdraco", "christmas", "halloween"]
 
 # ---------------------------------------------------------------------------------------------------------
@@ -271,6 +271,38 @@ def lessfanatical(ctx):
 def shadowstays(ctx):
     """BC: Shadow never leaves after a random battle (C2/4885). The PR's draw is the SysCall シャドウ離脱抽選
     (Current.LotSecedeShadow) in the battle scripts: BcEvents.cs takes its "stays" path in such a seed."""
+    return True
+
+
+# --- d: Narshe's townspeople ------------------------------------------------------------------------------
+# BC (randomizer.manage_tower) takes the school's rooms for its Kefka's Tower. The guard before the school's door
+# (World of Balance) no longer lets anyone in: he has the airship healer's event and picture instead, so Narshe has a
+# free rest. Three old men lose a place: the treasure house's is gone from it and tells his story where the elder's
+# follower stood, who stands where "Magic's real" did. (BC's third becomes a dog on a rock no one can walk to: not
+# here.) Not carried over: in the World of Ruin BC's school still opens, on a room without a way out.
+SCHOOL_GUARD, HEALER = "sc_e_0019", "sc_e_0346"
+HEALER_FILE = "map_20171/Assets/GameAssets/Serial/Res/Map/Map_20171/Map_20171_5/{}.json"
+NARSHE_PEOPLE, NARSHE_GUARD = [MAP_REL.format(group="map_20010", folder="Map_20010", sub="Map_20010", file=f"{f}.json")
+                               for f in ("ev_e_0018", "ev_e_0019")]
+TREASURE_HOUSE_MAN, ELDERS_MAN, MAGIC_MAN = 282, 459, 469       # their objects in ev_e_0018
+SCRIPTS["d"] = [SCHOOL_GUARD]
+READS = [HEALER_FILE.format(HEALER)]         # the game's files our flags read and no seed changes (bc_bundle.py)
+MAP_FILES["d"] = [("map_20010", "Map_20010", "Map_20010", f) for f in ("ev_e_0018.json", "ev_e_0019.json")]
+
+
+def d(ctx):
+    from port_chests import script_name
+    with open(os.path.join(P.VANILLA, *HEALER_FILE.format(HEALER).split("/")), encoding="utf-8") as f:
+        ctx.set_script(SCHOOL_GUARD, dict(json.load(f), Name=SCHOOL_GUARD))
+    with open(os.path.join(P.VANILLA, *HEALER_FILE.format("entity_default").split("/")), encoding="utf-8") as f:
+        look = next(p["asset_id"] for _, _, p in _objects(json.load(f)) if script_name(p.get("script_id")) == HEALER)
+    guard, = [o for _, o, p in _objects(ctx.map_file(NARSHE_GUARD)) if script_name(p.get("script_id")) == SCHOOL_GUARD]
+    _set_prop(guard, "asset_id", look)
+    people = {o["id"]: (layer, o) for layer, o, _ in _objects(ctx.map_file(NARSHE_PEOPLE))}
+    (_, a), (_, b), (layer, c) = (people[i] for i in (TREASURE_HOUSE_MAN, ELDERS_MAN, MAGIC_MAN))
+    a["x"], a["y"], b["x"], b["y"] = b["x"], b["y"], c["x"], c["y"]
+    layer["objects"].remove(c)
+    ctx.log("d: Narshe's school guard is the healer, the treasure house's man where the elder's was")
     return True
 
 
@@ -2007,7 +2039,7 @@ def notawaiter(ctx):
     return {"scripts": len(names), "cut": cut, "banon": gifts, "letters": LETTERS_PRICE}
 
 
-HANDLERS = {"lessfanatical": lessfanatical, "shadowstays": shadowstays, "j": j, "k": k, "regionofdoom": regionofdoom,
+HANDLERS = {"lessfanatical": lessfanatical, "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
             "airship": airship, "worringtriad": worringtriad, "notawaiter": notawaiter, "r": r, "mimetime": mimetime,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,
