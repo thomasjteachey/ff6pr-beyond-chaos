@@ -17,7 +17,8 @@ from seed_live import (MESSAGE_FILES, AI_SLOTS, MASTER_PATH, MESSAGE_PATH,  # no
 # the shared porter's tables, and the command table: BC's replaced commands are their PR command
 # rows (tools/bc_commands.py), so every seed carries the whole table and undoes the last one's
 # + BC's starting gil (bc_data: initialize_data) and bc-events' new scripts' rows (script: ids 9200-9299, mimetime)
-MANAGED_TABLES = sorted(set(seed_live.MANAGED_TABLES) | {"command", "initialize_data", "script"})
+# + the scripts of the rooms `d` makes (bc_tower: map_script; their map rows are in the kit's `map`)
+MANAGED_TABLES = sorted(set(seed_live.MANAGED_TABLES) | {"command", "initialize_data", "script", "map_script"})
 
 MOD = "BeyondChaos"          # the Magicite folder (StreamingAssets/Magicite/BeyondChaos)
 BASELINE = "bc_baseline.json"
@@ -44,6 +45,24 @@ def managed_files():
     return seed_live.managed_files() + own_files()
 
 
+def list_guide(out, add):
+    """The guide in its map's script list (a map runs only the scripts its package lists)."""
+    import bc_guide as G
+    import pr_script
+    pr_script.list_in_map(out, G.GUIDE_GROUP, G.GUIDE_FOLDER, G.GUIDE_SUB, [G.GUIDE_SCRIPT])
+    add(f"{G.GUIDE_GROUP}/Assets/GameAssets/Serial/Res/Map/{G.GUIDE_FOLDER}/package.json")
+
+
+def write_packages(out):
+    """The baseline's package.json files (each a map folder's list of rooms and scripts, with our own scripts in it)
+    into `out`: a seed that adds rooms to a folder starts from them (bc_tower). Returns their relative paths."""
+    import bc_events
+    rels = []
+    list_guide(out, rels.append)
+    bc_events.write_packages(out, rels.append)
+    return sorted(set(rels))
+
+
 def write_baseline(out):
     """The BeyondChaos Magicite folder: every file a seed may change, vanilla content."""
     def extra(out, add):
@@ -51,7 +70,6 @@ def write_baseline(out):
         import shutil
         import port_veldt as V
         import bc_guide as G
-        import pr_script
         import bc_events
         events = set(bc_events.files())
         for rel in own_files():
@@ -69,9 +87,7 @@ def write_baseline(out):
         os.makedirs(os.path.join(out, V.GROUP, "keys"), exist_ok=True)
         with open(os.path.join(out, V.GROUP, "keys", "mod_misc.json"), "w", encoding="utf-8") as f:
             json.dump({"keys": [V.KEY], "values": [V.ASSET]}, f, indent=2)
-        # the guide in its map's script list (a map runs only the scripts its package lists)
-        pr_script.list_in_map(out, G.GUIDE_GROUP, G.GUIDE_FOLDER, G.GUIDE_SUB, [G.GUIDE_SCRIPT])
-        add(f"{G.GUIDE_GROUP}/Assets/GameAssets/Serial/Res/Map/{G.GUIDE_FOLDER}/package.json")
+        list_guide(out, add)
         bc_events.write_baseline(out, add)    # its files as vanilla's (its own scripts: Exit only), listed in their maps
     files = seed_live.write_baseline(out, extra=extra, baseline_name=BASELINE, files=managed_files())
     import json

@@ -153,7 +153,7 @@
    "label": "Random final dungeon",
    "code": "d",
    "help": "Randomize final dungeon.",
-   "port": "no",
+   "port": "yes",
    "type": "bool"
   },
   "e": {
@@ -934,7 +934,7 @@
    "label": "Harder Fanatics' Tower",
    "code": "morefanatical",
    "help": "Later in this port (with the random final dungeon).  Fanatic's Tower is even more confusing than usual.",
-   "port": "no",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "ancientcave"

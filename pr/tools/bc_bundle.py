@@ -174,6 +174,20 @@ def data_files(gen):
     return f"data: {', '.join(taken)}"
 
 
+def vanilla_files():
+    """The game's files beside VANILLA_DIRS that the generator reads, relative to prdata.VANILLA: VANILLA_GLOBS, every
+    map file a seed can change (the generator edits its own copies), the monster boxes' scripts, what `d` reads."""
+    import bc_events
+    import bc_tower
+    import prdata as P
+    import seed_live
+    out = {os.path.relpath(f, P.VANILLA).replace(os.sep, "/")
+           for pattern in VANILLA_GLOBS for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True)}
+    out |= {rel for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files()
+            + bc_events.READS + bc_tower.game_files() if os.path.exists(os.path.join(P.VANILLA, *rel.split("/")))}
+    return sorted(out)
+
+
 def build(out=OUT, dev=False, assets=ASSETS):
     t0 = time.time()
     plugin, magicite = os.path.join(out, "plugin"), os.path.join(out, "magicite", L.MOD)
@@ -203,19 +217,10 @@ def build(out=OUT, dev=False, assets=ASSETS):
     shutil.copy2(os.path.join(PR, "plugin", "BcPlugin", "bc_flags.json"), os.path.join(gen, "bc_flags.json"))
     for d in VANILLA_DIRS:
         GB.copytree(os.path.join(P.VANILLA, d), os.path.join(gen, "vanilla", d), skip_dirs={"__pycache__"})
-    for pattern in VANILLA_GLOBS:
-        for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True):
-            rel = os.path.relpath(f, P.VANILLA)
-            os.makedirs(os.path.dirname(os.path.join(gen, "vanilla", rel)), exist_ok=True)
-            shutil.copy2(f, os.path.join(gen, "vanilla", rel))
-    # every map file a seed can change (the generator edits its own copies), the monster boxes' scripts
-    import seed_live
-    for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files():
-        srcf = os.path.join(P.VANILLA, *rel.split("/"))
-        if os.path.exists(srcf):
-            dst = os.path.join(gen, "vanilla", *rel.split("/"))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(srcf, dst)
+    for rel in vanilla_files():
+        dst = os.path.join(gen, "vanilla", *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(P.VANILLA, *rel.split("/")), dst)
     import port_chests   # the chest folders' sizes (its matcher's tie-break; the bundle has no tilemaps)
     import idmap         # the SNES formation -> PR party map (idmap.party reads every event script: precomputed)
     tools = os.path.join(gen, "tools")

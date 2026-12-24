@@ -282,9 +282,10 @@ def main():
         import bc_sprites      # bc-sprites: records BC's sprite choices as BC makes them (no draws of ours)
         import bc_events       # bc-events: records BC's Zozo clock shuffles as BC makes them (no draws of ours)
         import bc_data         # bc-seeds: records BC's event gifts as BC rerolls them (no draws of ours)
+        import bc_tower        # bc-tower: records the rooms and doors of BC's own tower (no draws of ours)
         data, spoiler = bc_run.run(vanilla, seed, a.mode, flags, say=lambda line: bc_out.write(line + "\n"), capture=capture,
                                    prepare=lambda: (bc_sprites.prepare(capture), bc_events.prepare(capture),
-                                                    bc_data.prepare(capture)),
+                                                    bc_data.prepare(capture), bc_tower.prepare(capture)),
                                    romfree=ROMFREE)
     except Exception as e:  # noqa: BLE001
         import traceback
@@ -300,6 +301,15 @@ def main():
     info = {"seed": seed, "mode": a.mode, "flags": flags, "preset": a.preset, "version": bc_run.VERSION,
             "seed_string": bc_run.seed_string(seed, a.mode, flags), "effective_flags": eff}
     say(f"randomized in {time.time() - t0:.1f} s")
+
+    # bc-tower: `d`'s rooms, planned before the port, which gives them BC's battles (tools/bc_tower.py)
+    tower = None
+    try:
+        tower = bc_tower.plan(capture, data, vanilla, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the game's own Kefka's Tower
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's Kefka's Tower wasn't planned: {e}")
 
     say("porting to the Pixel Remaster")
     name = "BCSeed"
@@ -396,6 +406,22 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's entrance shuffle wasn't ported: {e}")
+    # bc-tower: the rooms of BC's Kefka's Tower and their doors, after every step that changes map files (they change
+    # the seed's copies): files/, map and map_script rows, bc_tower.json (tools/bc_tower.py)
+    try:
+        tower_files, rooms = bc_tower.apply(tower, out, rom, lambda m: log.write(m + "\n"))
+        files.extend(f for f in tower_files if f not in files)
+        if rooms:
+            info["tower"] = rooms
+            for t, n in rooms["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"Kefka's Tower: {len(rooms['rooms'])} rooms made")
+            if rooms["problems"]:
+                say(f"warning: {len(rooms['problems'])} of BC's tower doors weren't made (generate.log)")
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the game's own Kefka's Tower
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's Kefka's Tower wasn't made: {e}")
     # bc-seeds: BC's event gifts (`t` rerolls 28: Owzer's, the Sealed Gate's, Vector's...) in the PR's scripts
     # that give them, after bc_events (its cut scenes carry their own) (tools/bc_gifts.py)
     # and `y`'s esper shuffle: the espers those scripts give, the lines naming them, the Phoenix Cave, the sword
