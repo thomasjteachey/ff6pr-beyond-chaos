@@ -939,6 +939,9 @@ def wor_start(rom):
     for c in out["party"] + ([out["free"]] if out["free"] is not None else []):
         out["levels"][c] = level[c]
     out["airship"] = out["airship"] or any(i.name == "bit_set" and _bit(i) == 0x1B9 for i in ins)
+    # dragonhunt (manage_wor_skip's `dragon`): Edgar's and Setzer's World of Ruin stories done (the bits "recruited"),
+    # and in place of the map the Falcon's rise (CA/477B)
+    out["falcon"] = {0xC6, 0xCA} <= {_bit(i) for i in ins if i.name == "bit_set"}
     # the Lores known from the start (ED/F564, 24 bits: BC adds some at random with worringtriad), as PR abilities
     # (Lore 140 + n, Worlds Collide's mapping, wc_seed start_skills)
     from ff6snes import starting_lore_slots
@@ -954,6 +957,19 @@ def wor_start(rom):
 WOR_GUIDE = ("map_10020", "Map_10020", "Map_10020")
 WOR_GUIDE_REL = MAP_REL.format(group=WOR_GUIDE[0], folder=WOR_GUIDE[1], sub=WOR_GUIDE[2], file="sc_bc_guide.json")
 NEW_SCRIPTS["sc_bc_guide"] = WOR_GUIDE
+
+
+# dragonhunt's start (BC: wor.manage_wor_skip, `if dragon`): the thieves of Nikeah, Figaro's cave and castle, Setzer and
+# Daryl's tomb are done (its bits 0A7-0AC, 0C6, 0C7, 0CA, 0CB, 3B1-3B8...), Celes, Edgar and Setzer are the party, and the
+# game goes on from the Falcon's rise, whose deck scene then sends the party after the dragons. PR: the flags the PR's own
+# scenes of that story set (sc_e_0652 to sc_e_0673_2, sc_e_0681_2, sc_e_0682 to sc_e_0688, sc_e_0699_1;
+# tests/test_bc_events.py plays them), then its scene of the rise, sc_e_0703_8, which goes on by itself to the Falcon in
+# the air. Left to the player as in BC: the epitaphs in Daryl's tomb, everything the friends still to be found do.
+FALCON_RISE = (2, 1, "sc_e_0703_8")
+FALCON_STORY = ([("ScenarioFlag2", i) for i in list(range(65, 71)) + list(range(72, 81)) + [83, 84, 85, 86, 87, 88, 96]] +
+                [("ScenarioFlag4", 133), ("ScenarioFlag4", 136)])
+FALCON_STORY_OFF = [("ScenarioFlag4", 206)]
+FALCON_LINE = ("E0703_05_268_a_07", "But first we need to kill the dragons!")    # SNES 0x9AF, Setzer's
 
 
 def place_wor_guide(ctx):
@@ -990,15 +1006,22 @@ def worringtriad(ctx):
     if start["gil"]:
         ops.append(S.op("SysCall", s=[f"BC:gil {start['gil']}"]))
     ops.append(S.op("ChangeGpsData", i=[2]))
-    if ctx.on("airship") or start["airship"]:
-        ops.append(S.op("SetVehicle", i=[FALCON, WOR_ARRIVAL[0], WOR_START[0], WOR_START[1], 0, 0]))
-    ops += [S.op("ChangeMap", i=[WOR_ARRIVAL[0], WOR_ARRIVAL[1], 0, 0, 1, 0]), S.op("Exit")]
+    if start["falcon"]:
+        ops += [_flag(*f) for f in FALCON_STORY] + [_reset(*f) for f in FALCON_STORY_OFF]
+        ops.append(S.op("ChangeMap", i=[FALCON_RISE[0], FALCON_RISE[1], 0, 0, 1, 0], s=[FALCON_RISE[2]]))
+        ctx.story[FALCON_LINE[0]] = FALCON_LINE[1]
+    else:
+        if ctx.on("airship") or start["airship"]:
+            ops.append(S.op("SetVehicle", i=[FALCON, WOR_ARRIVAL[0], WOR_START[0], WOR_START[1], 0, 0]))
+        ops.append(S.op("ChangeMap", i=[WOR_ARRIVAL[0], WOR_ARRIVAL[1], 0, 0, 1, 0]))
+    ops.append(S.op("Exit"))
     S.hook(sc, 2, "bc_worringtriad", ops)
     ctx.log(f"worringtriad: party {start['party']} free {start['free']} levels {start['levels']}, {len(start['items'])} items "
             f"({len(missing)} without a PR item), {len(espers)} espers, {start['gil']} GP, {len(wor_flags())} story flags")
     return {"party": [c + 1 for c in start["party"]], "free": None if start["free"] is None else start["free"] + 1,
             "levels": {str(c + 1): lv for c, lv in start["levels"].items()}, "items": sum(counts.values()),
-            "espers": len(espers), "gil": start["gil"], "flags": len(wor_flags()), "lores": start["lores"]}
+            "espers": len(espers), "gil": start["gil"], "flags": len(wor_flags()), "lores": start["lores"],
+            "falcon": start["falcon"]}
 
 
 # --- airship: the airship from the start ------------------------------------------------------------------------------
@@ -1336,6 +1359,23 @@ def gogo_script(name, disguise):
     return sc
 
 
+def place_npc(ctx, room, layer, name, script_id, tile, asset, entity, direction=4):
+    """A person of our own in `room` (group, folder, map): alone in the entity layer `layer` (an empty one is in the
+    baseline: NEW_LAYERS), who runs our script `name` (script table row `script_id`) when talked to. The map's own script
+    must SetEntities the layer."""
+    group, folder, sub = room
+    with open(os.path.join(P.VANILLA, *GOGO_TEMPLATE.split("/")), encoding="utf-8") as f:
+        npc = copy.deepcopy(next(o for _, o, pr in _objects(json.load(f)) if pr.get("asset_id") == 132))
+    npc["id"] = entity
+    npc["x"] = tile[0] * 16
+    npc["y"] = (tile[1] + 1) * 16 if "gid" in npc else tile[1] * 16          # a tile object's y is its bottom edge
+    for k, v in (("asset_id", asset), ("script_id", script_id), ("entity_id", entity), ("direction", direction)):
+        _set_prop(npc, k, v)
+    _set_prop(npc, "message_key", "", "string")
+    ctx.files[MAP_REL.format(group=group, folder=folder, sub=sub, file=layer + ".json")] = empty_layer(layer, [npc])
+    ctx.table("script").rows[script_id] = {"id": str(script_id), "script_name": name}
+
+
 def mimetime(ctx):
     # the Zone Eater holds Gau instead (BC's _setup_alternate_zone_eater, when it auto-recruits Gau: o, w or t); with r
     # the site is BC's shuffled one ("ZoneEater" in r's capture: recast there)
@@ -1350,26 +1390,14 @@ def mimetime(ctx):
     disguise = spot["sprite"] + 1                               # SNES character id -> PR status id
     name = f"sc_bc_gogo_{spot['map']:x}"
     ctx.set_script(name, gogo_script(name, disguise))
-    with open(os.path.join(P.VANILLA, *GOGO_TEMPLATE.split("/")), encoding="utf-8") as f:
-        tpl = next(o for _, o, pr in _objects(json.load(f)) if pr.get("asset_id") == 132)
-    npc = copy.deepcopy(tpl)
-    npc["id"] = GOGO_ENTITY
-    npc["x"] = x * 16
-    npc["y"] = (y + 1) * 16 if "gid" in npc else y * 16          # a tile object's y is its bottom edge
-    for k, v in (("asset_id", 119 + disguise), ("script_id", GOGO_IDS[spot["map"]]), ("entity_id", GOGO_ENTITY),
-                 ("direction", {0: 1, 1: 2, 2: 4, 3: 8}.get(spot["direction"], 4))):
-        _set_prop(npc, k, v)
-    _set_prop(npc, "message_key", "", "string")
-    rel = MAP_REL.format(group=group, folder=folder, sub=sub, file=GOGO_LAYER + ".json")
-    ctx.files[rel] = empty_layer(GOGO_LAYER, [npc])
+    place_npc(ctx, (group, folder, sub), GOGO_LAYER, name, GOGO_IDS[spot["map"]], (x, y), 119 + disguise, GOGO_ENTITY,
+              {0: 1, 1: 2, 2: 4, 3: 8}.get(spot["direction"], 4))
     room = ctx.script(map_script)
     S.hook(room, 1, "bc_gogo", [
         _if("ScenarioFlag2", 41, 0, "@vanilla"),
         _if(BC_FLAGS, GOGO_FOUND, 1, "@vanilla"),
         S.op("SetEntities", s=[GOGO_LAYER]),
     ])
-    t = ctx.table("script")
-    t.rows[GOGO_IDS[spot["map"]]] = {"id": str(GOGO_IDS[spot["map"]]), "script_name": name}
     ctx.log(f"mimetime: Gogo in {sub} ({x},{y}) as status {disguise} (BC: SNES map {spot['map']:#x} {spot['x']},{spot['y']})"
             f"{'; the Zone Eater holds Gau' if zone else ''}")
     return {"room": sub, "tile": [x, y], "disguise": disguise, "zone_eater": zone}
@@ -1626,33 +1654,121 @@ LETE_RIVER = "sc_e_0063_3"            # the raft ride (map 30380): CB/0486.. in 
 NARSHE_WON = "sc_e_0259_1"            # after Kefka at Narshe: [2] the battle's result, [3] lost -> 30, [4] won on
 SCRIPTS["mode:katn"] = [OPENING, LETE_RIVER, NARSHE_WON]
 
-# The race modes' end (katn: Kefka at Narshe; dragonhunt: the 8th dragon). BC rolls its credits (event command BB);
-# the PR's staff roll is built on the real ending's scenes, so ours is an end screen (the lead's choice, 2026-11-21;
-# the real ending is an audit gap item): the race-over line (its text set live by the plugin's BC:raceover: the time
-# played, the seed and its flags), then the title (BC:totitle: the game's own GotoTitle; a save loads from there, so
-# nothing traps the player).
-DRAGONS = {"sc_e_0734_1": 108, "sc_e_0779_1": 138, "sc_e_0809_1": 148, "sc_e_0879_1": 166, "sc_e_0889_1": 175,
-           "sc_e_0893_3": 178, "sc_e_0974_1": 220, "sc_e_0981_1": 225}      # each dragon's win sets its ScenarioFlag2
-SCRIPTS["mode:dragonhunt"] = sorted(DRAGONS)
+# The race modes' end (katn: Kefka at Narshe; dragonhunt: the 8th dragon). BC (the_end_comes_beyond_katn / _crusader):
+# `F6 F1 00 00` the music stops, then event command BB, the game's last screen (E5/F400): THE END on a black sky, for good.
+# No staff roll: that is command BF, which BC doesn't call. (Run in the SNES core from BC's own bytes, 2026-12-24.)
+# PR: that screen is the last part of sc_e_1032_18, in the dark room Map_40012 (its entity 230, "THE END's letters", in the
+# layer ev_e_1032). Ours is a script of that room: the music stopped, the race-over line first (the time played, the seed
+# and its flags: the plugin's BC:raceover), then the letters until a key, then GoToTitle, as the game's own ends. The
+# game's save offer isn't ours: BC's screen never lets go, so no run is saved past its end.
+THE_END = "sc_bc_the_end"
+THE_END_MAP = 584
+THE_END_LAYER, THE_END_LETTERS = "ev_e_1032", 230
+NEW_SCRIPTS[THE_END] = ("map_40012", "Map_40012", "Map_40012")
+PLAYER = -1001
+
+
+def _shown(name, op, *entities):
+    """A Call-able block that shows or hides entities at once (vanilla's puppet_0002 / _0003 in sc_e_1032_18)."""
+    out = [S.label(name)] + [S.op("SetPuppet", i=[n, e, f"@{name}_00"], kind=2) for n, e in enumerate(entities)]
+    return out + [S.op("ExecPuppet", kind=2), S.op("Return", kind=2), S.label(f"{name}_00", kind=2), S.op(op, kind=2),
+                  S.op("Exit", kind=2)]
 
 
 def race_end(ctx, mode):
-    keys = ctx.data.setdefault("race_end", {})
-    key = keys.get(mode) or keys.setdefault(mode, ctx.line(mode, "The race is over!"))
-    return [S.op("SysCall", s=[f"BC:raceover {key} {mode}"]), S.op("Msg", i=[0, 2], s=[key]),
-            S.op("SysCall", s=["BC:totitle"]), S.op("Exit")]
+    """The ops that end the race: to the room of THE END, whose script is made once per seed."""
+    if "race_end" not in ctx.data:
+        key = ctx.line(mode, "The race is over!")
+        ctx.data["race_end"] = {mode: key}
+        black = [0, 0, 0, 255]
+        ops = [S.label("Main"), S.op("SetEventSkipMode"), S.op("SetEntities", s=[THE_END_LAYER]), S.op("Call", i=["@hide"]),
+               S.op("ColorFade", i=black), S.op("FadeIn", i=black, r=[0.7]),
+               S.op("SysCall", s=[f"BC:raceover {key} {mode}"]), S.op("Msg", i=[0, 2], s=[key]),
+               S.op("FadeOut", i=black, r=[0.7]), S.op("Call", i=["@letters"]), S.op("ColorFade"),
+               S.op("FadeIn", i=black, r=[0.7]), S.op("Wait", r=[0.7]), S.op("SysCall", s=["キー入力待ち"]),
+               S.op("FadeOut", i=black, r=[0.7]), S.op("GoToTitle"), S.op("Exit")]
+        ops += _shown("hide", "Hide", PLAYER, THE_END_LETTERS) + _shown("letters", "Show", THE_END_LETTERS)
+        S._resolve(ops, 0)
+        sc = empty_script(THE_END, "Beyond Chaos: a race is over")
+        sc["Mnemonics"] = ops
+        sc["Segments"] = [{"Label": "Main", "EntryPoint": 0, "Count": len(ops)}]
+        ctx.set_script(THE_END, sc)
+    return [S.op("StopBGM", r=[0.7]), S.op("FadeOut", i=[0, 0, 0, 255], r=[0.7]),
+            S.op("ChangeMap", i=[THE_END_MAP, 1, 0, 0, 1], s=[THE_END]), S.op("Exit")]
+
+
+# dragonhunt: the World of Ruin start on the Falcon (worringtriad, above), the race's end at the 8th dragon, and the two
+# dragons of Kefka's Tower where a small party can reach them too (wor.set_alternate_dragon_locations): the gold one in
+# the Zone Eater (SNES 0x114, in place of its first person), the skull one before the emperor's portrait at Owzer's (0xD1;
+# the portrait and its letter are gone, and the step before it starts the fight: CB/4B62). The tower keeps its own two, and
+# whichever is beaten first counts for both places. PR: the same tiles, the tower's own fights (party, sprite, flag).
+DRAGONS = {"sc_e_0734_1": 108, "sc_e_0779_1": 138, "sc_e_0809_1": 148, "sc_e_0879_1": 166, "sc_e_0889_1": 175,
+           "sc_e_0893_3": 178, "sc_e_0974_1": 220, "sc_e_0981_1": 225}      # each dragon's win sets its ScenarioFlag2
+DRAGON_ROAR = 186                      # the tower dragons' sound (sc_e_0974, sc_e_0981)
+DRAGON_ENTITY = 61
+DRAGON_LAYER = "ev_bc_dragon"
+# our talk script -> (its win's script in the tower, BC's room and NPC, room, tile, map script, sprite, party, script row)
+DRAGON_SPOTS = {
+    "sc_bc_dragon_gold": ("sc_e_0981_1", (0x114, 0, 0xCC18F3), ("map_30791", "Map_30791", "Map_30791_2"), (38, 30),
+                          "sc_map_30791_2", 63, 370, 9214),
+    "sc_bc_dragon_skull": ("sc_e_0974_1", (0xD1, 4, 0xCA5EB3), ("map_30631", "Map_30631", "Map_30631_1"), (99, 21),
+                           "sc_map_30631_1", 65, 371, 9215),
+}
+PORTRAIT = "sc_e_1062"                 # looking at the emperor's portrait (its letter the second time)
+for _n, _spot in DRAGON_SPOTS.items():
+    NEW_SCRIPTS[_n] = NEW_SCRIPTS[_n + "_1"] = _spot[2]
+    NEW_LAYERS[MAP_REL.format(group=_spot[2][0], folder=_spot[2][1], sub=_spot[2][2], file=DRAGON_LAYER + ".json")] = \
+        (*_spot[2], DRAGON_LAYER)
+SCRIPTS["mode:dragonhunt"] = sorted(DRAGONS) + [PORTRAIT] + sorted(spot[4] for spot in DRAGON_SPOTS.values())
+
+
+def snes_npc(rom, room, n):
+    """A room's nth person in BC's output (C4/1A10): (event address, x, y)."""
+    at = 0x41A10 + int.from_bytes(rom[0x41A10 + 2 * room:0x41A12 + 2 * room], "little") + 9 * n
+    b = rom[at:at + 9]
+    return 0xCA0000 + (b[0] | b[1] << 8 | (b[2] & 3) << 16), b[4] & 0x7F, b[5] & 0x3F
+
+
+def dragon_spots(ctx):
+    placed = []
+    for name, (win, (room, n, event), pr_room, tile, map_script, sprite, party, row) in DRAGON_SPOTS.items():
+        found = snes_npc(ctx.rom, room, n)
+        if found != (event, *tile):
+            ctx.log(f"dragonhunt: BC has no dragon at {room:#x} {tile} ({found}): only the tower's")
+            continue
+        beaten = DRAGONS[win]
+        fight = [S.op("LoadSE", i=[DRAGON_ROAR, 1]), S.op("PlaySE", i=[DRAGON_ROAR, 1]), S.op("Wait", r=[0.7]),
+                 S.op("EncountBoss", i=[party, *tile], s=[name + "_1"]), S.op("Exit")]
+        talk = empty_script(name, "Beyond Chaos: a dragon of Kefka's Tower")
+        talk["Mnemonics"] = [S.label("Main")] + copy.deepcopy(fight)
+        talk["Segments"] = [{"Label": "Main", "EntryPoint": 0, "Count": len(talk["Mnemonics"])}]
+        ctx.set_script(name, talk)
+        won = copy.deepcopy(ctx.script(win))
+        won["Name"] = name + "_1"
+        for o in won["Mnemonics"]:                       # the tower's scene after the fight hides its dragon: ours here
+            if o["mnemonic"] == "SetPuppet" and o["operands"]["iValues"][1] == 1:
+                o["operands"]["iValues"][1] = DRAGON_ENTITY
+        ctx.set_script(name + "_1", won)
+        place_npc(ctx, pr_room, DRAGON_LAYER, name, row, tile, sprite, DRAGON_ENTITY)
+        S.hook(ctx.script(map_script), 1, "bc_dragon", [_if("ScenarioFlag2", beaten, 1, "@vanilla"),
+                                                       S.op("SetEntities", s=[DRAGON_LAYER])])
+        if map_script == "sc_map_30631_1":
+            S.hook(ctx.script(PORTRAIT), 1, "bc_dragon", [_if("ScenarioFlag2", beaten, 1, "@vanilla")] + fight)
+        placed.append(name)
+    return placed
 
 
 def dragonhunt(ctx):
-    for name, flag in sorted(DRAGONS.items()):
+    placed = dragon_spots(ctx)
+    for name, flag in sorted(DRAGONS.items()) + sorted((n + "_1", DRAGONS[DRAGON_SPOTS[n][0]]) for n in placed):
         sc = ctx.script(name)
         ms = sc["Mnemonics"]
         at = next(k for k, o in enumerate(ms) if o["mnemonic"] == "SetFlag" and o["operands"]["iValues"][0] == flag
                   and o["operands"]["sValues"][0] == "ScenarioFlag2")
         S.hook(sc, at + 1, "bc_dragonhunt_end", [_if("ScenarioFlag2", f, 0, "@vanilla") for f in sorted(DRAGONS.values())]
                + race_end(ctx, "dragonhunt"))
-    ctx.log("dragonhunt: the 8th dragon ends the race (our end screen, then the title)")
-    return {"dragons": len(DRAGONS)}
+    ctx.log(f"dragonhunt: the 8th dragon ends the race (THE END, then the title); {len(placed)} of the tower's dragons elsewhere too")
+    return {"dragons": len(DRAGONS), "elsewhere": placed}
 
 
 def katn_espers(rom):
@@ -1917,7 +2033,7 @@ def seedinfo(ctx):
 def story_keys():
     """Every story_mes_en line a seed's events may reword (the baseline keeps them as the game has them)."""
     h = _holiday()
-    return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) |
+    return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) | {FALCON_LINE[0]} |
                   {k for b in h["spooky"] for k in b["keys"]})
 
 

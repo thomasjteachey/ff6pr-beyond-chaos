@@ -186,7 +186,6 @@ namespace BeyondChaos.PR
                 PrKit.Ff6.SnesStatusTicks.Track();
                 PrKit.Ff6.SnesAutobattle.Watch();
                 BcGuide.Update();
-                BcEvents.Update();                   // bc-events: the race modes' way back to the title
                 BcBattle.Update();
                 BcJunction.Update();                 // bc-junction: per-frame junction effects
                 BcMusic.Update();

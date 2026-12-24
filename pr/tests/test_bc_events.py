@@ -192,7 +192,7 @@ class Files(unittest.TestCase):
                                      encoding="utf-8"))
                 entry = next(m for m in pkg["map"] if m["name"] == sub)
                 self.assertIn(f"{sub}/{layer}", [e["asset"] for e in entry["entity"]], rel)
-                self.assertTrue([e for e in entry["script"] if e["name"].startswith("sc_bc_gogo_")], rel)
+                self.assertTrue([e for e in entry["script"] if e["name"].startswith("sc_bc_")], rel)
         finally:
             shutil.rmtree(out, ignore_errors=True)
 
@@ -695,42 +695,126 @@ class Flags(unittest.TestCase):
         finally:
             seed.close()
 
-    def test_race_modes_end_on_our_screen(self):
-        """katn ends after Kefka at Narshe is won (not lost), dragonhunt once the 8th dragon falls (not before): the
-        race-over line set live (BC:raceover), shown, then the title (BC:totitle)."""
-        import script_machine as W
+    def race_seed(self, mode, flags, rom):
+        """A race's seed folder: (folder, bc_events.json); its scripts by name with race_script."""
         import seed_live as L
+        out = tempfile.mkdtemp(prefix=f"bc_events_{mode}_")
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        msg = os.path.join(out, *L.MESSAGE_PATH.split("/"), "system_en.txt")
+        os.makedirs(os.path.dirname(msg), exist_ok=True)
+        open(msg, "w").close()
+        _, data = B.apply(out, flags, rom=rom, capture=capture_of("base"), log=lambda m: None, mode=mode)
+        self.assertNotIn("failed", data)
+        return out, data
+
+    def race_script(self, out, name):
+        rel = B.new_rel(name) if name in B.NEW_SCRIPTS else B.script_rel(name)
+        with open(os.path.join(out, "files", *rel.split("/")), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_race_modes_end_on_the_end(self):
+        """katn ends after Kefka at Narshe is won (not lost), dragonhunt once the 8th dragon falls (not before), as BC's
+        do: the music stops and the game's THE END screen comes, a key, the title. No save is offered."""
+        import script_machine as W
+        THE_END = ("ChangeMap", B.THE_END_MAP, 1, B.THE_END)
         rom = bc_output("base", "")
         for mode in ("katn", "dragonhunt"):
-            out = tempfile.mkdtemp(prefix=f"bc_events_{mode}_")
-            try:
-                msg = os.path.join(out, *L.MESSAGE_PATH.split("/"), "system_en.txt")
-                os.makedirs(os.path.dirname(msg), exist_ok=True)
-                open(msg, "w").close()
-                _, data = B.apply(out, BASE, rom=rom, capture=capture_of("base"), log=lambda m: None, mode=mode)
-                self.assertNotIn("failed", data)
-                key = data["race_end"][mode]
-                calls = {"BC:raceover " + key + " " + mode: lambda st: None, "BC:totitle": lambda st: None}
-                if mode == "katn":
-                    sc = json.load(open(os.path.join(out, "files", *B.script_rel(B.NARSHE_WON).split("/")), encoding="utf-8"))
-                    won = W.State()
-                    won.set("ScriptLocalVariable", 0, 1)
-                    r = W.Run(sc, won, syscalls=calls)
-                    self.assertTrue(r.did("SysCall", "BC:totitle") and r.did("Msg", key))
-                    lost = W.State()
-                    lost.set("ScriptLocalVariable", 0, 2)
-                    self.assertFalse(W.Run(sc, lost, syscalls=calls).did("SysCall", "BC:totitle"))
-                else:
-                    last = sorted(B.DRAGONS)[-1]
-                    sc = json.load(open(os.path.join(out, "files", *B.script_rel(last).split("/")), encoding="utf-8"))
+            out, data = self.race_seed(mode, BASE, rom)
+            key = data["race_end"][mode]
+            r = W.Run(self.race_script(out, B.THE_END), W.State())
+            self.assertTrue(r.did("SysCall", f"BC:raceover {key} {mode}") and r.did("Msg", key))
+            self.assertEqual(r.black_lines, [])
+            order = [t[1] for t in r.trace if t[1] in ("Msg", "Show", "SysCall", "GoToTitle", "OpenSaveWindow")]
+            self.assertEqual(order[-2:], ["SysCall", "GoToTitle"])
+            self.assertEqual([t[3][0] for t in r.did("SysCall")][-1], "キー入力待ち")
+            self.assertNotIn("OpenSaveWindow", order)
+            shown = [t[2][1] for t in r.did("SetPuppet")]
+            self.assertEqual(shown, [B.PLAYER, B.THE_END_LETTERS, B.THE_END_LETTERS])     # both hidden, then the letters
+            if mode == "katn":
+                sc = self.race_script(out, B.NARSHE_WON)
+                won, lost = W.State(), W.State()
+                won.set("ScriptLocalVariable", 0, 1)
+                lost.set("ScriptLocalVariable", 0, 2)
+                r = W.Run(sc, won)
+                self.assertEqual(r.end, THE_END)
+                self.assertTrue(r.did("StopBGM"))
+                self.assertNotEqual(W.Run(sc, lost).end, THE_END)
+            else:
+                for name in sorted(B.DRAGONS):
+                    sc = self.race_script(out, name)
                     st = W.State()
-                    for f in B.DRAGONS.values():
+                    for f in set(B.DRAGONS.values()) - {B.DRAGONS[name]}:      # the other seven beaten: this is the 8th
                         st.set("ScenarioFlag2", f, 1)
-                    self.assertTrue(W.Run(sc, st, syscalls=calls).did("SysCall", "BC:totitle"))
-                    early = W.State()                                     # this one dragon only: the game goes on
-                    self.assertFalse(W.Run(sc, early, syscalls=calls).did("SysCall", "BC:totitle"))
-            finally:
-                shutil.rmtree(out, ignore_errors=True)
+                    self.assertEqual(W.Run(sc, st).end, THE_END, name)
+                    self.assertNotEqual(W.Run(sc, W.State()).end, THE_END, name)     # this one only: the game goes on
+
+    def test_the_end_is_the_games_own_screen(self):
+        """The room, layer, letters and key wait of our last scene are the ones of the game's (sc_e_1032_18)."""
+        vanilla = S.load("sc_e_1032_18")["Mnemonics"]
+        self.assertIn([B.THE_END_LAYER], [o["operands"]["sValues"][:1] for o in vanilla if o["mnemonic"] == "SetEntities"])
+        self.assertIn(B.THE_END_LETTERS, [o["operands"]["iValues"][1] for o in vanilla if o["mnemonic"] == "SetPuppet"])
+        self.assertIn(["キー入力待ち"], [o["operands"]["sValues"][:1] for o in vanilla if o["mnemonic"] == "SysCall"])
+        row = P.Table("map").rows[B.THE_END_MAP]
+        self.assertEqual((row["map_name"], S.rel("sc_e_1032_18").split("/")[-2]), ("Map_40012", "Map_40012"))
+
+    @unittest.skipUnless(HAVE_ROM, "needs the vanilla ROM")
+    def test_dragonhunt_starts_on_the_falcon(self):
+        """BC's dragon hunt (wor.manage_wor_skip, dragon): Celes, Edgar and Setzer, their stories done, from the Falcon's
+        rise; a plain World of Ruin start stays on the ground. The flags are the ones the PR's scenes of it leave."""
+        import script_machine as W
+        rom = bc_output("dragonhunt", "", mode="dragonhunt")
+        out, data = self.race_seed("dragonhunt", " ".join(effective("dragonhunt", "dragonhunt", BASE)), rom)
+        part = data["worringtriad"]
+        self.assertEqual((sorted(part["party"]), part["falcon"]), ([5, 7, 10], True))
+        st = W.State()
+        r = W.Run(self.race_script(out, B.OPENING), st)
+        self.assertEqual(r.end, ("ChangeMap", *B.FALCON_RISE))
+        for f in B.FALCON_STORY:
+            self.assertEqual(st.flag(f), 1, f)
+        self.assertEqual(st.flag(("ScenarioFlag2", 97)), 0)       # the Falcon: its own scene sets that, further on
+        self.assertIn(B.FALCON_LINE[0], data["story"])
+        self.assertFalse(B.wor_start(bc_output("worringtriad", "worringtriad"))["falcon"])
+        # the story's own scenes, played in their order, leave exactly these flags
+        scenes = ["0652", "0653", "0654", "0655", "0656", "0657", "0661", "0662_2", "0665", "0666", "0667_1", "0670", "0671",
+                  "0672_1", "0673_2", "0681_2", "0682", "0683", "0684", "0685", "0699_1"]
+        on = {}
+        for n in scenes:
+            for o in S.load("sc_e_" + n)["Mnemonics"]:
+                if o["mnemonic"] in ("SetFlag", "ResetFlag") and o["operands"]["sValues"][0].startswith("ScenarioFlag"):
+                    on[(o["operands"]["sValues"][0], o["operands"]["iValues"][0])] = o["mnemonic"] == "SetFlag"
+        on[("ScenarioFlag2", 88)] = True                          # the second room's water raised (sc_e_0688, a switch)
+        self.assertEqual({f for f, v in on.items() if v}, set(B.FALCON_STORY))
+        self.assertEqual({f for f, v in on.items() if not v}, set(B.FALCON_STORY_OFF))
+
+    @unittest.skipUnless(HAVE_ROM, "needs the vanilla ROM")
+    def test_dragonhunt_puts_two_tower_dragons_in_reach(self):
+        """BC's gold and skull dragons stand in the Zone Eater and at Owzer's too: talked to, the tower's own fight, whose
+        win counts as the tower's (gone from both places) and, as the 8th, ends the race."""
+        import script_machine as W
+        rom = bc_output("dragonhunt", "", mode="dragonhunt")
+        out, data = self.race_seed("dragonhunt", " ".join(effective("dragonhunt", "dragonhunt", BASE)), rom)
+        self.assertEqual(data["mode:dragonhunt"]["elsewhere"], sorted(B.DRAGON_SPOTS))
+        for name, (win, _, room, tile, map_script, sprite, party, row) in B.DRAGON_SPOTS.items():
+            beaten = ("ScenarioFlag2", B.DRAGONS[win])
+            fight = [t for t in W.Run(self.race_script(out, name), W.State()).trace if t[1] == "EncountBoss"]
+            self.assertEqual([(t[2][0], t[3][0]) for t in fight], [(party, name + "_1")])
+            tower = [o["operands"]["iValues"][0] for o in S.load(win[:-2])["Mnemonics"] if o["mnemonic"] == "EncountBoss"]
+            self.assertEqual(tower, [party])
+            st = W.State()
+            self.assertIn(B.DRAGON_LAYER, [t[3][0] for t in W.Run(self.race_script(out, map_script), st).did("SetEntities")])
+            r = W.Run(self.race_script(out, name + "_1"), st)
+            self.assertEqual(st.flag(beaten), 1)
+            self.assertIn(B.DRAGON_ENTITY, [t[2][1] for t in r.did("SetPuppet")])
+            self.assertNotIn(B.DRAGON_LAYER, [t[3][0] for t in W.Run(self.race_script(out, map_script), st).did("SetEntities")])
+            for f in B.DRAGONS.values():
+                st.set("ScenarioFlag2", f, 1)
+            self.assertEqual(W.Run(self.race_script(out, name + "_1"), st).end[3], B.THE_END)
+        # the step before the portrait at Owzer's starts the skull dragon's fight, then is the game's own again
+        portrait = self.race_script(out, B.PORTRAIT)
+        self.assertTrue(W.Run(portrait, W.State()).did("EncountBoss"))
+        st = W.State()
+        st.set("ScenarioFlag2", 220, 1)
+        self.assertFalse(W.Run(portrait, st).did("EncountBoss"))
 
     def test_strangejourney_is_a_notawaiter_game(self):
         """BC turns notawaiter on with strangejourney (options.py activate_flags): a strangejourney seed's flags
