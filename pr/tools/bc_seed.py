@@ -247,6 +247,7 @@ def main():
     ap.add_argument("--mode", default="normal")
     ap.add_argument("--flags", default="")
     ap.add_argument("--preset", default="")
+    ap.add_argument("--bingo", default="", help='bingoboingo\'s cards: "aims,5,n,1" (bc_run.bingo_settings)')
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep-port", action="store_true",
                     help="keep the port's Magicite folder (pr/mods/BCSeed) for PR_MOD=BCSeed tests/test_mod.py")
@@ -286,7 +287,7 @@ def main():
         data, spoiler = bc_run.run(vanilla, seed, a.mode, flags, say=lambda line: bc_out.write(line + "\n"), capture=capture,
                                    prepare=lambda: (bc_sprites.prepare(capture), bc_events.prepare(capture),
                                                     bc_data.prepare(capture), bc_tower.prepare(capture)),
-                                   romfree=ROMFREE)
+                                   romfree=ROMFREE, bingo=a.bingo)
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(bc_out.getvalue() + traceback.format_exc())
@@ -361,11 +362,14 @@ def main():
         info.update(bc_data.apply(out, data, S.rom_bytes(P.VANILLA_ROM), eff, lambda m: log.write(m + "\n")))
         if capture.get("event_items"):
             info["event_items"] = capture["event_items"]   # BC's event gifts, before/after (bc_data.prepare; for bc_events)
+        if capture.get("opening_colors"):
+            info["opening_colors"] = capture["opening_colors"]      # the title's, for the plugin (bc_opening)
         # bingoboingo's cards (bc_run takes them from BC's run): beside the seed, shown by the guide (bc_guide)
         for n, card in enumerate(capture.get("bingo") or [], 1):
             with open(os.path.join(out, f"bingo_{n}.txt"), "w", encoding="utf-8", newline="") as f:
                 f.write(card.replace("\r\n", "\n").replace("\n", "\r\n"))
             info.setdefault("bingo", []).append(f"bingo_{n}.txt")
+            info["bingo_settings"] = ",".join(str(v) for v in bc_run.bingo_settings(a.bingo).values())
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(traceback.format_exc())
@@ -510,6 +514,7 @@ def main():
         flags_json = FLAGS_JSON
         modes = json.load(open(flags_json, encoding="utf-8")).get("modes", []) if os.path.exists(flags_json) else []
         info["mode_label"] = next((m["label"] for m in modes if m["name"] == a.mode), a.mode)
+        info["original_names"] = bc_guide.original_names(out, lambda m: log.write(m + "\n"))
         info["guide"] = bc_guide.for_seed(out, eff, info, FLAGS_JSON,
                                           lambda m: log.write(m + "\n"))
         rel, info["guide_messages"] = bc_guide.write_in_game(out, info["guide"], info, info.get("mode_label", "Normal"),
@@ -520,10 +525,12 @@ def main():
         log.write(traceback.format_exc())
         say(f"warning: the guide wasn't made: {e}")
     # BC's spoiler log in the PR's names (tools/bc_spoiler.py, audit item 33): bc_log_pr.txt beside BC's bc_log.txt,
-    # after every step that names things (bc_items' "?" names included)
+    # after every step that names things (bc_items' "?" names included); and sorted for the seed screen (bc_contents)
     try:
         import bc_spoiler
-        bc_spoiler.write(out, data, spoiler, lambda m: log.write(m + "\n"))
+        import bc_contents
+        bc_spoiler.write(out, data, spoiler, lambda m: log.write(m + "\n"), info.get("commands"))
+        bc_contents.write(out, lambda m: log.write(m + "\n"))
     except Exception as e:  # noqa: BLE001 - BC's own log is there either way
         log.write(f"bc spoiler: {e}\n")
     if snes_ai:

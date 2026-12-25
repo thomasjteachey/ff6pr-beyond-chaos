@@ -14,7 +14,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 81% | 20.18 | dance terrain, monsters in event gifts, in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
-| bc-05 Names and explanations in the PR's own words | 4 | 54% | 2.16 | original names in menus, the party gear screen, the esper menu, `save_check` |
+| bc-05 Names and explanations in the PR's own words | 4 | 66% | 2.64 | original names in menus, the party gear screen, the esper menu, `save_check` |
 | bc-06 Small codes that are plugin code | 8 | 74% | 5.91 | removeflashing, slowerbg, in-game checks |
 | bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
 | bc-07 Light events | 8 | 87% | 6.93 | Ralse's look, the demon chocobo, in-game checks |
@@ -23,7 +23,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 45% | 5.40 | the three cave modes, strangejourney's other doors |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **89.2 = 68.6%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **89.7 = 69.0%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
@@ -52,7 +52,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
   - A seed left out the battle scripts the porter had cleaned of vanilla AI, so the game's copy (Nelapa's Condemned) ran
     on top of BC's AI. Seeds carry the battle scripts now (Worlds Collide had the same gap).
   - The next seed didn't undo rooms this one had given random battles (the `map` table).
-  - Found, not fixed: BC may put a monster in eight event gifts (audit gap 39).
+  - Found: BC may put a monster in eight event gifts (audit gap 39; done the same day by workstream `events-ui`).
 - 2026-12-24 (workstream `items`): **every item effect Beyond Chaos moves goes with its item**, and audit gaps 6, 16, 19,
   21 and 24 are closed.
   - The remaster decides 27 relic effects by the item's id. The kit's `Ff6/ItemTables.cs` now takes a list a tool writes
@@ -142,7 +142,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
   text no longer says "only Normal"): `bc-race-3` passed in game (PC, saves unchanged): katn's New Game has BC's six
   espers, Kefka at Narshe's real fight (sc_e_0259, killed) ends the race on our end screen and goes to the title;
   dragonhunt starts in the World of Ruin, and with 7 dragons' flags set the Ice Dragon's real fight ends it. Their
-  ending is still our screen, not BC's credits (audit gap 37). **Port statuses**: the exporter's hard-coded override is
+  ending was still our screen (audit gap 37; since 2026-12-24 it is THE END, as BC's). **Port statuses**: the exporter's hard-coded override is
   gone; the audit's rows were fixed (dancingmaduin tested, supernatural ported, g partial with the dance associations
   in) and `test_flag_ports_match_audit` keeps bc_flags.json equal to the audit. **Santa's battle speech** (christmas):
   BC's 41 battle-event boxes matched by wording to the PR's battle-scene lines (`santa_battle` in

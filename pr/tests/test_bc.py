@@ -220,6 +220,37 @@ class Bundle(unittest.TestCase):
         self.assertNotIn("someone", got)
 
 
+class BcOriginalNames(unittest.TestCase):
+    """bc_guide.original_names: a renamed character's usual name where the menus write the class (Myself086's patch)."""
+
+    def test_renamed_characters_carry_their_usual_names(self):
+        import bc_guide as G
+        import prdata as P
+        import seed_live as L
+        out = tempfile.mkdtemp()
+        try:
+            path = os.path.join(out, *L.MESSAGE_PATH.split("/"))
+            os.makedirs(path)
+            path = os.path.join(path, "system_en.txt")
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write("MSG_CHAR_NAME_01\tKei\r\nMSG_CHAR_NAME_02\tLocke\r\nMSG_CHAR_NAME_11\tToji\r\nMSG_CHAR_NAME_14\tBob\r\n")
+            self.assertEqual(G.original_names(out, lambda m: None), {1: "Terra", 11: "Mog", 14: "Umaro"})
+            with open(path, encoding="utf-8") as f:
+                lines = dict(x.split("\t", 1) for x in f.read().splitlines())
+            self.assertEqual({k: v for k, v in lines.items() if "JOB" in k}, {"MSG_JOB_NAME_01": "Terra", "MSG_JOB_NAME_14": "Umaro"})
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+        # the class each of the fourteen shows is that message, and only the moogles' is anyone else's
+        jobs, users = P.Table("job").rows, {}
+        for r in P.Table("character_status").rows.values():
+            row = jobs.get(int(r["job_id"]))
+            users.setdefault(row and row["mes_id_name"], set()).add(r["mes_id_name"])
+        for i in range(1, 15):
+            who = users[f"MSG_JOB_NAME_{i:02d}"]
+            self.assertEqual(who == {f"MSG_CHAR_NAME_{i:02d}"}, i not in (1, G.MOG), i)       # 1: "??????" (Terra)
+        self.assertEqual(users["MSG_JOB_NAME_01"], {"MSG_CHAR_NAME_17"})
+
+
 class BcGuideInGame(unittest.TestCase):
     """The seed's guide in the game's message window (tools/bc_guide.py; BcPlugin/BcGuide.cs starts it)."""
 
@@ -577,6 +608,54 @@ class BcSpoiler(unittest.TestCase):
             shutil.rmtree(out, ignore_errors=True)
 
 
+    def test_commands_elements_and_statuses_in_the_ports_words(self):
+        import bc_spoiler as B
+        pairs = {"fight": "Attack", "morph": "Trance", "r-ice": "Random Ice", "?-trito": "Chain Valigarmanda"}
+        text = ("Commands: fight, morph, r-ice\n?-Trito\n-------\n??? times\nFake Mustache:  morph  -> r-ice\nmorph is a word\n")
+        self.assertEqual(B.rename_commands(text, pairs),
+                         "Commands: Attack, Trance, Random Ice\nChain Valigarmanda\n-------\n??? times\n"
+                         "Fake Mustache:  Trance  -> Random Ice\nmorph is a word\n")
+        names = {"Ice": "Blizzard", "Doom": "Death"}
+        self.assertEqual(B.rename('WEAK: bolt, pearl\nSPECIAL "bio pearl": damage + mute\nSKILLS: Ice\n', names),
+                         'WEAK: lightning, holy\nSPECIAL "bio pearl": damage + silence\nSKILLS: Blizzard\n')
+        same = "        Lost Elemental Half-Damage: Ice\nAlvien     (Doom      ) -> FF2\\Ice.png.\n"
+        self.assertEqual(B.rename(same, names), same)            # the element, and a monster's picture
+
+    def test_contents_for_the_seed_screen(self):
+        """tools/bc_contents.py: BC's guide sorted into sections and entries (the kit's SeedContents)."""
+        import bc_contents as C
+        rule, dash = "=" * 60, "-" * 60
+        text = "Beyond Chaos's game guide\n\n-01- Characters\n-02- Slots\n\n" + "".join(
+            f"{rule}\n-{n:02d}- {t}\n{dash}\n{body}\n" for n, (t, body) in enumerate([
+                ("CHARACTERS", "\n01. Kei\nCommands: Attack, Magic\nMaximum level: 99\n\n02. Lisa\nMaximum level: 9\n"),
+                ("STATS", "\n01. TERRA\nHP:      33\nSTAMINA: 32\n"),
+                ("MAGITEK", "\nTerra Magitek skills:\n\nLauncher\nX-Fer\n"),
+                ("SLOTS", "Airships: 1000 Needles\nFail: Tiger\n"),
+                ("DANCES", "\nSand Step:\n  7/16 Raccoon    6/16 Silence         2/16 Apparition      1/16 White Wind\n"),
+                ("ITEM EFFECTS", "\nCOMMAND CHANGERS\n---------------------------\nDice:  Magic  -> Rage\n\nELEMENTAL PROPERTIES\n"
+                                 "---------------------------\nBeret?:\n        Gained Elemental Weakness: Ice\n"),
+                ("COLOSSEUM", "Air Knife   -> Cards         :  LV 03 Fidor\n"),
+                ("MONSTERS", "\n" + "~" * 40 + "\n1st Class (Level 11)\n/-----\\\n| HP: 180 | ATK:   13 |\n\\-----/\nWEAK: poison\n\n"),
+                ("MUSIC", "\n01. prelude       -> lu1_file\n              Departure\n"),
+                ("REMONSTERATE", "Accidal    (Slatter   ) -> Joke\\HanjukuHero\\chameleonman.png.\n"),
+                ("TREASURE CHESTS", "\nZOZO\n*Treasure 070: Dice\nEnemy 004: Pugs x3\n"),
+                ("ZOZO CLOCK", "12:50:20\n")], 1))
+        got = {s["title"]: s["entries"] for s in C.sections(text)}
+        self.assertEqual(got["Characters"][0], {"title": "Kei", "lines": ["Commands: Attack, Magic", "Maximum level: 99"]})
+        self.assertEqual(got["Stats"], [{"title": "TERRA", "lines": ["HP\t33", "STAMINA\t32"]}])
+        self.assertEqual(got["MagiTek"], [{"title": "Terra Magitek skills", "lines": ["Launcher", "X-Fer"]}])
+        self.assertEqual(got["Slots"][1], {"title": "Fail", "value": "Tiger"})
+        self.assertEqual(got["Dances"][0]["lines"], ["7/16 Raccoon", "6/16 Silence", "2/16 Apparition", "1/16 White Wind"])
+        self.assertEqual(got["Item Effects"], [{"title": "Command Changers", "lines": ["Dice\tMagic  -> Rage"]},
+                                               {"title": "Elemental Properties", "lines": ["Beret?:", "  Gained Elemental Weakness: Ice"]}])
+        self.assertEqual(got["Colosseum"], [{"title": "Air Knife", "value": "Cards, from Fidor (level 3)"}])
+        self.assertEqual(got["Monsters"], [{"title": "1st Class", "value": "Level 11", "lines": ["HP 180     ATK 13", "WEAK: poison"]}])
+        self.assertEqual(got["Music"], [{"title": "prelude", "value": "lu1_file", "lines": ["Departure"]}])
+        self.assertEqual(got["Monster pictures"], [{"title": "Accidal", "value": "chameleonman"}])
+        self.assertEqual(got["Treasure Chests"], [{"title": "ZOZO", "lines": ["Treasure 070 (shared with another area)\tDice", "Enemy 004\tPugs x3"]}])
+        self.assertEqual(got["Zozo Clock"], [{"title": "12:50:20"}])
+
+
 class BcGifts(unittest.TestCase):
     """tools/bc_gifts.py: BC's rerolled event gifts given by the PR's scripts, their lines naming them."""
 
@@ -713,6 +792,19 @@ class BcGifts(unittest.TestCase):
         self.assertEqual(G.espers(self.out, bytes(rom), bytes(van), "t", log=lambda m: None), ([], {}))   # no y
 
 
+class BcBingoAnswers(unittest.TestCase):
+    """The seed screen's answers to bingoboingo's questions (BcPlugin's Bingo.cs) as BC's keywords."""
+
+    def test_answers(self):
+        import bc_run as R
+        self.assertEqual(R.bingo_settings(""), R.BINGO)
+        self.assertEqual(R.bingo_settings("aims,5,n,1"), R.BINGO)
+        self.assertEqual(R.bingo_settings("sa,7,h,12"), {"bingo_type": "as", "bingo_size": 7, "bingo_difficulty": "h", "bingo_cards": 12})
+        self.assertEqual(R.bingo_settings(",40,q,0"), {"bingo_type": "aims", "bingo_size": 7, "bingo_difficulty": "n", "bingo_cards": 1})
+        for bad in ("aims", "aims,x,n,1", "aims,5,n"):
+            self.assertEqual(R.bingo_settings(bad), R.BINGO)
+
+
 class BcBingo(unittest.TestCase):
     """bingoboingo (audit gap #2): BC's run with the exe's bingo defaults (bc_run.BINGO) makes its card instead of
     crashing on `size ** 2` with None, and bc_run hands the card over (capture["bingo"]), leaving no file behind."""
@@ -728,14 +820,20 @@ class BcBingo(unittest.TestCase):
         code = ("import sys, json; sys.path.insert(0, %r); import kitpath, bc_run, bc_trace, prdata as P, ff6snes as S\n"
                 "c = {}\n"
                 "d, _ = bc_run.run(S.rom_bytes(P.VANILLA_ROM), '9859608359', 'normal', "
-                "bc_trace.preset_flags('New Player') + ' bingoboingo', say=lambda m: None, capture=c)\n"
+                "bc_trace.preset_flags('New Player') + ' bingoboingo', say=lambda m: None, capture=c, bingo='is,3,e,2')\n"
                 "print(json.dumps({'rom': len(d), 'bingo': c.get('bingo') or []}))") % tools
         p = subprocess.run([sys.executable, "-W", "ignore", "-c", code], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         self.assertEqual(p.returncode, 0, p.stderr[-800:])
         res = json.loads(p.stdout.strip().splitlines()[-1])
         self.assertTrue(res["rom"])
-        self.assertEqual(len(res["bingo"]), 1)
+        self.assertEqual(len(res["bingo"]), 2)                                # the seed screen's answers: two 3x3 cards
+        import bc_contents
+        for card in res["bingo"]:
+            rows = bc_contents.bingo_card(card)
+            self.assertEqual([len(r["lines"]) for r in rows], [3, 3, 3])
+            for line in (x for r in rows for x in r["lines"]):
+                self.assertRegex(line, r"^[1-3][.] .+\t(Item|Spell), \d+ points$")
         self.assertIn("Beyond Chaos Bingo Card", res["bingo"][0])
         self.assertEqual([n for n in os.listdir(os.path.abspath(bc_run.HOME)) if n.startswith("bingo.")], [])
 
@@ -874,6 +972,67 @@ class BcRomFree(unittest.TestCase):
 
     def test_load_is_the_roms_size(self):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
+
+
+class BcOpeningColors(unittest.TestCase):
+    """The opening's colour changes (tools/bc_opening.py): what the seed keeps is all of what BC's own function does,
+    and BC's stand-in palette makes the change the ROM's makes."""
+    def setUp(self):
+        import bc_opening
+        import bc_romfree
+        if bc_run.SRC not in sys.path:
+            sys.path.insert(0, bc_run.SRC)
+        try:
+            import utils
+        except ImportError as e:
+            self.skipTest(f"no Beyond Chaos source ({e})")
+        self.B, self.R, self.U = bc_opening, bc_romfree, utils
+
+    def changes(self, seed, magitek):
+        """manage_opening's three calls, with BC's draws as in seed `seed`"""
+        from types import SimpleNamespace
+        r = SimpleNamespace(get_palette_transformer=self.U.get_palette_transformer)
+
+        def opening():
+            r.get_palette_transformer(always=True)
+            r.get_palette_transformer(always=True)
+            r.get_palette_transformer(use_luma=True, basepalette=bytes(magitek))
+        r.manage_opening = opening
+        self.U.random.seed(seed)
+        self.U.utran.seed(seed)
+        with self.B.watch(r) as made:
+            r.manage_opening()
+        self.assertIs(r.manage_opening, opening)
+        return made
+
+    def test_the_kept_change_is_bcs(self):
+        import random
+        rolls = random.Random(5)
+        for seed in range(12):
+            made = self.changes(seed, self.R.MAGITEK_BYTES)
+            kept = json.loads(json.dumps(self.B.colors(made)))
+            self.assertEqual(sorted(kept), ["magitek", "ruins", "title"])
+            self.assertNotEqual(kept["title"]["swap"], "012")            # always: some change
+            self.assertEqual(len(kept["magitek"]["swap"]), 94)
+            for scene, change in zip(self.B.SCENES, made):
+                rgb = [tuple(rolls.randrange(32) for _ in range(3)) for _ in range(200)] + [(0, 0, 0), (31, 31, 31), (9, 9, 4)]
+                want = change([r | g << 5 | b << 10 for r, g, b in rgb])
+                got = [r | g << 5 | b << 10 for r, g, b in (self.B.apply(kept[scene], c) for c in rgb)]
+                self.assertEqual(got, want, (seed, scene))
+
+    def test_the_stand_in_palette_changes_as_the_roms(self):
+        import ff6snes as S
+        import prdata as P
+        if not os.path.exists(P.VANILLA_ROM):
+            self.skipTest("no vanilla ROM")
+        from decompress import Decompressor
+        d = Decompressor(0x2686C, fakeaddress=0x5000, maxaddress=0x28A60)
+        d.read_data(io.BytesIO(S.rom_bytes(P.VANILLA_ROM)))
+        palette = bytes(d.get_bytestring(0x6470, 0x20))
+        self.assertNotEqual(palette, bytes(self.R.MAGITEK_BYTES))
+        for seed in range(40):
+            self.assertEqual(self.B.colors(self.changes(seed, palette)),
+                             self.B.colors(self.changes(seed, self.R.MAGITEK_BYTES)), seed)
 
 
 class BcRomFreeRegions(unittest.TestCase):

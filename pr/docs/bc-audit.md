@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**72.8% by feature and 68.6% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**73.7% by feature and 69.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -253,7 +253,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | ROM bookkeeping | `expand_rom`, `relocate_ending_cinematic_data`, `validate_rom_expansion`, the SNES header title, the checksum, patch verification | n/a | BC:randomizer.py:5548, :5562, :6396-6400 | SNES ROM layout only. |
 | Esper menu always open | `can_always_access_esper_menu` | missing | BC:patches.py:2336, randomizer.py:5572 | No port code. Nobody checked whether the PR gates the Magicite menu; it matters with worringtriad's starting espers. |
 | Item descriptions (Myself086) | PATCH_ITEM_DESC: descriptions show an item's features | ported | `bc_items.py` `apply`: "Changed: ..." with the numbers and effects BC moved (194 items in a `g e i` seed) | In BC's place, not its layout: BC's patch lists an item's features on its own screen. Not looked at in game beyond the window capture. |
-| Original names in menus (Myself086) | PATCH_ORIGINAL_NAME: menus show each character's original name | partial | BC:myselfpatches.py:21-44 | Only the guide's "Who's who" page (bc_guide.py looks_page); the menus don't show it. |
+| Original names in menus (Myself086) | PATCH_ORIGINAL_NAME: menus show each character's original name | ported | BC:myselfpatches.py:21-44 (C3/3311, 335D, 33A9, 33F5: the main menu's four; C3/7973: the lineup screen); `bc_guide.py` `original_names`, test `BcOriginalNames` | A renamed character's class line ("Magitek Elite", which the PR writes over the name on every menu that shows a character) is their usual name. Mog keeps "Moogle", since the ten moogles of Narshe share that line. Not seen in game. |
 | Rage descriptions (Myself086) | PATCH_RAGE_DESC: the Rage menu shows each rage's attacks | ported | bc_seed.py profile `rage_descriptions = lambda: {}` -> port_dances.describe_rages (each Rage's two attacks: "1/2: Attack; 1/2: Numbclaw") | Fixed 2026-11-21 (bc-seeds; gap #10). ROM-free parity the same. Not seen in game. |
 | Dance descriptions (Myself086) | PATCH_DANCE_DESC: the Dance menu shows each dance's steps | ported | bc_seed.py profile `dance_descriptions = True` -> port_dances.describe_steps ("Arctic Hare / Saintly Beam / Tapir / Healing Force") | Fixed 2026-11-21 (bc-seeds; gap #10). Not seen in game. |
 | Natural magic engine (Myself086) | PATCH_NATURAL_MAGIC: any character can have a natural magic list | ported | port_spells natural_learners (bc_codes.py:281-286) | |
@@ -270,7 +270,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | Namingway | A renaming NPC on both airships | ported | `bc_events.py` `namingway` (an NPC in Map_20171_1 and Map_20391_1's entity_default, script table rows 9212-9213, "Rename lead character?" -> the leader's own naming call), test `test_namingway_on_both_airships` | Not run in game. The PR has no other way to rename a character. (2026-11-21, bc-events) |
 | Stacking immunities fix | Assassin's fix | n/a | BC:patches.py:2328, randomizer.py:6261; the PR's `PlayerCharacterParameter.ConfirmedResistanceCondtionList` | Not the PR's bug: on the SNES a second item with the same immunity takes it away again (C2/2918); the PR adds up the lists of everything worn. |
 | Banon's Life 3 | `banon_life3` | n/a | BC:patches.py:40; the PR's `ConditionUtility.IsGameOverByUnit`, `BattleController.IsWaitReraise` | Not the PR's bug: Banon's rule asks IsGameOverByUnit, which answers no while the unit holds Reraise (condition type 602), and the battle waits for it to act. |
-| Party gear screen | `improved_party_gear`: original slot name and equipped esper | missing | BC:patches.py:1028, randomizer.py:6263 | |
+| Party gear screen | `improved_party_gear`: original slot name and equipped esper | ported | BC:patches.py:1028, randomizer.py:6263 (C3/8F04, the SNES's party gear screen); the field menu's Beyond Chaos entry (`BcScreen.ShowSeed`), the kit's `Seeds/PartyGearPage.cs` and `Seeds/FieldMenuEntry.cs` | The PR has no such screen, so it is a page of ours: each member's name with the usual one beside it, the esper, the six slots. Not seen in game. |
 | Mastered espers | `mastered_espers`: a star on fully learned espers (with dancingmaduin, who may equip) | n/a | BC:patches.py:264, randomizer.py:6264 | The PR does this itself: its Magicite list draws its own gold star after an esper whose spells the character has all learned (seen 2026-11-26, build/shots/bc/mastered_star.png from bc-race-3's bc-mastered-star: Ramuh and Kirin starred right after their spells were taught). A star of ours (tried that night) only doubled it and was taken out. dancingmaduin's "who may equip" is the greyed list (`BcEspers.cs`). |
 | Y equips relics | `y_equip_relics` when relicmyhat is off | n/a | BC:randomizer.py:6291-6294 | The PR's equip screen already covers relics. |
 | Colosseum rewards shown | `show_coliseum_rewards` unless fightclub | tested | bc_seed.py:416-418 (hidden only with fightclub); bc-data "coliseum ok (253 wagers)"; build/test_logs/20261121-053947_bc-data-2@laptop.log:166 "PASS bc.data.coliseum: 255 wagers answered from the seed" (bc-data-2, laptop) | |
@@ -352,7 +352,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | A seed gives the same game as BC's exe | ported | test_bc `test_source_makes_the_exes_rom`, `test_new_player_seed_is_the_same`; bc_parity.py ROM-free. Offline only; run again on branch `base` 2026-12-24 (6 MB equal byte for byte). |
 | Seeds made in game, applied live, saves keep their seed | tested | bcgen lines "check: 164/164 rows as the seed's, 555/555 files in place". Until 2026-12-24 a game started with a seed already chosen had its tables but not its pictures and songs, and a battle with a redrawn monster never began (the kit's SeedLibrary; batch `bc-base-recovered`, case `bc-base-art-after-restart`). |
 | Sharing: seed number, flag string copy and paste | ported | PrKit/Seeds/SeedScreen.cs:368-381; bc.md:170 reports the screen's in-game self-test, but there's no log for it in build/test_logs |
-| BC's spoiler log ("game guide": chests, Colosseum, shops, monsters, rages...) | partial | Written to the seed folder as bc_log.txt (bc_seed.py:281-282), but not shown in game. Since 2026-11-26 also as bc_log_pr.txt in the PR's names (`tools/bc_spoiler.py`: every SNES item, spell/skill and esper name matched by id to the seed's PR name; monster names kept; tests `BcSpoiler`). |
+| BC's spoiler log ("game guide": chests, Colosseum, shops, monsters, rages...) | ported | Written to the seed folder as bc_log.txt (bc_seed.py:281-282), and since 2026-12-24 readable in game: "Everything in this seed (spoilers)" on the guide page, from the title screen or the field menu (`tools/bc_contents.py` sorts it into contents.json; the kit's `Seeds/SeedContents.cs`); not seen in game yet. Since 2026-11-26 also as bc_log_pr.txt in the PR's names (`tools/bc_spoiler.py`: every SNES item, spell/skill and esper name matched by id to the seed's PR name; monster names kept; tests `BcSpoiler`). |
 | The port's own newcomer guide | tested | bc-ev-B "bcguide: guide Idle: shown (17 messages)" (the World of Ruin start path). The opening path failed in game twice (bc-guide-1, bc-guide-2). |
 | The seed in the opening credits (and the SNES header) | ported | The first field message shows it (bc_events.py `seedinfo`); see the opening's row in (e). The header is n/a. |
 | Bingo cards | ported | Saved beside the seed and shown by the guide (see bingoboingo). |
@@ -371,8 +371,8 @@ The Note column counts the preset's flags that aren't fully carried.
 | GUI: paste a flag string | ported | SeedScreen.cs:368 |
 | GUI: conflict, requirement and mode messages | ported | PrKit Seeds Flags.cs; BcScreen.cs:113-116 |
 | GUI: several seeds at once (seed count) | missing | BC beyondchaos.py:574 |
-| GUI: save your own flag sets | missing | BC beyondchaos.py:827; no counterpart in SeedScreen |
-| GUI: bingo questions (types, size, difficulty, cards) | missing | BC beyondchaos.py:1343-1363; seeds use the exe's defaults |
+| GUI: save your own flag sets | ported | "Save these flags as a set" on the options screen; the set is one more step of the Preset row, and a row under it deletes it (kit `Seeds/SavedFlagSets.cs`, `flagsets.json` beside the seeds). It keeps the flags, the mode and the bingo answers, as BC's does. Test: Bc.Tests `FlagSets` (names, a file that can't be read is left alone). Not seen in game. |
+| GUI: bingo questions (types, size, difficulty, cards) | ported | Rows under `bingoboingo` while it is on (BcPlugin/Bingo.cs), sent to the generator (`bc_seed.py --bingo`), kept with the seed; a seed with several cards shows each in its contents. Tests: Bc.Tests `BingoAnswers`, test_bc `BcBingoAnswers`, `BcBingo` (two 3x3 cards). Not seen in game. |
 | Updater (sprite and monster packs) | ported | bc_assets.py (pinned packs) |
 | Player-editable custom/ lists (names, sprites, songs, poems, passwords) | ported | The bundle ships bc_home/custom. |
 | Sketch glitch patched by default | n/a | |
@@ -391,8 +391,8 @@ The Note column counts the preset's flags that aren't fully carried.
 | (a) flags | 23 | 10 | 9 | 2 | 0 | 1 | 1 | 18.0/22 = 81.8% |
 | (b) codes (excluding the caves) | 94 | 15 | 61 | 11 | 1 | 2 | 4 | 68.2/90 = 75.8% |
 | (c) modes | 6 | 1 | 2 | 0 | 3 | 0 | 0 | 2.6/6 = 43.3% |
-| (e) always-on steps | 26 | 3 | 8 | 2 | 5 | 0 | 8 | 10.2/18 = 56.7% |
-| **Total** | **149** | 29 | 80 | 15 | 9 | 3 | 13 | **99.0/136 = 72.8%** |
+| (e) always-on steps | 26 | 3 | 10 | 1 | 4 | 0 | 8 | 11.4/18 = 63.3% |
+| **Total** | **149** | 29 | 82 | 14 | 8 | 3 | 13 | **100.2/136 = 73.7%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -416,12 +416,8 @@ numbers are the first audit's; one that is gone is done.
 | 23 | ingame | `u` / `q`: Umaro's menu and airship unequip on the kit's code; a Blizzard Orb cast | batch `bc-base-recovered` | S |
 | 25 | visuals | `alasdraco`: Ralse's look, the thrown prop's art | bc_sprites.py, bc_events.py | S-M |
 | 26 | visuals | `halloween`: the demon chocobo | bc_sprites.py | S |
-| 28 | events-ui | Each character's original name on the party and Status screens | BcPlugin | S |
 | 29 | events-ui | What each does and whether the PR needs it: the esper menu always open, `save_check`, the other Myself086 patches; the title screen's art | - | S |
-| 30 | events-ui | The party gear screen | BcPlugin | S |
 | 32 | visuals | `removeflashing` (turn on the kit's `FlashLimiter.cs` and `EventFlashes.cs`), `slowerbg`, `p` (hue-shift the effect textures) | BcPlugin, bc_palettes.py | S, S, M |
-| 33 | events-ui | The seed's guide to its contents (`bc_log_pr.txt`) in game | bc_guide.py, BcScreen.cs | M |
-| 34 | events-ui | Saved flag sets; the bingo questions | the kit's SeedScreen.cs | S |
 | 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
 | 36 | ingame | Ported with no in-game pass: f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an event gift, monster boxes, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
 
@@ -446,7 +442,7 @@ the effort each area takes.
 | bc-02 Randomized data | 25 | 32 | 7 | 19 | 1 | 1 | 0 | 4 | 22.6/28 = 80.7% | 20.18 |
 | bc-03 Custom commands | 12 | 8 | 2 | 6 | 0 | 0 | 0 | 0 | 6.8/8 = 85.0% | 10.20 |
 | bc-04 Item specials | 6 | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 5.6/7 = 80.0% | 4.80 |
-| bc-05 Names and explanations | 4 | 12 | 1 | 5 | 1 | 3 | 0 | 2 | 5.4/10 = 54.0% | 2.16 |
+| bc-05 Names and explanations | 4 | 12 | 1 | 7 | 0 | 2 | 0 | 2 | 6.6/10 = 66.0% | 2.64 |
 | bc-06 Small codes | 8 | 28 | 3 | 17 | 1 | 0 | 2 | 5 | 17.0/23 = 73.9% | 5.91 |
 | bc-07 Light events | 8 | 19 | 10 | 6 | 2 | 0 | 0 | 1 | 15.6/18 = 86.7% | 6.93 |
 | bc-08 Sprites | 10 | 21 | 4 | 14 | 1 | 1 | 1 | 0 | 15.6/21 = 74.3% | 7.43 |
@@ -455,7 +451,7 @@ the effort each area takes.
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 4 | 1 | 3 | 0 | 0 | 3.6/8 = 45.0% | 5.40 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **89.2/130 = 68.6%** |
+| **Total** | **130** | **149** | | | | | | | | **89.7/130 = 69.0%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots

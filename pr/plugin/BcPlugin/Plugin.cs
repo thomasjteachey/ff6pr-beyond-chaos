@@ -85,6 +85,11 @@ namespace BeyondChaos.PR
                 TitleMenuEntry.Open = () => Screen.Show(true);
                 TitleMenuEntry.Patch(harmony);
             });
+            Defer("field menu", () =>
+            {
+                FieldMenuEntry.Tag = "[bc]";
+                FieldMenuEntry.Add(harmony, "Beyond Chaos", () => Screen.ShowSeed(), () => BcMode && BcSeeds.Active != null);
+            });
             Defer("chest battles", () =>
             {
                 ChestBattles.Tag = "[bc]";

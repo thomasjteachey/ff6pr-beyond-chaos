@@ -17,12 +17,12 @@ once BC's modules are loaded.
 """
 
 # The opening's Magitek palette (in the opening's compressed graphics, which aren't shipped) decides how
-# many draws BC's luma recolouring makes. BC hands it the palette's 32 bytes, each taken as a colour: only
-# their number, how many different brightnesses (r+g+b) they have and whether the middle one is neither the
-# darkest nor the brightest count. These are those brightnesses, each a byte that has it (our bytes, not
-# the palette), so BC draws as it does on the ROM.
-MAGITEK_BRIGHTNESS = [0, 0, 22, 3, 16, 18, 9, 14, 7, 6, 14, 28, 12, 24, 15, 3, 12, 26, 6, 14, 11, 5, 14, 30,
-                      7, 18, 8, 1, 8, 1, 8, 1]
+# many draws BC's luma recolouring makes, and which colours change together. BC hands it the palette's 32 bytes,
+# each taken as a colour: only their brightnesses (r+g+b) and their order when sorted count. These bytes have the
+# same brightnesses and sort the same (our bytes, not the palette), so BC draws the same and makes the same change
+# as it does on the ROM (test_bc BcOpeningColors).
+MAGITEK_BYTES = [0, 0, 239, 96, 202, 80, 71, 76, 7, 68, 231, 28, 229, 24, 201, 96, 198, 88, 6, 76, 228, 67, 200, 92,
+                 69, 80, 8, 32, 8, 32, 8, 32]
 
 
 def patch_validation():
@@ -38,15 +38,15 @@ def patch_validation():
 
 def patch_opening():
     """The opening (manage_opening: its compressed graphics, palettes and credits, rewritten and
-    recompressed; the port doesn't read it): the same palette transformers, so the same draws; nothing
-    written."""
+    recompressed): the same palette transformers, so the same draws; nothing written. The port takes the
+    colour changes themselves (tools/bc_opening.py)."""
     import randomizer
-    get = randomizer.get_palette_transformer
 
     def manage_opening():
+        get = randomizer.get_palette_transformer
         get(always=True)                     # clouds, lightning, fire
         get(always=True)                     # the end of the world
-        get(use_luma=True, basepalette=bytes(MAGITEK_BRIGHTNESS))     # Magitek
+        get(use_luma=True, basepalette=bytes(MAGITEK_BYTES))     # Magitek
 
     randomizer.manage_opening = manage_opening
 
