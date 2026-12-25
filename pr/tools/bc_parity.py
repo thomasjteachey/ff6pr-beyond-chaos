@@ -38,6 +38,11 @@ def snapshot(tmp):
     shutil.rmtree(snap, ignore_errors=True)
     shutil.copytree(HERE, os.path.join(snap, "tools"), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(ROOT, "data"), os.path.join(snap, "data"))
+    # the kit where the snapshot's kitpath looks for it, as in this repository (a bundle has its tools among ours)
+    if kitpath.TOOLS:
+        for folder in ("tools", "data"):
+            shutil.copytree(os.path.join(os.path.dirname(kitpath.TOOLS), folder), os.path.join(tmp, "kit", "pr", folder),
+                            ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
     os.makedirs(os.path.join(snap, "plugin", "BcPlugin"))
     shutil.copy2(os.path.join(ROOT, "plugin", "BcPlugin", "bc_flags.json"), os.path.join(snap, "plugin", "BcPlugin"))
     # FF6's resident waveforms as the player bundle has them (data/ff6_resident.json: bc_music.bundle_data): the
