@@ -313,6 +313,15 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's Kefka's Tower wasn't planned: {e}")
+    # bc-doors: `strangejourney`'s shuffled doors, likewise (tools/bc_entrances.py). BC's shuffle undoes its tower
+    doors = None
+    try:
+        import bc_entrances
+        doors = bc_entrances.plan(eff, data, vanilla, a.mode, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the PR's doors
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's entrance shuffle wasn't planned: {e}")
 
     say("porting to the Pixel Remaster")
     name = "BCSeed"
@@ -399,29 +408,32 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's events weren't made: {e}")
-    # bc-strange: `strangejourney`'s shuffled short entrances on the PR's doors, after bc_events (its map files are the
-    # seed's copies): the doors' map files and new arrival points in files/, bc_doors.json (what wasn't rewired, the
-    # doors several story versions or both worlds share, for the plugin) (tools/bc_entrances.py)
+    # bc-doors: the shuffled doors, after bc_events (the seed's copies of its map files are changed): files/, script and
+    # map rows, bc_doors.json (tools/bc_entrances.py)
     try:
-        import bc_entrances
-        door_files, doors = bc_entrances.apply(out, eff, data, vanilla, mode=a.mode, log=lambda m: log.write(m + "\n"))
+        door_files, made, moved = bc_entrances.apply(doors, out, rom, lambda m: log.write(m + "\n"))
         files.extend(f for f in door_files if f not in files)
-        if doors:
-            info["entrances"] = doors
+        if moved:
+            info["rooms"], info["entrances"] = made, moved
+            for t, n in moved["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"entrances: {moved['placed']} of {moved['moved']} moved")
+            if moved["problems"]:
+                say(f"warning: {len(moved['problems'])} of BC's entrances weren't made (generate.log)")
     except Exception as e:  # noqa: BLE001 - the seed still plays, with the PR's doors
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's entrance shuffle wasn't ported: {e}")
-    # bc-tower: the rooms of BC's Kefka's Tower and their doors, after every step that changes map files (they change
-    # the seed's copies): files/, map and map_script rows, bc_tower.json (tools/bc_tower.py)
+    # bc-tower: the rooms of BC's Kefka's Tower and their doors, likewise after every step that changes map files:
+    # files/, map and map_script rows, bc_tower.json (tools/bc_tower.py)
     try:
         tower_files, rooms = bc_tower.apply(tower, out, rom, lambda m: log.write(m + "\n"))
         files.extend(f for f in tower_files if f not in files)
         if rooms:
-            info["tower"] = rooms
+            info["rooms"], info["tower"] = rooms.pop("rooms"), rooms
             for t, n in rooms["rows"].items():
                 tables[t] = tables.get(t, 0) + n
-            say(f"Kefka's Tower: {len(rooms['rooms'])} rooms made")
+            say(f"Kefka's Tower: {len(info['rooms'])} rooms made")
             if rooms["problems"]:
                 say(f"warning: {len(rooms['problems'])} of BC's tower doors weren't made (generate.log)")
     except Exception as e:  # noqa: BLE001 - the seed still plays, with the game's own Kefka's Tower

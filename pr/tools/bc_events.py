@@ -35,7 +35,7 @@ KEY = "BC_EV_{}_{:02d}"            # the seed's lines (system_en): BC_EV_<flag>_
 # the flags this module ports (BC option names), in the order apply() runs them
 # (thescenarionottaken: its own work, bc-13 "Divergent paths"; the rest of `d`, and morefanatical: bc_tower.py)
 FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
-         "worringtriad", "r", "mimetime", "notawaiter", "alasdraco", "christmas", "halloween"]
+         "worringtriad", "r", "mimetime", "notawaiter", "strangejourney", "alasdraco", "christmas", "halloween"]
 
 # ---------------------------------------------------------------------------------------------------------
 # the PR files any flag may change: every one is in the baseline as vanilla's (same list for every seed)
@@ -2155,7 +2155,51 @@ def notawaiter(ctx):
     return {"scripts": len(names), "cut": cut, "banon": gifts, "letters": LETTERS_PRICE}
 
 
-HANDLERS = {"lessfanatical": lessfanatical, "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
+# --- strangejourney: a party that comes out of turn -------------------------------------------------------------------
+# The shuffled doors are bc_entrances'. BC also changes a few scenes (tables/skipevents.txt, "Strange"), and here:
+#   A7C47         the cafe in South Figaro: whoever is in the party sees Shadow there, not Edgar, Terra and Locke
+#   A6A2F, B0AD4  Shadow at Gau's father's house joins no party of four
+#   C5173         the Fanatics' Tower's hidden door is open and the tower doesn't hold a party to Magic
+#   C583B, C72DC  Tzen and the Magitek factory don't shake while something happens there: it would go on behind any door
+# and these need nothing here: B0A70, BA39B (the PR's scenes move the party's leader, whoever that is), A6A2C (Gerad
+# isn't in the PR's scene), C50EE (no boxes in the PR's cellar in Mobliz), C72DC's other half (the doors
+# lead to the factory as it is before it closes). The flags BC sets as one enters a map are the doors' (bc_entrances.enters).
+CAFE, CAST = "sc_e_0041", {-5: -1001, -1: -1002, -2: -1003}          # Edgar, Terra, Locke: the party's places, BC's order
+SHADOW_JOINS = "sc_e_0097"
+HIDDEN_DOOR = "sc_map_30710"
+SHAKES = {"sc_map_20330": 12, "sc_map_30521_11": 1}
+SCRIPTS["strangejourney"] = [CAFE, SHADOW_JOINS, HIDDEN_DOOR, *SHAKES]
+
+
+def strangejourney(ctx):
+    ms = ctx.script(CAFE)["Mnemonics"]
+    assert [ms[k]["operands"]["iValues"][:2] for k in (155, 158, 160)] == [[0, -1001], [3, -5], [5, 1]], "the cafe changed"
+    for o in ms:
+        if o["mnemonic"] == "SetPuppet" and o["operands"]["iValues"][1] in CAST:
+            o["operands"]["iValues"][1] = CAST[o["operands"]["iValues"][1]]
+    for k in (158, 159):                      # at the end all but the leader leave: Edgar's exit goes, the rest move up
+        ms[k]["operands"]["iValues"][1:3] = ms[k + 1]["operands"]["iValues"][1:3]
+    ms[160] = S.op("Nop")
+
+    sc = ctx.script(SHADOW_JOINS)
+    ms = sc["Mnemonics"]
+    assert [ms[k]["mnemonic"] for k in (47, 48, 49)] == ["SysCall", "RecoveryHP", "RecoveryMP"], "Shadow's scene changed"
+    S.hook(sc, 47, "bc_full", [S.op("BranchByNumOfMember", i=[0, 4, 49], s=[EQ])])
+
+    ms = ctx.script(HIDDEN_DOOR)["Mnemonics"]
+    assert ms[1]["mnemonic"] == "Branch" and ms[1]["operands"]["iValues"][:3] == [165, 1, 6], "the hidden door changed"
+    ms[1] = S.op("Jump", i=[6])
+    for name, k in SHAKES.items():
+        ms = ctx.script(name)["Mnemonics"]
+        assert ms[k]["mnemonic"] == "Shake", f"{name} changed"
+        ms[k] = S.op("Nop")
+    if not ctx.on("lessfanatical"):
+        lessfanatical(ctx)
+    ctx.log("strangejourney: the cafe and Shadow's scene take any party, the Fanatics' Tower's hidden door is open")
+    return {"scenes": [CAFE, SHADOW_JOINS]}
+
+
+HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney, "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
             "airship": airship, "worringtriad": worringtriad, "notawaiter": notawaiter, "r": r, "mimetime": mimetime,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,

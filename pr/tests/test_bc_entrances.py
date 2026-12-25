@@ -1,429 +1,246 @@
-"""Offline tests for Beyond Chaos's entrance shuffle index (tools/bc_entrances.py, data/bc_entrance_index.json).
+"""Beyond Chaos's entrance shuffle (`strangejourney`: tools/bc_entrances.py on the kit's moved doors), offline.
 
-  pr/.venv/Scripts/python -m unittest discover -s pr/tests -p "test_bc_entrances.py" -v
+  pr/.venv/Scripts/python -m unittest tests.test_bc_entrances -v      (in pr/; needs the ROM, BC's source and the game's
+                                                                      extract; ~2 minutes, two seeds at a time)
 
-  * the shipped index: its shape, the coverage it was built with (minimums measured 2026-11-21: 1029 of
-    1123 short entrances on a PR door, 932 of BC's 1015-entrance pool; 921 of 976 destinations), a known
-    door (Narshe's inn, shared by the World of Balance and Ruin Narshes)
-  * against the PR extract: every door and arrival the index names is that object in that file
-  * against the US ROM: BC's reading of the tables, the pool, the index is up to date, a seed's
-    changes and rewiring (a ROM with two entrances' destinations swapped by hand: no BC run)
-  * the seed step (apply) on the hand-swapped ROM: the plain door set in the seed's copy of its map file, the
-    shared Narshe door left for the plugin with a per-world redirect, another step's copy respected, no
-    strangejourney = nothing written
-  * FF6_BC_ENTRANCES_SEED=1: BC's own strangejourney seed 1234567890 (New Player + strangejourney,
-    ~30 s, + ~20 s ROM-free in a second process): at least 650 of its 951 new destinations rewirable;
-    apply's seed folder (every file it wrote, every object it changed = bc_doors.json, none set twice,
-    the new PointIns); BC's entrance tables ROM-free = on the ROM
-    (BC works in FF6_BC_HOME: point it at a copy of build/beyond-chaos/work when the build folder is shared)
-Tests needing the US ROM or the PR extract skip without them.
+For several of BC's own seeds, from the files a seed gets: every door leads where BC's table says, in both worlds, every
+version of a room and every outcome of an event on the door's tile (the kit's door_check); no door leads nowhere; and one
+gets to the same places as in BC, from the same towns. Which doors one can walk between comes from BC's own table
+(tables/reachability.txt). BC doesn't check that a shuffled seed can be won; the port gives the same world, not a better
+one.
 """
 import collections
+import functools
 import json
 import os
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent import futures
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+PR = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(PR, "tools"))
 import kitpath  # noqa: E402,F401
-import prdata as P  # noqa: E402
 import bc_entrances as B  # noqa: E402
+import bc_run  # noqa: E402
+import prdata as P  # noqa: E402
 
-MIN = {"entrances": 1123, "pool": 1015, "doors_matched": 1020, "pool_matched": 925, "doors_agreeing": 1000,
-       "destinations_matched": 915, "pool_destinations_matched": 855}
+SEEDS = ["1234567890", "12", "51", "77001"]
+HAVE_ROM = bool(P.VANILLA_ROM) and os.path.exists(P.VANILLA_ROM)
+READY = HAVE_ROM and os.path.isfile(os.path.join(bc_run.SRC, "randomizer.py")) and \
+    os.path.isdir(os.path.join(P.VANILLA, "map_20010"))
+ENTRANCES, POOL = 1123, 1015             # short entrances BC reads, and those it may move
+
+# the moved entrances that have no door of their own, and why
+NO_DOOR = {
+    "the PR has no such room": {(2, (167, 18)), (314, (73, 59)), (316, (73, 59))},       # a way into 314 or 316 goes on
+    "a wall on the SNES": {(38, (49, 21)), (50, (49, 21)), (207, (76, 50))},             # through their one door
+    "no such place in the PR's rooms": {(315, (13, 6)), (315, (47, 8)), (329, (112, 6))},     # unreachable on the SNES too
+}
+PASSED = {314, 315, 316}                 # 315: at the two doors above
+# doors BC's table joins to the spot one lands on that one doesn't get to from there, in either game
+NOT_FROM_THERE = {
+    143: "the ghost train's platforms: gaps between the cars on the SNES too, the table counts the way through the train",
+    209: "the World of Balance has a wall there (event tiles open it in the World of Ruin)",
+    207: "a passage inside the room BC left alone, which the PR has as a scene",
+    299: "a scene takes the party on where one lands",
+    338: "a scene takes the party on where one lands",
+    351: "(5, 39) is the second half of a wide door", 377: "(5, 18) too", 385: "(1, 1) too",
+    410: "two halls of Kefka's Tower, joined through its other rooms",
+}
 
 
-def index_or_skip():
-    if not os.path.exists(B.INDEX_FILE):
-        raise unittest.SkipTest("no data/bc_entrance_index.json")
-    return B.load_index()
+def groups():
+    """{(SNES map, entrance): the entrances one can walk to from it} as BC has it."""
+    out = {}
+    with open(os.path.join(bc_run.SRC, "tables", "reachability.txt"), encoding="utf-8") as f:
+        for line in f:
+            m, es = line.strip().split(":")
+            es = {int(e) for e in es.split(",")}
+            out.update({(int(m), e): es for e in es})
+    return out
 
 
-def rom_or_skip():
-    if not P.VANILLA_ROM or not os.path.exists(P.VANILLA_ROM):
-        raise unittest.SkipTest("no US ROM")
+def bc_walk(check, seed_rom, landings, story):
+    """BC's world from some landings: {(map, spot, in ruin): the doors that led to where it is, None: a start}. Between
+    doors by BC's table; through rows and columns of tiles, and where its table has nothing, as the PR's rooms are."""
+    import room_doors as D
+    together, areas, found, out = groups(), {}, {}, collections.defaultdict(set)
+    bits = check.moved.bits
+    todo = [(at, tuple(sorted(story.items())), None) for at in landings]
+    while todo:
+        at, now, by = todo.pop()
+        if (at, now) not in found:
+            (m, *spot), there = at, dict(now)
+            place = check.land(at, there)
+            if place and place not in areas:
+                areas[place] = check.world.room(place[0]).reach([place[1]])
+            here = check.at(place[0], areas[place], there | {b: int(k == m) for k, b in bits.items()}) if place else []
+            near = [e for e in D.shorts(seed_rom, m) if D.apart(e["tiles"][0], spot) <= D.LANDING]
+            spot = min(near, key=lambda e: D.apart(e["tiles"][0], spot))["tiles"][0] if near else None
+            table = together.get((m, next((s.index for s in check.moved._by_map()[m] if s.spot == spot), None)))
+            found[at, now] = doors = {}
+            for s in [s for s in here if s.map == m] + list(check.moved._by_map()[m]):
+                long = s.old and s.old["kind"] == "long"
+                if (s.index in table if table and not long else s in here):
+                    doors[m, s.spot, there[RUIN]] = to = check.sent(s, there)
+                    if to and 2 < to[0] < D.MAPS:
+                        todo.append((to, tuple(sorted(check.after(m, (), to, there).items())), (m, s.spot, there[RUIN])))
+        for key in found[at, now]:
+            out[key].add(by)
+    return out
+
+
+RUIN = ("ScenarioFlag2", 41)
+
+
+def look(seed):
+    """What became of a seed's doors, as plain data; a process each: BC keeps its state in its modules."""
+    import door_check
     import ff6snes as S
-    return S.rom_bytes(P.VANILLA_ROM)
+    import room_doors as D
+    import snes_maps as SM
+    vanilla, data, flags = B.make_seed(seed)
+    read, base = set(), os.path.normcase(os.path.abspath(P.VANILLA)) + os.sep
+
+    def opened(path, *a, _open=open, **kw):
+        name = os.path.normcase(os.path.abspath(path)) if isinstance(path, str) else ""
+        if name.startswith(base):
+            read.add(name[len(base):].replace(os.sep, "/"))
+        return _open(path, *a, **kw)
+    out = {"flags": flags}
+    with tempfile.TemporaryDirectory() as folder:
+        data = bytearray(data)
+        with mock.patch("builtins.open", opened):
+            cloner = B.plan(flags, data, vanilla, log=lambda m: None)
+            cloner.write(folder, {})
+        check = door_check.DoorCheck(cloner, folder)
+        moved = {(e["map"], (e["x"], e["y"])) for e, _, kind in B.changes(vanilla, data) if kind == "dest"}
+        out |= {"read": read, "summary": B.count(cloner), "problems": cloner.problems, "wrong": check.wrong, "moved": moved,
+                "checked": check.checked, "halves": check.halves, "passed": check.passed,
+                "scenes": {k[:2] for k in check.scenes},
+                "left": {why: {(m, xy) for m, xy, w in cloner.doors.left if w == why} for _, _, why in cloner.doors.left},
+                "scripts": [r["script_name"] for r in cloner.door_rows], "enters": len(cloner.doors.rules.enters), "walks": []}
+        for ruin in (0, 1):
+            story = check.story(ruin, later=bool(ruin))
+            towns = sorted({D.leads(e) for e in SM.exits(vanilla, ruin) if 2 < e["dest"] < D.MAPS and D.index().get(e["dest"])
+                            and check.version(e["dest"], story) == e["dest"]})
+            here, broken = check.walk(towns, story)
+            bcs = bc_walk(check, data, towns, story)
+            out["walks"].append({"towns": len(towns), "here": here, "broken": broken, "bc": dict(bcs)})
+    return out
 
 
-def extract_or_skip():
-    if not os.path.isdir(os.path.join(P.VANILLA, "map_20010")):
-        raise unittest.SkipTest("no PR extract")
+def on_each(test):
+    """A test of one seed, on every seed."""
+    @functools.wraps(test)
+    def run(self):
+        for seed, got in self.seeds.items():
+            with self.subTest(seed=seed):
+                test(self, got)
+    return run
 
 
-def swapped(rom, ix):
-    """The US ROM with Narshe's inn door (SNES 20 #0, a PR door the World of Ruin's Narshe shares) and a plain
-    entrance's destinations swapped by hand, as the vortex does: (ROM bytes, the plain entrance)."""
-    by = {(e["map"], e["index"]): e for e in ix["entrances"]}
-    narshe = by[(20, 0)]
-    plain = next(e for e in ix["entrances"] if e["bc_shuffles"] and e["doors"] and not e.get("shared_with")
-                 and e["dest"] != narshe["dest"] and e["map"] != narshe["dest"]
-                 and ix["destinations"][B.dest_key(e["dest"], e["dest_x"], e["dest_y"])]["arrivals"])
-    out = bytearray(rom)
-
-    def at(e):
-        ptr = out[B.SHORT + 2 * e["map"]] | out[B.SHORT + 2 * e["map"] + 1] << 8
-        return B.SHORT + ptr + 6 * e["index"]
-    a, b = at(narshe), at(plain)
-    out[a + 2:a + 6], out[b + 2:b + 6] = rom[b + 2:b + 6], rom[a + 2:a + 6]
-    return bytes(out), plain
-
-
-def _load(path):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def _props(o):
-    return {p["name"]: p["value"] for p in o.get("properties", [])}
-
-
-def check_seed(tc, out, doc, before=None):
-    """apply's seed folder against its bc_doors.json: it wrote exactly doc["files"]; in each, the objects that
-    differ from the file it started from (vanilla's, or `before`: {rel: doc} another step's copy) are the doors
-    bc_doors.json lists as set (map_id/point_id only, each object once, to an existing PointIn) and the PointIns
-    it lists as new; the shared doors stay as they were."""
-    before = before or {}
-    set_to = {}
-    for r in doc["rewired"]:
-        for d in r["doors"]:
-            k = (d["file"], d["id"])
-            tc.assertEqual(set_to.setdefault(k, d["to"]), d["to"], f"{k} set two ways")
-    added = collections.defaultdict(dict)
-    for p in doc["new_points"]:
-        added[p["file"]][p["object"]] = p
-    shared = {(s["file"], s["id"]): s for s in doc["shared"]}
-    tc.assertFalse(set(shared) & set(set_to), "a shared door was set")
-    tc.assertEqual(doc["files"], sorted(set(f for f, _ in set_to) | set(added)))
-    written = sorted(os.path.relpath(os.path.join(r, f), os.path.join(out, "files")).replace("\\", "/")
-                     for r, _, fs in os.walk(os.path.join(out, "files")) for f in fs)
-    tc.assertEqual(sorted(set(written) - set(before)), sorted(set(doc["files"]) - set(before)))
-    for rel in doc["files"]:
-        mine = {o["id"]: o for _, o in B._objects(_load(os.path.join(out, "files", *rel.split("/"))))}
-        was = {o["id"]: o for _, o in B._objects(before.get(rel) or _load(os.path.join(P.VANILLA, *rel.split("/"))))}
-        tc.assertEqual(set(mine) - set(was), set(added[rel]), rel)
-        tc.assertFalse(set(was) - set(mine), rel)
-        for oid, o in mine.items():
-            if oid in added[rel]:
-                p, pp = added[rel][oid], _props(o)
-                tc.assertEqual((o["name"], pp["object_id"], pp["object_type"], int(o["x"] // 16), int(o["y"] // 16) - 1),
-                               ("PointIn", p["point_id"], 0, p["x"], p["y"]), (rel, oid))
-                tc.assertGreaterEqual(pp["object_id"], B.NEW_POINT_FIRST)
-            elif (rel, oid) in set_to:
-                pp, vp = _props(o), _props(was[oid])
-                tc.assertEqual([pp["map_id"], pp["point_id"]], set_to[(rel, oid)], (rel, oid))
-                tc.assertEqual({k: v for k, v in pp.items() if k not in ("map_id", "point_id")},
-                               {k: v for k, v in vp.items() if k not in ("map_id", "point_id")}, (rel, oid))
-                tc.assertEqual({k: v for k, v in o.items() if k != "properties"},
-                               {k: v for k, v in was[oid].items() if k != "properties"}, (rel, oid))
-            else:
-                tc.assertEqual(o, was[oid], (rel, oid))
-    # every target is a PointIn there: vanilla's or one the seed added
-    pr = B.Pr()
-    names = {v: k for k, v in pr.ids.items()}
-    new = {(p["map_id"], p["point_id"]) for p in doc["new_points"]}
-    for (rel, oid), to in set_to.items():
-        tc.assertTrue(tuple(to) in new or to[1] in pr.points.get(names.get(to[0]), {}), (rel, oid, to))
-    for s in doc["shared"]:
-        tc.assertGreaterEqual(len(s["versions"]), 2, s)
-        tc.assertGreater(len({tuple(v["target"]) if v["target"] else None for v in s["versions"]}), 1, s)
-        tc.assertEqual("redirect" in s, s["split"] == "world", s)
-        for v in s["versions"]:
-            if v["how"] == "vanilla":       # the door's own destination (a few lead to maps without entity_default.json)
-                tc.assertEqual(v["target"], s["vanilla"], v)
-            elif v["target"]:
-                tc.assertTrue(tuple(v["target"]) in new or v["target"][1] in pr.points.get(names.get(v["target"][0]), {}), v)
-            else:
-                tc.assertTrue(v["reason"], v)
-    return set_to
-
-
-class Shipped(unittest.TestCase):
+@unittest.skipUnless(READY, "needs the vanilla ROM, Beyond Chaos's source and the game's extract")
+class Seeds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ix = index_or_skip()
+        with futures.ProcessPoolExecutor(2, max_tasks_per_child=1) as pool:           # two at a time: BC takes ~400 MB
+            cls.seeds = dict(zip(SEEDS, pool.map(look, SEEDS)))
 
-    def test_shape(self):
-        ix = self.ix
-        for k in ("entrances", "destinations", "rooms_found", "worlds", "coverage"):
-            self.assertIn(k, ix)
-        for e in ix["entrances"]:
-            for k in ("map", "index", "x", "y", "dest_word", "dest", "flags", "dest_x", "dest_y", "bc_shuffles",
-                      "doors", "reason"):
-                self.assertIn(k, e)
-            self.assertEqual(e["dest"], e["dest_word"] & 0x1FF)
-            self.assertEqual(bool(e["doors"]), e["reason"] is None, e)
-            self.assertIn(B.dest_key(e["dest"], e["dest_x"], e["dest_y"]), ix["destinations"])
-            for d in e["doors"]:
-                for k in ("pr", "file", "id", "x", "y", "map_id", "point_id", "how", "dest_agrees"):
-                    self.assertIn(k, d)
-                self.assertIn(d["how"], ("spot", "near", "twin"))
-                self.assertTrue(d["file"].endswith(".json") and "/" in d["file"] and "\\" not in d["file"])
-        for d in ix["destinations"].values():
-            self.assertEqual(bool(d["arrivals"]), d["reason"] is None, d)
-            for a in d["arrivals"]:
-                self.assertIn(a["how"], ("door", "point", "new_point"))
-                self.assertEqual(a["point_id"] is None, a["how"] == "new_point")
+    @on_each
+    def test_every_moved_entrance_has_its_door_or_a_known_reason(self, got):
+        self.assertEqual([], got["problems"])
+        self.assertGreater(len(got["moved"]), 900)
+        without = set().union(*got["left"].values())
+        self.assertEqual(set(), got["moved"] - got["checked"] - got["halves"] - without)
+        for why, found in got["left"].items():
+            self.assertEqual(set(), found - NO_DOOR[why], why)
+        self.assertEqual(len(got["moved"]) - len(without & got["moved"]), got["summary"]["placed"])
 
-    def test_coverage(self):
-        c = self.ix["coverage"]
-        self.assertEqual(c, B.coverage(self.ix), "coverage in the file doesn't match its records")
-        self.assertEqual(c["entrances"], MIN["entrances"])
-        self.assertEqual(c["pool"], MIN["pool"])
-        for k, v in MIN.items():
-            self.assertGreaterEqual(c[k], v, k)
+    @on_each
+    def test_every_door_leads_where_bc_sends_it(self, got):
+        self.assertEqual([], got["wrong"])
+        self.assertEqual(set(), got["passed"] - PASSED)
+        self.assertEqual(45, got["enters"])
 
-    def test_narshe_inn(self):
-        e = next(e for e in self.ix["entrances"] if (e["map"], e["index"]) == (20, 0))
-        self.assertEqual((e["x"], e["y"], e["dest"], e["dest_x"], e["dest_y"]), (41, 36, 28, 8, 45))
-        self.assertTrue(e["bc_shuffles"])
-        self.assertEqual([(d["pr"], d["x"], d["y"], d["dest_agrees"]) for d in e["doors"]], [("Map_20010", 41, 36, True)])
-        self.assertIn([32, 0], e["shared_with"])     # the World of Ruin Narshe's inn door is the same PR door
+    @on_each
+    def test_no_door_leads_nowhere(self, got):
+        for walk in got["walks"]:
+            self.assertGreater(walk["towns"], 20)
+            self.assertEqual([], [b for b in walk["broken"] if b[0] not in SCENE_ROOMS])
 
-    def test_kept(self):
-        by = {(e["map"], e["index"]): e for e in self.ix["entrances"]}
-        self.assertFalse(by[(0x14, 10)]["bc_shuffles"])      # Narshe -> Arvis's house
-        self.assertFalse(any(e["bc_shuffles"] for e in self.ix["entrances"] if e["map"] in (0, 1)))
-        self.assertFalse(any(e["bc_shuffles"] for e in self.ix["entrances"] if e.get("dup")))
+    @on_each
+    def test_one_gets_to_the_same_places_as_in_bc(self, got):
+        for ruin, walk in enumerate(got["walks"]):
+            here, bcs = walk["here"], walk["bc"]
+            self.assertGreater(len(here & set(bcs)), 900)
+            open_ = {by for by in here if by[:2] not in got["scenes"]} | {None}       # a story scene plays there first
+            missing = {k for k in set(bcs) - here if bcs[k] & open_}                  # and not for want of a way in
+            left = {(m, xy) for spots in NO_DOOR.values() for m, xy in spots}
+            self.assertEqual(set(), {k for k in missing if k[:2] not in left and k[0] not in NOT_FROM_THERE}, ruin)
+
+    @on_each
+    def test_reads_only_the_game_files_a_players_generator_has(self, got):
+        import bc_bundle
+        rooms = {f for f in got["read"] if "/res/map/" in f}
+        self.assertTrue(rooms)
+        self.assertEqual(set(), rooms - {f.lower() for f in bc_bundle.vanilla_files()})
+
+    @on_each
+    def test_the_scripts_are_the_seeds_own(self, got):
+        import bc_rooms
+        have = set(P.Table("script").rows)
+        self.assertEqual(len(set(got["scripts"])), len(got["scripts"]))
+        self.assertFalse(have & set(range(bc_rooms.SCRIPT_IDS, bc_rooms.SCRIPT_IDS + len(got["scripts"]))))
 
 
-class Extract(unittest.TestCase):
+SCENE_ROOMS = {212}          # Mobliz: the game's own scene there ends beside its arrival point
+
+
+@unittest.skipUnless(HAVE_ROM, "needs the vanilla ROM")
+class Tables(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ix = index_or_skip()
-        extract_or_skip()
-        cls.files = {}
+        import ff6snes as S
+        cls.rom = S.rom_bytes(P.VANILLA_ROM)
 
-    def objects(self, rel):
-        if rel not in self.files:
-            with open(os.path.join(P.VANILLA, *rel.split("/")), encoding="utf-8") as f:
-                doc = json.load(f)
-            self.files[rel] = {o["id"]: (lay, o) for lay, o in B._objects(doc)}
-        return self.files[rel]
+    def test_the_entrances_bc_reads_and_moves(self):
+        found = B.short_entrances(self.rom)
+        self.assertEqual(B.LOCATIONS, len(found))
+        real = [e for es in found.values() for e in es if not e.get("dup")]
+        self.assertEqual(ENTRANCES, len(real))
+        self.assertEqual(POOL, sum(1 for e in real if not B.bc_kept(e)))
+        for m, es in found.items():                           # BC's uniqify leaves no two entrances on one tile
+            spots = [(e["x"], e["y"]) for e in es if not e.get("dup")]
+            self.assertEqual(len(spots), len(set(spots)), m)
+        self.assertFalse({0, 1} & set(B.pool(self.rom)))      # the world maps' entrances stay
+        self.assertEqual([], B.changes(self.rom, self.rom))
 
-    def test_doors_are_there(self):
-        n = 0
-        for e in self.ix["entrances"]:
-            for d in e["doors"]:
-                lay, o = self.objects(d["file"])[d["id"]]
-                p = {x["name"]: x["value"] for x in o.get("properties", [])}
-                self.assertEqual((p.get("map_id"), p.get("point_id", 0)), (d["map_id"], d["point_id"]), d)
-                self.assertEqual((int(o["x"] // 16), int(o["y"] // 16) - (1 if "gid" in o else 0)), (d["x"], d["y"]))
-                self.assertEqual(lay, d["layer"])
-                n += 1
-        self.assertGreater(n, 1000)
+    def test_no_shuffle_without_the_flag_or_in_a_cave_mode(self):
+        self.assertIsNone(B.plan("b c d", bytearray(self.rom), self.rom))
+        self.assertIsNone(B.plan("strangejourney", bytearray(self.rom), self.rom, mode="ancientcave"))
+        self.assertEqual(([], {}, {}), B.apply(None, "", ""))
 
-    def test_arrivals_are_there(self):
-        pr = B.Pr()
-        for d in self.ix["destinations"].values():
-            for a in d["arrivals"]:
-                self.assertEqual(pr.ids[a["pr"]], a["map_id"])
-                if a["point_id"] is not None:
-                    self.assertIn(a["point_id"], pr.points[a["pr"]], a)
-                else:
-                    import snes_maps as SM
-                    self.assertIn((a["pr_x"], a["pr_y"]), SM.pr_walkable(a["pr"]), a)
-
-
-class Rom(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.rom = rom_or_skip()
-        cls.ix = index_or_skip()
-
-    def test_reader(self):
-        ents = B.short_entrances(self.rom)
-        self.assertEqual(len(ents), B.LOCATIONS)
-        allents = [e for es in ents.values() for e in es]
-        self.assertEqual(sum(1 for e in allents if not e.get("dup")), MIN["entrances"])
-        self.assertEqual(sum(1 for e in allents if not e.get("dup") and not B.bc_kept(e)), MIN["pool"])
-        # within a map, BC's uniqify leaves no two entrances on one tile
-        for m, es in ents.items():
-            xy = [(e["x"], e["y"]) for e in es if not e.get("dup")]
-            self.assertEqual(len(xy), len(set(xy)), m)
-
-    def test_up_to_date(self):
-        doc = B.build_index(self.rom, say=lambda *_: None)
-        self.assertEqual(doc["coverage"], self.ix["coverage"], "rebuild: python tools/bc_entrances.py index")
-
-    def test_no_changes(self):
-        self.assertEqual(B.changes(self.rom, self.rom), [])
-
-    def test_swap(self):
-        """Two entrances' destinations swapped by hand, as the vortex does: the plan rewires the plain
-        one's PR door to the other's arrival and holds the shared Narshe door (the World of Ruin's
-        version still goes to the inn)."""
-        ix = self.ix
-        rom, plain = swapped(self.rom, ix)
-        chg = B.changes(self.rom, rom)
-        self.assertEqual(sorted(((e["map"], e["index"]), k) for e, _, k in chg),
-                         sorted([((20, 0), "dest"), ((plain["map"], plain["index"]), "dest")]))
-        plan = {(p["entrance"]["map"], p["entrance"]["index"]): p for p in B.rewire_plan(ix, chg)}
-        p = plan[(plain["map"], plain["index"])]
-        self.assertTrue(p["ok"], p["reason"])
-        inn = ix["destinations"][B.dest_key(28, 8, 45)]["arrivals"]
-        self.assertTrue(p["doors"])
-        for door, arr in p["doors"]:
-            self.assertIn((arr["map_id"], arr["point_id"]), [(x["map_id"], x["point_id"]) for x in inn])
-        q = plan[(20, 0)]
-        self.assertFalse(q["ok"])
-        self.assertTrue(q["reason"].startswith("shared PR door: the other world's version"), q["reason"])
-
-    def test_pick_arrival(self):
-        """An interior both worlds share: the World of Ruin room's door lands in the World of Ruin copy."""
-        arrs = [{"pr": "A_wob", "how": "door"}, {"pr": "A_wor", "how": "door"}]
-        graph = {"B_wor": {"A_wor", "W"}, "A_wor": {"B_wor"}, "W": {"B_wor", "A_wob"}, "A_wob": {"W"}}
-        self.assertEqual(B.pick_arrival(arrs, "B_wor", graph)["pr"], "A_wor")
-        self.assertEqual(B.pick_arrival(arrs, "nowhere", graph)["pr"], "A_wob")
-
-
-class Apply(unittest.TestCase):
-    """The seed step on the hand-swapped ROM (no BC run)."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.rom = rom_or_skip()
-        cls.ix = index_or_skip()
-        extract_or_skip()
-        cls.seed, cls.plain = swapped(cls.rom, cls.ix)
-
-    def setUp(self):
-        self.out = tempfile.mkdtemp(prefix="bc_doors_")
-        self.addCleanup(shutil.rmtree, self.out, True)
-
-    def run_apply(self, flags="b c strangejourney", mode="normal"):
-        return B.apply(self.out, flags, self.seed, self.rom, mode=mode, log=lambda m: None, index=self.ix)
-
-    def test_graph(self):
-        self.assertEqual(B.graph_of(self.ix), B.Pr().graph(), "rebuild: python tools/bc_entrances.py index")
-
-    def test_no_vortex(self):
-        self.assertEqual(self.run_apply("b c j"), ([], None))
-        self.assertEqual(self.run_apply("b c strangejourney", mode="ancientcave"), ([], None))
-        self.assertEqual(os.listdir(self.out), [])
-
-    def test_swap(self):
-        files, summary = self.run_apply()
-        doc = _load(os.path.join(self.out, B.DOORS_JSON))
-        self.assertEqual(files, doc["files"])
-        self.assertEqual(summary, doc["summary"])
-        set_to = check_seed(self, self.out, doc)
-        plain = self.plain
-        r = next(r for r in doc["rewired"] if r["entrance"] == [plain["map"], plain["index"]])
-        self.assertFalse(r["partial"])
-        inn = {(a["map_id"], a["point_id"]) for a in self.ix["destinations"][B.dest_key(28, 8, 45)]["arrivals"]}
-        self.assertEqual({(d["file"], d["id"]) for d in r["doors"]}, {(d["file"], d["id"]) for d in plain["doors"]})
-        for d in r["doors"]:
-            self.assertIn(tuple(d["to"]), inn)
-        self.assertEqual(set(set_to), {(d["file"], d["id"]) for d in plain["doors"]})
-        # Narshe's inn door: the World of Balance's goes where the plain door went, the World of Ruin's to the inn
-        s = next(s for s in doc["shared"] if s["pr"] == "Map_20010" and [s["x"], s["y"]] == [41, 36])
-        self.assertEqual(s["split"], "world")
-        self.assertTrue(s["key_unique"])
-        vs = {tuple(v["entrance"]): v for v in s["versions"]}
-        self.assertTrue(vs[(20, 0)]["changed"])
-        self.assertFalse(vs[(32, 0)]["changed"])
-        self.assertEqual(s["redirect"]["on"], s["vanilla"])
-        self.assertEqual(s["redirect"]["off"], vs[(20, 0)]["target"])
-        self.assertEqual(s["redirect"]["flag"], list(B.WOR_FLAG))
-        self.assertIn([20, 0], [r["entrance"] for r in doc["not_rewired"]])
-        self.assertEqual(doc["conflicts"], [])
-
-    def test_other_step_first(self):
-        """A door another step already changed in the seed's copy of its file stays as that step left it."""
-        d = self.plain["doors"][0]
-        path = os.path.join(self.out, "files", *d["file"].split("/"))
-        os.makedirs(os.path.dirname(path))
-        doc = _load(os.path.join(P.VANILLA, *d["file"].split("/")))
-        o = next(o for _, o in B._objects(doc) if o["id"] == d["id"])
-        for p in o["properties"]:
-            if p["name"] == "map_id":
-                p["value"] = 9999
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(doc, f, ensure_ascii=False)
-        before = {d["file"]: json.loads(json.dumps(doc))}
-        self.run_apply()
-        res = _load(os.path.join(self.out, B.DOORS_JSON))
-        check_seed(self, self.out, res, before=before)
-        c = [c for c in res["conflicts"] if (c["file"], c["id"]) == (d["file"], d["id"])]
-        self.assertEqual(len(c), 1, res["conflicts"])
-        self.assertIn("another step", c[0]["reason"])
-        after = _load(path)
-        self.assertEqual(_props(next(o for _, o in B._objects(after) if o["id"] == d["id"]))["map_id"], 9999)
-
-    def test_files(self):
-        """files(): every door and new-point file a seed may write, none the baseline has already (chest maps)."""
-        import seed_live
-        fs = set(B.files(self.ix))
-        managed = set(seed_live.managed_files())
-        self.assertFalse(fs & managed)
-        for e in self.ix["entrances"]:
-            if e["bc_shuffles"]:
-                for d in e["doors"]:
-                    self.assertIn(d["file"], fs | managed)
-        for rel in fs:
-            self.assertTrue(os.path.exists(os.path.join(P.VANILLA, *rel.split("/"))), rel)
-
-
-@unittest.skipUnless(os.environ.get("FF6_BC_ENTRANCES_SEED") == "1", "BC seed run (~50 s): FF6_BC_ENTRANCES_SEED=1")
-class Seed(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.rom = rom_or_skip()
-        cls.ix = index_or_skip()
-        extract_or_skip()
-        cls.vanilla, cls.data, cls.flags = B.make_seed(B.SEED, None, cls.rom)   # one BC run per process
-
-    def test_seed(self):
-        r = B.diff_report(self.ix, self.vanilla, self.data, B.Pr().graph())
-        B.print_diff(r)        # the measurement (as `bc_entrances.py diff`)
-        self.assertEqual(collections.Counter(r["changed"])["removed"], 0)
-        self.assertGreaterEqual(r["dest_changed"], 900)
-        self.assertGreaterEqual(r["rewirable"], 650)
-        self.assertEqual(r["pr_object_conflicts"], 0)
-
-    def test_apply(self):
-        out = tempfile.mkdtemp(prefix="bc_doors_")
-        self.addCleanup(shutil.rmtree, out, True)
-        lines = []
-        files, summary = B.apply(out, self.flags, self.data, self.vanilla, log=lines.append, index=self.ix)
-        print("\n" + "\n".join(lines))
-        doc = _load(os.path.join(out, B.DOORS_JSON))
-        self.assertEqual(files, doc["files"])
-        set_to = check_seed(self, out, doc)
-        self.assertGreaterEqual(summary["rewired"], 650)
-        self.assertEqual(summary["rewired"] + summary["not_rewired"], summary["dest_changed"])
-        self.assertEqual(len(set_to), summary["objects_set"])
-        self.assertGreaterEqual(summary["objects_set"], 790)
-        self.assertGreaterEqual(summary["new_points"], 3)
-        self.assertEqual(summary["conflicts"], 0)
-        self.assertGreaterEqual(summary["shared_world"], 40)
-        # every file it wrote is one the baseline holds (bc_live.own_files: files(); chest maps: seed_live's)
-        import seed_live
-        self.assertFalse(set(files) - set(B.files(self.ix)) - set(seed_live.managed_files()))
-
-    def test_romfree(self):
-        """BC on the generator's data/bc_base.bin (a player's machine) deals the same entrances as on the ROM."""
+    @unittest.skipUnless(READY, "needs Beyond Chaos's source")
+    def test_a_player_without_a_rom_gets_the_same_doors(self):
+        """BC on the generator's data/bc_base.bin deals the same entrances and entry events as on the ROM."""
         import bc_basedata
         if not os.path.exists(bc_basedata.PATH):
             self.skipTest("no data/bc_base.bin")
-        tmp = tempfile.mkdtemp(prefix="bc_tables_")
-        self.addCleanup(shutil.rmtree, tmp, True)
-        path = os.path.join(tmp, "tables.json")
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-        env.pop("FF6_BC_ROMFREE", None)
-        p = subprocess.run([sys.executable, "-B", os.path.join(HERE, "..", "tools", "bc_entrances.py"), "tables", path,
-                            "--romfree"], env=env, capture_output=True, text=True, timeout=600)
-        self.assertEqual(p.returncode, 0, p.stderr[-2000:])
-        got = _load(path)
-        want = json.loads(json.dumps({"short": {str(m): es for m, es in B.short_entrances(self.data).items()},
-                                      "changes": [[e, s, k] for e, s, k in B.changes(self.vanilla, self.data)]}))
-        self.assertEqual(got["short"], want["short"])
-        self.assertEqual(got["changes"], want["changes"])
+        with futures.ProcessPoolExecutor(2, max_tasks_per_child=1) as pool:
+            a, b = pool.map(tables, (False, True))
+        self.assertEqual(a["short"], b["short"])
+        self.assertEqual(a["enters"], b["enters"])
+        self.assertEqual(a["revealed"], b["revealed"])
+
+
+def tables(romfree):
+    vanilla, data, _ = B.make_seed(SEEDS[0], romfree=romfree)
+    at, patch, _ = B.REVEALED
+    return {"short": json.dumps(B.short_entrances(data)), "enters": B.enters(data), "revealed": data[at:at + len(patch)] == patch}
 
 
 if __name__ == "__main__":

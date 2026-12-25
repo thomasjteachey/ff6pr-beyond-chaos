@@ -17,7 +17,7 @@ from seed_live import (MESSAGE_FILES, AI_SLOTS, MASTER_PATH, MESSAGE_PATH,  # no
 # the shared porter's tables, and the command table: BC's replaced commands are their PR command
 # rows (tools/bc_commands.py), so every seed carries the whole table and undoes the last one's
 # + BC's starting gil (bc_data: initialize_data) and bc-events' new scripts' rows (script: ids 9200-9299, mimetime)
-# + the scripts of the rooms `d` makes (bc_tower: map_script; their map rows are in the kit's `map`)
+# + the rooms `d` makes and the doors `strangejourney` moves (bc_rooms: map_script, script; map is the kit's)
 MANAGED_TABLES = sorted(set(seed_live.MANAGED_TABLES) | {"command", "initialize_data", "script", "map_script"})
 
 MOD = "BeyondChaos"          # the Magicite folder (StreamingAssets/Magicite/BeyondChaos)
@@ -33,12 +33,10 @@ def own_files():
     import bc_guide as G
     import bc_events
     import bc_gifts           # BC's event gifts (`t`): the scripts that give them
-    import bc_entrances       # strangejourney's rewired doors: the map files they're in
     events = bc_events.files()
     shared = set(events) | set(seed_live.managed_files())
     gifts = [f for f in bc_gifts.files() if f not in shared]
-    doors = [f for f in bc_entrances.files() if f not in shared and f not in gifts]
-    return [f"{V.GROUP}/{V.ASSET}.json", G.GUIDE_REL] + events + gifts + doors
+    return [f"{V.GROUP}/{V.ASSET}.json", G.GUIDE_REL] + events + gifts
 
 
 def managed_files():

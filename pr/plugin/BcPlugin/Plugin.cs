@@ -136,7 +136,6 @@ namespace BeyondChaos.PR
             Defer("title demo", () => PrKit.Ff6.TitleDemoColors.Install(harmony));
             Defer("looks", () => BcLooks.Patch(harmony));          // bc-visuals: BC's colors, dance scenes, no flashes, slower scrolling (BcLooks.cs)
             Defer("music", () => BcMusic.Patch(harmony));          // bc-music: BC's songs in place of the game's tracks (BcMusic.cs)
-            Defer("doors", () => BcEntrances.Patch(harmony));      // strangejourney: the doors both worlds share, by world (BcEntrances.cs)
             Defer("harness", BcHarness.Register);
             var (py, script, err) = BcSeeds.Gen.Resolve();
             L.LogInfo($"Beyond Chaos {FlagDefs.Version}: {FlagDefs.Flags.Count} flags, {FlagDefs.Modes.Count} modes, {FlagDefs.Presets.Count} presets; generator: " +

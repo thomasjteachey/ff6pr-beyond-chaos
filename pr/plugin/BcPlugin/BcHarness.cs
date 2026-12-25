@@ -75,8 +75,7 @@ namespace BeyondChaos.PR
             BcSelfTests.Register();   // bc-battle: bcselftest (the battle side's in-battle checks), bcselftests
             BcEvents.Register();      // bc-events: bcev (the seed's event flags, map, party), bcflag
             BcChecks.Register();      // the kit's self-test runner: selftest SPEC ([SelfTest] methods in any BcPlugin file)
-            BcEntrances.Register();   // strangejourney: bcdoors (the per-world doors, what a map change becomes)
-            Kit.Info("[bc] harness commands: bc, bcgen, bcapply, bccheck, bcscreen, bcguide, bcdoors, textwidth");
+            Kit.Info("[bc] harness commands: bc, bcgen, bcapply, bccheck, bcscreen, bcguide, textwidth");
         }
 
         // --- battles (the PC test runner's recipe, as Brave New World's AiFights) -----------------------

@@ -179,11 +179,16 @@ class TowerTest(unittest.TestCase):
     def test_everything_that_happens_in_the_tower_still_can(self):
         """The switches, bosses and scenes a party can walk to in the game's own tower, some party still can."""
         import room_clones as RC
+        import room_doors as D
         from prkit import room_walk as W
+        ids = {r["map_name"]: int(r["id"]) for r in P.Table("map")}
+        # a door with a scene of where it leads to: the scene goes to the doors that lead there now
+        doors = {(ids[r["pr"]], x[1]) for rs in D.index().values() for r in rs for d in r["doors"].values()
+                 if d.get("scene") == "arrival" for x in d["script"]}
 
         def scripts(world, walks):
             return {(m, o["id"]) for reached in walks for m, area in reached.items() if FIRST_ROOM <= m < 572
-                    for n, o, p in world.room(m).objects if p.get("script_id") and W.touches(area, n, o)}
+                    for n, o, p in world.room(m).objects if p.get("script_id") and W.touches(area, n, o)} - doors
         game = RC.world(within=is_tower)
         before = scripts(game, [game.explore([s])[0] for s in STARTS])
         self.assertGreater(len(before), 40)

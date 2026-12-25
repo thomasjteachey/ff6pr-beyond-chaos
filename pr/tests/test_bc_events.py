@@ -832,6 +832,33 @@ class Flags(unittest.TestCase):
         finally:
             seed.close()
 
+    def test_strangejourneys_scenes_take_any_party(self):
+        """BC's "Strange" lines (tables/skipevents.txt): the cafe with whoever is there, Shadow and a party of four, the
+        Fanatics' Tower open and without its rule, nothing that shakes on behind a shuffled door."""
+        import script_machine as W
+        import seed_live as L
+        seed = Seed(f"{BASE} strangejourney", bc_output("base", ""), tables=["monster_party"])
+        try:
+            self.assertEqual([], seed.data.get("failed", []))
+            cafe = seed.script(B.CAFE)["Mnemonics"]
+            cast = {o["operands"]["iValues"][1] for o in cafe if o["mnemonic"] == "SetPuppet"}
+            self.assertFalse(cast & set(B.CAST), "one of the vanilla party is asked for by name")
+            for party, joins in (([1, 2, 3], True), ([1, 2, 3, 4], False)):
+                st = W.State()
+                st.party = party
+                r = W.Run(seed.script(B.SHADOW_JOINS), st, start=43)              # (Yes.)
+                self.assertEqual(joins, bool(r.did("SysCall", "メンバー加入：シャドウ")), party)
+                self.assertTrue(st.get("ScenarioFlag1", 71))
+            tower = seed.script(B.HIDDEN_DOOR)["Mnemonics"]
+            self.assertEqual("Jump", tower[1]["mnemonic"])
+            for name, k in B.SHAKES.items():
+                self.assertNotEqual("Shake", seed.script(name)["Mnemonics"][k]["mnemonic"])
+            with open(os.path.join(seed.out, *L.MASTER_PATH.split("/"), "monster_party.csv"), encoding="utf-8") as f:
+                rows = P.Table("monster_party", f.read()).rows
+            self.assertFalse([i for i, r in rows.items() if r["script_name"] == B.TOWER_SCRIPT])
+        finally:
+            seed.close()
+
     def test_mobliz_letters_at_once(self):
         import script_machine as W
         seed = Seed("notawaiter", bc_output("base", ""))

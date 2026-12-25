@@ -12,15 +12,11 @@ the kit's (room_clones.Cloner), copied from the player's game onto new map ids o
   apply(plan, out, ...) after the other steps: the rooms' files and map rows, their monster boxes, the NPCs BC moves
 """
 import collections
-import json
 import os
-import shutil
-import tempfile
 
 import ff6snes as S
 import prdata as P
 
-TOWER_JSON = "bc_tower.json"
 TOWER_ROOM = "Map_30871_1"        # a room of Kefka's Tower: its place names on the menu, its step counts
 OF_THE_DUNGEON = ("map_title", "area_id", "required_steps_min", "required_steps_max", "encount_effect_id")
 FANATICS_SONG = 77                # the Fanatics' Tower's copies have its song, and are of its own rooms
@@ -95,6 +91,7 @@ def plan(capture, data, vanilla, log=print):
     tower = capture.get("tower")
     if not tower:
         return None
+    import bc_rooms
     import room_clones as RC
     # strangejourney's door shuffle starts again from the game's own doors: copies BC leaves without any are no rooms
     copies = {m: source for m, source in tower["copies"].items() if RC.shorts(data, m)}
@@ -113,64 +110,16 @@ def plan(capture, data, vanilla, log=print):
             out.update({k: kefka[k] for k in OF_THE_DUNGEON})
         return out
     cloner = RC.Cloner(vanilla, data, {m: RC.root(chain, m) for m in copies}, rewired=rewired, groups=tower["groups"],
-                       map_row=row, log=log)
+                       map_row=row, rules=bc_rooms.rules(), log=log)
     S.extend(data, own_rooms=cloner.own_rooms())
     return cloner
 
 
-def _set_rows(out, table, rows):
-    """Rows into the seed's full table: a new id whole, one it has only where the row differs from the game's (the
-    port's own changes to it stay)."""
-    import bc_live as L
-    path = os.path.join(out, *L.MASTER_PATH.split("/"), table + ".csv")
-    game = P.Table(table)
-    with open(path, encoding="utf-8", newline="") as f:
-        t = P.Table(table, f.read())
-    for r in rows:
-        i = int(r["id"])
-        old = game.rows.get(i)
-        t.rows[i] = dict(r) if old is None else dict(t.rows[i], **{k: v for k, v in r.items() if v != old[k]})
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(t.to_csv(t.rows.keys()))
-
-
-def _packages(cloner, files):
-    """The rooms' folders whose package.json the baseline has with scripts of the mod's own in it: that copy, for the
-    cloner to add its rooms to."""
-    import bc_live as L
-    folders = {c.name.rsplit("_", 1)[0] for c in cloner.rooms}
-    with tempfile.TemporaryDirectory() as tmp:
-        for rel in L.write_packages(tmp):
-            dest = os.path.join(files, *rel.split("/"))
-            if rel.split("/")[-2] in folders and not os.path.exists(dest):
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copyfile(os.path.join(tmp, *rel.split("/")), dest)
-
-
 def apply(cloner, out, rom, log=print):
-    """The rooms into the seed folder. -> (its files, what bc_seed.json says: {"rooms": {map id: {treasure flag: the
-    party its monster box fights}}, "rows": {table: rows set}, "problems": [...]}). rom: BC's output, a path."""
+    """The rooms into the seed folder (bc_rooms.apply), after the other steps. -> (its files, what bc_seed.json says)."""
     if cloner is None:
         return [], {}
-    import port_encounters as E
-    import seed_info
-    files = os.path.join(out, "files")
-    _packages(cloner, files)
-    written = cloner.write(files, E.ROOM_SETS)
-    _set_rows(out, "map", cloner.map_rows)
-    _set_rows(out, "map_script", cloner.script_rows)
-    packs = {f"{m}:{flag}": pack for m, boxes in cloner.boxes.items() for flag, pack in boxes.items()}
-    looks = {f"{c.map_id}:{flag}": c.pr for c in cloner.rooms for flag in cloner.boxes.get(c.map_id, {})}
-    parties = seed_info.box_parties(S.Rom(P.VANILLA_ROM), S.Rom(rom), packs, looks, out, log, make_missing=True)
-    rooms = {str(c.map_id): {} for c in cloner.rooms}
-    for key, party in parties.items():
-        m, flag = key.split(":")
-        rooms[m][flag] = int(party)
-    report = dict(cloner.report(), battles={str(k): v for k, v in E.ROOM_SETS.items()}, parties=rooms)
-    with open(os.path.join(out, TOWER_JSON), "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=1)
-    for p in cloner.problems:
-        log(f"tower: {p}")
+    import bc_rooms
+    written, rooms, rows = bc_rooms.apply(cloner, out, rom, "bc_tower", log)
     log(f"tower: {len(cloner.rooms)} rooms made, doors changed in {len(cloner.changes)} of the game's")
-    return sorted(written), {"rooms": rooms, "rows": {"map": len(cloner.map_rows), "map_script": len(cloner.script_rows)},
-                             "problems": list(cloner.problems)}
+    return written, {"rooms": rooms, "rows": rows, "problems": list(cloner.problems)}
