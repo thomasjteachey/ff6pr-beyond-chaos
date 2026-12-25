@@ -150,10 +150,21 @@ namespace BeyondChaos.PR
             if (party != null)
                 foreach (var c in party)
                     if (c != null && BcMementoMori.ContentsOf(c) is { Length: > 0 } relic) lines.Add($"{c.Name}'s innate relic {Names(relic)}");
+            if (party is { Count: > 0 } && party[0] != null) lines.Add($"{party[0].Name} wears [{Names(BcItems.Worn(party[0]))}]");
+            lines.Add($"the game breaks weapons [{string.Join(" ", Breakable())}]");
             lines.Add($"Status line '{BcMementoLine.Shown}'");
             var battle = BattlePlugManager.Instance();
             if (battle?.IsBattle() == true) lines.Add($"arena {battle.IsColosseumBattle()}, can run {battle.IsBattleEscapable}");
             return string.Join("; ", lines);
+        }
+
+        // the game's own list, by weapon id: Ogre Nix (25) alone, as on the SNES
+        static IEnumerable<int> Breakable()
+        {
+            var type = typeof(Serial.FF6.Battle.BattleActExectionSerial);
+            ItemTables.InitClass(type);
+            var ids = HarmonyLib.AccessTools.Property(type, "UseBrokenWeaponIds")?.GetValue(null) as Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>;
+            return ids?.ToArray() ?? Array.Empty<int>();
         }
 
         // the spells each member has learned a part of, from an esper or an item

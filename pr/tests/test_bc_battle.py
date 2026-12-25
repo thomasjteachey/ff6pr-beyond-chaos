@@ -388,7 +388,7 @@ class ItemEffects(unittest.TestCase):
         # m + t + q: BC writes one of its own weapons over slot 231 and its battle pictures to F0/4700
         import idmap as M
         raw = bytearray(self.S.items(self.S.Rom(P.VANILLA_ROM))[62].raw)                      # a spear's record
-        raw[18], raw[19], raw[27] = 0x00, 0x04, 0xE0 | raw[27] & 15                           # casts Fire on a hit; may break
+        raw[18], raw[19], raw[27] = 0x00, 0x04, 0xE0 | raw[27] & 15                           # casts Fire on a hit; "fragile"
         look = bytes(self.S.rom_bytes(P.VANILLA_ROM)[0x2CE408 + 8 * 62:0x2CE408 + 8 * 63])
         rom = self.rom({}, {self.ITEMS + self.SIZE * 231: bytes(raw), 0x304700 + 8 * (231 - 93): look})
         part, out, messages = self.port(rom, identity=True)
@@ -399,9 +399,21 @@ class ItemEffects(unittest.TestCase):
         self.assertEqual(weapon[92]["battle_equipment_asset_id"], weapon[M.default_item(62)[1]]["battle_equipment_asset_id"])
         self.assertIn(content[cid]["mes_id_name"], messages)
         self.assertEqual(weapon[92]["process_prog"], "ADD_MAGIC")
-        self.assertIn({"weapon": 92, "content": cid}, part["special"]["fragile"])
-        self.assertEqual([e["name"] for r in part["tables"] if r["effect"] == "breaks" for e in r["mod"]][-1],
+        self.assertEqual([e["name"] for r in part["tables"] if r["effect"] == "mp_critical" for e in r["mod"]][-1],
                          self.S.items(self.S.Rom(rom))[231].name.strip())
+
+    def test_a_fragile_weapon_never_breaks(self):
+        # BC gives special E ("Fragile wpn") to weapons, but leaves the SNES routine as it was: C2/3F0E breaks Ogre Nix only
+        import idmap as M
+        van = self.S.rom_bytes(P.VANILLA_ROM)
+        self.assertEqual(self.base[0x23ECA:0x23F22], bytes(van[0x23ECA:0x23F22]))
+        self.assertEqual(self.base[0x23F0E:0x23F12], bytes([0xC9, 0x17, 0xD0, 0x10]))
+        cid = M.item_content(62)
+        part, _, _ = self.port(self.rom({(62, 27): (0xF0, 0xE0)}))
+        lists = self.lists(part)
+        self.assertIn(cid, lists[("mp_critical", "UseMpCriticalWeaponIds")])
+        self.assertEqual(lists.get(("breaks", "UseBrokenWeaponIds"), [M.item_content(0x17)]), [M.item_content(0x17)])
+        self.assertNotIn("fragile", part["special"])
 
 
 @unittest.skipUnless(os.path.exists(EXE_ROM) and os.path.exists(P.VANILLA_ROM), "needs BC's test seed ROM and the vanilla ROM")
