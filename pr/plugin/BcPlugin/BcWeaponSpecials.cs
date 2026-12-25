@@ -15,11 +15,10 @@ namespace BeyondChaos.PR
     //   atma         Atma Weapon's damage (CalcExecuteFF6.PhysicalExecution's isEquipmentUltimaWeapon; the PR tests
     //                its constant UltimaWeaponId 30): set for a strike with one of BC's
     //   valiant      Valiant Knife's (isValiantKnife): the same
-    //   fragile      Ogre Nix's chance to break (BattleActExectionSerial.UseBrokenWeaponPercentTable, by weapon id)
-    // The three lists (criticals that spend MP, hits that heal, weapons that may break) are item tables: BcItemEffects.
+    // Two are lists, moved as item tables (BcItemEffects): criticals that spend MP and hits that heal. BC's "Fragile wpn"
+    // (special E) is only the first of them: the SNES breaks Ogre Nix and no other weapon (C2/3F0E), and so does the PR.
     static class BcWeaponSpecials
     {
-        const int OgreNix = 25;
         static int stamp = -1;
         static readonly Dictionary<string, List<(int Weapon, int Content)>> special = new Dictionary<string, List<(int, int)>>();
         static readonly HashSet<int> atma = new HashSet<int>(), valiant = new HashSet<int>();   // content ids
@@ -45,33 +44,6 @@ namespace BeyondChaos.PR
                     special[p.Name] = p.Value.EnumerateArray().Select(x => (x.Int("weapon", 0), x.Int("content", 0))).ToList();
             if (special.TryGetValue("atma", out var a)) foreach (var x in a) atma.Add(x.Content);
             if (special.TryGetValue("valiant", out var v)) foreach (var x in v) valiant.Add(x.Content);
-            FragileChances(Of("fragile"));
-        }
-
-        static List<(int Weapon, int Content)> Of(string kind) =>
-            Plugin.BcMode && BcSeeds.Active != null && special.TryGetValue(kind, out var l) ? l : new List<(int, int)>();
-
-        // a fragile weapon of BC's breaks as often as Ogre Nix
-        static void FragileChances(List<(int Weapon, int Content)> add)
-        {
-            try
-            {
-                PrKit.Ff6.ItemTables.InitClass(typeof(Serial.FF6.Battle.BattleActExectionSerial));
-                var prop = typeof(Serial.FF6.Battle.BattleActExectionSerial).GetProperty("UseBrokenWeaponPercentTable",
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                var table = prop?.GetValue(null) as Il2CppSystem.Collections.Generic.Dictionary<int, int>;
-                if (table == null || add.Count == 0) return;
-                int key = table.ContainsKey(OgreNix) ? OgreNix : -1;
-                if (key < 0) { foreach (var kv in table) { key = kv.Key; break; } }
-                if (key < 0 || !table.ContainsKey(key)) return;
-                bool weaponIds = table.ContainsKey(OgreNix);
-                foreach (var (w, c) in add)
-                {
-                    int id = weaponIds ? w : c;
-                    if (!table.ContainsKey(id)) table[id] = table[key];
-                }
-            }
-            catch (Exception e) { Hooks.WarnOnce("bc-weapon-specials-fragile", e); }
         }
 
         // each frame (BcBattle.Update): the weapons follow the active seed

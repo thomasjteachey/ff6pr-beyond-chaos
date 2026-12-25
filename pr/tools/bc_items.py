@@ -266,8 +266,8 @@ CHANGERS_BEFORE, CHANGERS_AFTER = 0x25452, 0x25457     # C2/5452: 5 commands, C2
 # (bytes 6-7: the PR's weapons have no such column)
 AUTO_8, AUTO_25 = {4: 26}, {1: 4, 7: 7}
 # byte 27's special actions the PR decides by weapon id in code and no list says (CalcExecuteFF6's Atma and Valiant
-# tests, a fragile weapon's chance): the plugin's BcWeaponSpecials. The lists are among the item tables (battle_part)
-WEAPON_SPECIALS_IN_CODE = {0x2: "atma", 0xA: "valiant", 0xE: "fragile"}
+# tests): the plugin's BcWeaponSpecials. The lists are among the item tables (battle_part)
+WEAPON_SPECIALS_IN_CODE = {0x2: "atma", 0xA: "valiant"}
 CASTERS = range(163, 176)       # Edgar's Tools and the scrolls: no equipment, but BC can make them cast a spell
 STEP_HEAL = ("bit", 12, 7)      # BC's own bit for it ("Step regen": itemrandomizer.py unhardcode_tintinabar)
 
@@ -401,8 +401,8 @@ def equipment(out, rom, log=print):
         if raw[11] & 0x80 and not vraw[11] & 0x80:
             plugin["vigor"].append(cid)
         # weapon special actions the PR keys on weapon ids in code (byte 27 high nibble; BC's mutate_special_action
-        # gives one to weapons that had none): Atma, Valiant, fragile. MP criticals and healing hits are lists among the
-        # item tables; the others (steal, X-kill, man eater, drains, throw, dice, wind, slice) are the porter's data.
+        # gives one to weapons that had none): Atma, Valiant. MP criticals and healing hits are lists among the item
+        # tables, and E ("Fragile wpn") is an MP critical: only Ogre Nix breaks (item_tables "breaks"); the others (steal, X-kill, man eater, drains, throw, dice, wind, slice) are the porter's data.
         if kind == "weapon" and raw[27] >> 4 != vraw[27] >> 4 and raw[27] >> 4 in WEAPON_SPECIALS_IN_CODE:
             plugin["special"].setdefault(WEAPON_SPECIALS_IN_CODE[raw[27] >> 4], []).append({"weapon": pid, "content": cid})
     extra["add_ability_weapon"] = sorted(by_weapon.values(), key=lambda e: e["weapon_id"])
