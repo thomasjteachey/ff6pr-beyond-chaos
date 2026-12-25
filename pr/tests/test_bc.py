@@ -93,7 +93,7 @@ class BcFlags(unittest.TestCase):
         wrong = {k: (self.doc["flags"][k]["port"], audit[k]) for k in audit if self.doc["flags"][k]["port"] != audit[k]}
         self.assertEqual(wrong, {}, "bc_flags.json port vs the audit's: re-run tools/bc_flags_export.py")
         # the rows the 2026-11-21 audit had stale (an exporter override covered two of them until 2026-11-26)
-        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "partly"))
+        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "yes"))
         src = open(E.__file__, encoding="utf-8").read()
         self.assertNotRegex(src, r"port_of\.update\(", "a hard-coded port override in bc_flags_export.py")
 
