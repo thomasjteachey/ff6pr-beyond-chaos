@@ -74,6 +74,7 @@ namespace BeyondChaos.PR
             BcSeeds.Lib.Init();
             BcSeeds.Lib.Patch(harmony);
             BcSprites.Init();      // bc-sprites: the seed's art (characters, portraits, monsters) with each apply
+            BcLooks.Init();        // bc-visuals: the seed's room, battle and attack colors, dance scenes, flashes, with each apply
             BcMusic.Init();        // bc-music: the seed's songs (johnnydmad) on the kit's SNES player, with each apply
             Screen = new BcScreen { Defs = FlagDefs, Lib = BcSeeds.Lib, Gen = BcSeeds.Gen, ModOn = () => BcMode };
             // the rest waits for the game's first frames (BcRunner, one part a frame): a shorter console
@@ -125,6 +126,7 @@ namespace BeyondChaos.PR
             Defer("events", () => BcEvents.Patch(harmony));        // bc-events: BC's light events (SysCall "BC:...", shadowstays...)
             Defer("guide movement", () => BcGuide.Patch(harmony)); // the guide's Msg/Select must not also move the player
             Defer("art", () => BcSprites.Patch(harmony));          // bc-sprites: the kit's ArtSwap serves the seed's sprites/
+            Defer("looks", () => BcLooks.Patch(harmony));          // bc-visuals: BC's colors, dance scenes, no flashes, slower scrolling (BcLooks.cs)
             Defer("music", () => BcMusic.Patch(harmony));          // bc-music: BC's songs in place of the game's tracks (BcMusic.cs)
             Defer("doors", () => BcEntrances.Patch(harmony));      // strangejourney: the doors both worlds share, by world (BcEntrances.cs)
             Defer("harness", BcHarness.Register);
