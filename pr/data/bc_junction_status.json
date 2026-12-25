@@ -1,0 +1,1314 @@
+{
+ "about": "What became of each of Beyond Chaos's 173 junction effects. status: same (does what BC's does), limit (a part the remaster can't show or do, said in the note), none (does nothing in BC either). where: the plugin file. tests: unit (plugin/BcJunction.Tests), data (tests/test_bc_junction.py), battle (a self-test in BcJunctionTests*.cs, run in the game). An effect with no test has its evidence in the note. Checked by test_bc_junction.py.",
+ "effects": {
+  "add_steal": {
+   "status": "same",
+   "where": "BcJunctionProcs.cs",
+   "tests": [
+    "unit:add steal odds",
+    "unit:a monster's Add Steal takes gil",
+    "battle:add_steal"
+   ]
+  },
+  "art_license": {
+   "status": "limit",
+   "where": "BcJunctionExtra.cs",
+   "note": "The sketcher's Sketch always works and pierces every element. On a sketched monster that has it: the higher level and Magic of the two, no dodge, statuses past immunity. The higher Vigor of a physical sketch is left out: the remaster's Sketch works with the monster's battle power (SketchDamageInputs), which has no Vigor of its own."
+  },
+  "astral": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:astral"
+   ]
+  },
+  "atma_force": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "unit:expected HP by level",
+    "battle:atma_force",
+    "data:test_rom_tables"
+   ]
+  },
+  "auto_down": {
+   "status": "same",
+   "where": "BcJunctionItems.cs",
+   "tests": [
+    "unit:auto-remedy: the exact item",
+    "battle:auto_down",
+    "data:test_rom_tables"
+   ]
+  },
+  "auto_potion": {
+   "status": "same",
+   "where": "BcJunctionItems.cs",
+   "tests": [
+    "battle:auto_potion"
+   ]
+  },
+  "auto_remedy": {
+   "status": "same",
+   "where": "BcJunctionItems.cs",
+   "tests": [
+    "unit:auto-remedy: the exact item",
+    "unit:auto-remedy: the one that cures most",
+    "unit:auto-remedy: nothing for it",
+    "data:test_rom_tables",
+    "battle:auto_remedy"
+   ]
+  },
+  "auto_reraise": {
+   "status": "same",
+   "where": "BcJunctionStart.cs",
+   "tests": [
+    "battle:start"
+   ]
+  },
+  "auto_revivify": {
+   "status": "same",
+   "where": "BcJunctionItems.cs",
+   "tests": [
+    "unit:auto-remedy: the exact item",
+    "unit:auto-remedy: the one that cures most",
+    "unit:auto-remedy: nothing for it",
+    "data:test_rom_tables",
+    "battle:auto_remedy"
+   ]
+  },
+  "barehanded": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "5 x level + the hand's own, at most 255, with both hands empty: patch_junction_barehanded.txt read against Arm_Postfix."
+  },
+  "blood_mage": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:blood mage MP"
+   ]
+  },
+  "bolt_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "bolt_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_bolt": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_crit": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:gunblade"
+   ]
+  },
+  "boost_earth": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_esper": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:boost_esper"
+   ]
+  },
+  "boost_fire": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_ice": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_nuke": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:nuke_trio"
+   ]
+  },
+  "boost_pearl": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_phys": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:physical_trio",
+    "battle:physical"
+   ]
+  },
+  "boost_poison": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_water": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "boost_wind": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "brace": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:brace"
+   ]
+  },
+  "burst": {
+   "status": "same",
+   "where": "BcJunctionStart.cs",
+   "tests": [
+    "unit:burst start (cap 127)",
+    "unit:burst above base sinks",
+    "unit:burst below base: 1/(under+2)",
+    "battle:start"
+   ],
+   "note": "Up to level 127 as in BC. Past 99 the game sees the level only while it works a hit out: its screens and tables end at 99."
+  },
+  "caller": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "unit:caller: next and before the first",
+    "unit:caller: past the ones it can't have",
+    "battle:caller",
+    "battle:caller_switch",
+    "data:test_caller_order"
+   ]
+  },
+  "camouflage": {
+   "status": "same",
+   "where": "BcJunctionTargets.cs",
+   "note": "BC's cover pass (patch_junction_cover.txt) read against the game's cover step (TargetFunction.ProtectExtractTarget): who may step in and its odds."
+  },
+  "catch": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "note": "A thrown weapon does nothing to the holder and a party holder keeps it half the time: BC's $B5 = 8 test and its 50% (patch_junction_damage_trigger.txt) read against Trigger. No monster throws in the test battles."
+  },
+  "chemist": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:chemist"
+   ]
+  },
+  "commander": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "battle:focus"
+   ]
+  },
+  "corrosive": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:corrosive",
+    "battle:corrosive_juggler"
+   ]
+  },
+  "counter_all": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:counter_all"
+   ]
+  },
+  "crisis_arm": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:crisis_arm"
+   ]
+  },
+  "critical_bserk": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_cure3": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos_spells"
+   ]
+  },
+  "critical_dance": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs",
+    "battle:gaia_field"
+   ],
+   "note": "The battlefield's own dance; the holder goes on dancing as if it had picked it."
+  },
+  "critical_defend": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ]
+  },
+  "critical_escape": {
+   "status": "limit",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ],
+   "note": "The remaster's party leaves a battle together: Teleport or Escape cast by one fighter takes everyone, where the SNES's Escape could take the runner alone."
+  },
+  "critical_esper": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ]
+  },
+  "critical_fenrir": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_float": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos_spells"
+   ]
+  },
+  "critical_freeze": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_golem": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_gprain": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ]
+  },
+  "critical_haste": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos"
+   ]
+  },
+  "critical_jump": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ]
+  },
+  "critical_life3": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos_spells"
+   ]
+  },
+  "critical_morph": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ],
+   "note": "Asks for the Trance gauge the remaster asks for (8), as BC asks for $1CF6 >= $10."
+  },
+  "critical_quick": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_rabbit": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_regen": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos"
+   ]
+  },
+  "critical_remedy": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ]
+  },
+  "critical_runic": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_commands_are_bcs"
+   ]
+  },
+  "critical_vanish": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs",
+    "battle:sos_spells"
+   ]
+  },
+  "critical_warp": {
+   "status": "limit",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_sos_spells_are_bcs"
+   ],
+   "note": "The remaster's party leaves a battle together: Teleport or Escape cast by one fighter takes everyone, where the SNES's Escape could take the runner alone."
+  },
+  "damage_split": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:damage split"
+   ]
+  },
+  "deaths_door": {
+   "status": "limit",
+   "where": "BcJunctionProcs.cs",
+   "tests": [
+    "unit:death's door",
+    "data:test_rom_tables"
+   ],
+   "note": "A Doom that comes from the Condemned countdown and misses does nothing: the remaster's countdown (DoomConditionFunction) fells directly and rolls no hit."
+  },
+  "decisive": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "The holder's acts are never answered: not by effects, not by the game's own counters (Counters.RegisterEligibility, BlackBeltCounters)."
+  },
+  "discordant": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:discordant 47, HP 1234",
+    "unit:discordant to 0 -> 1",
+    "battle:discordant"
+   ]
+  },
+  "distribute": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:distribute"
+   ]
+  },
+  "dog": {
+   "status": "limit",
+   "where": "BcJunctionEffects.cs",
+   "tests": [
+    "battle:dog"
+   ],
+   "note": "Blocked as often as in BC, but shown as a miss: the remaster's dog is drawn by Interceptor's own status, which only Shadow's pictures have."
+  },
+  "double_ap": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "tests": [
+    "unit:double AP"
+   ]
+  },
+  "double_time": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:double_time"
+   ]
+  },
+  "earth_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "earth_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "esper_attack": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "battle:esper_attack"
+   ]
+  },
+  "esper_counter": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:esper spell: last slot first",
+    "unit:esper spell: then the next, then none",
+    "unit:esper spell: ally class"
+   ]
+  },
+  "esper_defense": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "data:test_esper_tables"
+   ],
+   "note": "The esper's element and statuses come from the seed's own summon data; read against patch_junction_esper_defense.txt."
+  },
+  "esper_magic": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:esper spell: last slot first",
+    "unit:esper spell: then the next, then none",
+    "unit:esper spell: ally class"
+   ]
+  },
+  "faith": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "The remaster's magic hit test (rand < (128 - magic evasion) x 2 x accuracy / 256) always passes with the evasion the hook gives; immunities hold, as in patch_junction_faith.txt."
+  },
+  "final_esper": {
+   "status": "same",
+   "where": "BcJunctionLast.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs"
+   ],
+   "note": "The remaster drops a fallen fighter's queued acts, so the holder is held at 1 HP until its casts land, then falls."
+  },
+  "final_fenix": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs",
+    "battle:final_fenix"
+   ]
+  },
+  "final_ripple": {
+   "status": "same",
+   "where": "BcJunctionLast.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs",
+    "battle:final_ripple"
+   ],
+   "note": "The holder is held at 1 HP until its cast lands; it then stays up and its killer falls unless death-proof."
+  },
+  "final_spiral": {
+   "status": "same",
+   "where": "BcJunctionLast.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs"
+   ],
+   "note": "The remaster drops a fallen fighter's queued acts, so the holder is held at 1 HP until its casts land, then falls."
+  },
+  "fire_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "fire_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "firestarter": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs"
+   ]
+  },
+  "flinch": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:flinch"
+   ]
+  },
+  "focus": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "battle:focus"
+   ]
+  },
+  "freebie": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "tests": [
+    "battle:freebie"
+   ]
+  },
+  "gaia_assist": {
+   "status": "same",
+   "where": "BcJunctionExtra.cs",
+   "tests": [
+    "battle:gaia_field",
+    "data:test_trigger_spells_are_bcs"
+   ]
+  },
+  "gaia_boost": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:gaia_boost",
+    "battle:gaia_field"
+   ]
+  },
+  "gilgam_heart": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "tests": [
+    "unit:gilgam heart cap",
+    "battle:gilgam_heart"
+   ]
+  },
+  "gold_mage": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:gold mage MP"
+   ]
+  },
+  "gunblade": {
+   "status": "same",
+   "where": "BcJunctionProcs.cs",
+   "tests": [
+    "battle:gunblade"
+   ]
+  },
+  "hamedo": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:hamedo"
+   ]
+  },
+  "heal_boost": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:heal_trio"
+   ]
+  },
+  "heal_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:heal_trio"
+   ]
+  },
+  "heal_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:heal_trio"
+   ]
+  },
+  "highwind": {
+   "status": "limit",
+   "where": "BcJunctionMore.cs",
+   "note": "The jump takes no wait. BC's holder stays in the air until told to land: the remaster lands a jumper itself (its Jump is one act that ends in the strike), and a hidden fighter gets no command menu."
+  },
+  "ice_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "ice_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "immortal": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "data:test_trigger_spells_are_bcs",
+    "battle:immortal"
+   ]
+  },
+  "imp_harvest": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "tests": [
+    "unit:poach drop pair / imp harvest"
+   ]
+  },
+  "initiative": {
+   "status": "same",
+   "where": "BcJunctionStart.cs",
+   "tests": [
+    "battle:start"
+   ]
+  },
+  "innate_runic": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "The remaster's own Runic stance (MagicSealSword), given at the start and put back after each act."
+  },
+  "instant_act": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "The remaster's one wait between command and act is GetChantingTime; the holder's is 0."
+  },
+  "instant_run": {
+   "status": "limit",
+   "where": "BcJunctionControl.cs",
+   "note": "The whole party gets away at once: the remaster's flight is one roll for the party (BattleFucntion16FF6.IsEscape), so a holder can't leave alone as on the SNES."
+  },
+  "juggernaut": {
+   "status": "same",
+   "where": "BcJunctionStart.cs",
+   "tests": [
+    "unit:juggernaut start",
+    "unit:juggernaut below base climbs",
+    "unit:juggernaut above base: 1/(over+1)",
+    "battle:start"
+   ]
+  },
+  "juggler": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:corrosive_juggler"
+   ]
+  },
+  "junction_jammer": {
+   "status": "same",
+   "where": "BcJunction.cs",
+   "note": "A random living fighter is picked at every check that passes; if it has the Jammer the check fails, as jun-checker rolls in patch_junction_core.txt."
+  },
+  "leech": {
+   "status": "same",
+   "where": "BcJunctionTicks.cs",
+   "tests": [
+    "unit:leech tick",
+    "battle:leech"
+   ]
+  },
+  "loner": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:physical"
+   ]
+  },
+  "lucid_dead": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "battle:focus"
+   ],
+   "note": "The same act-picker rule as Focus, for Zombie."
+  },
+  "luck_font": {
+   "status": "none",
+   "where": "",
+   "note": "Commented out in BC's own source (patch_junction_core.txt: jun-rng2 only calls jun-rng2-noluck) and banned from every list: BC never gives them and they'd do nothing."
+  },
+  "luck_sink": {
+   "status": "none",
+   "where": "",
+   "note": "Commented out in BC's own source (patch_junction_core.txt: jun-rng2 only calls jun-rng2-noluck) and banned from every list: BC never gives them and they'd do nothing."
+  },
+  "maintenance": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "battle:maintenance"
+   ]
+  },
+  "meatbone_cut": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:meatbone 1/8"
+   ]
+  },
+  "miasma": {
+   "status": "same",
+   "where": "BcJunctionClock.cs",
+   "tests": [
+    "unit:miasma hits",
+    "unit:miasma misses",
+    "unit:no poison: miasma does nothing"
+   ]
+  },
+  "mp_regen": {
+   "status": "same",
+   "where": "BcJunctionTicks.cs",
+   "tests": [
+    "unit:MP regen tick",
+    "battle:mp_regen"
+   ]
+  },
+  "mp_switch": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:mp_switch"
+   ]
+  },
+  "necromancer": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "battle:focus"
+   ],
+   "note": "The same act-picker rule as Focus, for Zombie."
+  },
+  "nihopalaoa": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "battle:nihopalaoa"
+   ]
+  },
+  "nuke_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:nuke_trio"
+   ]
+  },
+  "nuke_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:nuke_trio"
+   ]
+  },
+  "null_freeze": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "battle:null_sleep"
+   ]
+  },
+  "null_reflect": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "The holder's acts skip the reflect pass (TargetFunction.CheckAndOverrideToReflectAct), Repel's part too."
+  },
+  "null_sleep": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "battle:null_sleep"
+   ]
+  },
+  "overheal": {
+   "status": "limit",
+   "where": "BcJunctionExtra.cs",
+   "tests": [
+    "unit:overheal",
+    "unit:overheal from above max: excess capped at max HP",
+    "battle:overheal"
+   ],
+   "note": "A status tick (Regen, Poison, Sap) puts HP back to the maximum: the remaster's own HP setter clamps there."
+  },
+  "pearl_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "pearl_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "phys_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:physical_trio",
+    "battle:physical"
+   ]
+  },
+  "phys_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:physical_trio",
+    "battle:physical"
+   ]
+  },
+  "pierce_bolt": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_earth": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_fire": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_ice": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_pearl": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_poison": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_water": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "pierce_wind": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_pierce",
+    "battle:pierce"
+   ]
+  },
+  "plague": {
+   "status": "limit",
+   "where": "BcJunctionStart.cs",
+   "tests": [
+    "battle:start"
+   ],
+   "note": "The remaster's own Doom countdown and its icon (about 53 s in a test), not BC's 20-80 hidden ticks."
+  },
+  "poach": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "tests": [
+    "unit:poach steal pair",
+    "unit:poach drop pair / imp harvest"
+   ]
+  },
+  "poison_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "poison_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "popular": {
+   "status": "same",
+   "where": "BcJunctionTargets.cs",
+   "note": "BC's cover pass (patch_junction_cover.txt) read against the game's cover step (TargetFunction.ProtectExtractTarget): who may step in and its odds."
+  },
+  "potent_venom": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "note": "Only where the immunity stopped the Poison (StatusChanges.ObserveAttempts), then BC's 50%."
+  },
+  "precision": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "note": "A many-target act of the holder misses its own side: BC's test of the target count and side (patch_junction_damage_trigger.txt) read against Trigger."
+  },
+  "prism_wall": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces"
+   ],
+   "note": "The rolled element only counts for Repel, as in BC."
+  },
+  "quickening": {
+   "status": "same",
+   "where": "BcJunctionProcs.cs",
+   "tests": [
+    "unit:quickening chain",
+    "unit:quickening past 255"
+   ]
+  },
+  "ravenous": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "note": "x1.25 on the act's real drains (the kit's BattleFunctions reads function 13), HP and MP, past the holder's own maximum as in patch_junction_ravenous.txt."
+  },
+  "reflect_boost": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:a bounced spell without Reflect Boost",
+    "unit:reflect boost 1",
+    "unit:reflect boost 3"
+   ]
+  },
+  "regenerator": {
+   "status": "same",
+   "where": "BcJunctionClock.cs",
+   "tests": [
+    "unit:regenerator",
+    "battle:start"
+   ]
+  },
+  "repel_bolt": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_earth": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_fire": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_ice": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_nuke": {
+   "status": "limit",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel nuke: a non-elemental spell with power"
+   ],
+   "note": "The target's own Repel Nuke is tested. BC's code tests the caster's for a spell that doesn't ignore defense (X still holds the attacker at C2/2235): a slip that would bounce every such spell off everyone, not copied."
+  },
+  "repel_pearl": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_poison": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_water": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "repel_wind": {
+   "status": "same",
+   "where": "BcJunctionMore.cs",
+   "tests": [
+    "unit:repel fire: Fire bounces",
+    "unit:repel fire: Ice lands",
+    "battle:element_repel",
+    "battle:repel"
+   ]
+  },
+  "resonate": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:resonate"
+   ]
+  },
+  "return_magic": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:return_magic"
+   ]
+  },
+  "reverse": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:reverse",
+    "battle:reverse_multi",
+    "battle:reverse_full"
+   ]
+  },
+  "salve": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "data:test_rom_tables"
+   ]
+  },
+  "sneeze_guard": {
+   "status": "limit",
+   "where": "BcJunctionMore.cs",
+   "note": "The holder is skipped, and a single-target removal takes another fighter of its side. When a whole side has it the attack still plays and removes nobody; BC then has no target and drops the act."
+  },
+  "sunken_state": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "battle:sunken_state"
+   ]
+  },
+  "taunt": {
+   "status": "same",
+   "where": "BcJunctionTargets.cs",
+   "tests": [
+    "unit:taunt: a monster's act re-picks",
+    "unit:taunt: kept",
+    "battle:taunt"
+   ]
+  },
+  "time_font": {
+   "status": "same",
+   "where": "BcJunctionClock.cs",
+   "tests": [
+    "unit:time font/sink",
+    "unit:time font haste / cap"
+   ]
+  },
+  "time_sink": {
+   "status": "same",
+   "where": "BcJunctionClock.cs",
+   "tests": [
+    "unit:time font/sink",
+    "unit:time font haste / cap"
+   ]
+  },
+  "true_paladin": {
+   "status": "same",
+   "where": "BcJunctionTargets.cs",
+   "note": "BC's cover pass (patch_junction_cover.txt) read against the game's cover step (TargetFunction.ProtectExtractTarget): who may step in and its odds."
+  },
+  "unlimited": {
+   "status": "same",
+   "where": "BcJunctionControl.cs",
+   "tests": [
+    "unit:unlimited: the first",
+    "unit:unlimited: later ones"
+   ]
+  },
+  "vampire": {
+   "status": "limit",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:vampire",
+    "battle:vampire"
+   ],
+   "note": "The HP come at once, without a green number of their own: the remaster shows numbers only for an act's own targets."
+  },
+  "victory_cry": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "note": "HP and MP filled and ailments lifted at the end of a won battle: patch_junction_victory_cry.txt read against the reward hook."
+  },
+  "vip": {
+   "status": "same",
+   "where": "BcJunctionRewards.cs",
+   "note": "When a party holder falls (and no Reraise stands ready) the battle is lost, as in patch_junction_vip.txt."
+  },
+  "vorpal": {
+   "status": "same",
+   "where": "BcJunctionTriggers.cs",
+   "tests": [
+    "unit:vorpal def 0"
+   ],
+   "note": "Ignores defense and Protect: the game's two steps are undone."
+  },
+  "water_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "water_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "wind_font": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  },
+  "wind_sink": {
+   "status": "same",
+   "where": "BcJunctionFormulas.cs",
+   "tests": [
+    "battle:element_boost",
+    "battle:elements"
+   ]
+  }
+ }
+}
