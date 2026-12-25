@@ -3,8 +3,9 @@
 BC writes its game guide (bc_log.txt: characters, espers, item magic, monsters, treasure) with the SNES's names
 ("ValiantKnife", "Bolt 2", "ALEXANDR"), which the Pixel Remaster doesn't use. This copy names the same things as the
 player's game does: each SNES item, spell/skill and esper name in the seed's ROM, matched by its id (idmap) to the
-seed folder's own name for it (the porter's, BC's renamed items included). BC's own file stays as BC wrote it
-(test_bc's parity check reads it).
+seed folder's own name for it (the porter's, BC's renamed items included), commands by BC's code names, and the words
+of elements and statuses the PR has others for. BC's own file stays as BC wrote it (test_bc's parity check reads it).
+tools/bc_contents.py then sorts this copy for the seed screen.
 
   python tools/bc_spoiler.py SEED_DIR ROM     (bc_seed.py runs it on every seed)
 """
@@ -83,6 +84,60 @@ MONSTER_HEADER = re.compile(r"^(.+?) \(Level \d+\)\r?$", re.M)   # the log's mon
 MONSTER_LINE = re.compile(r"^(?:.+? \(Level \d+\)|\*?Enemy \d+: .*)\r?$")   # ... and a chest's monsters
 
 
+# BC's words for elements and statuses where the PR has others (a monster's lines in capitals, but not the name BC gives
+# its special in quotes); an item's elements are capitalized in BC's log, and "Ice" there isn't the spell
+WORDS = {"bolt": "lightning", "bio": "poison", "pearl": "holy", "mute": "silence", "condemned": "doom", "seizure": "sap",
+         "morph": "trance"}
+WORDS_LINE = re.compile(r"^(?:NULLIFY|ABSORB|WEAK|IMMUNE|VULNERABLE|AUTO|SPECIAL)\b")
+ELEMENT_LINE = re.compile(r"^\s+(?:Gained|Lost) Elemental ")
+PICTURE_LINE = re.compile(r"^.{10} \(.{10}\) -> ")          # remonsterate: monsters' names and picture files
+CHANGER_LINE = re.compile(r"^(.+?: +)(\S+)( +-> )(\S+)\r?$")   # a command changer: "Soul of Thamasa:  magic  -> runic"
+
+
+def _words(line):
+    parts = re.split(r'("[^"]*")', line)
+    return "".join(p if p.startswith('"') else re.sub(r"[a-z]+", lambda m: WORDS.get(m[0], m[0]), p) for p in parts)
+
+
+def command_pairs(out, commands):
+    """{command as BC's log writes it, in small letters: the seed's PR name}; commands: bc_seed.json's."""
+    import bc_commands
+    import bc_run
+    import port
+    import prdata as P
+    try:
+        table = bc_commands._tables(out, ["command"])["command"]
+    except FileNotFoundError:            # a seed that changes no command
+        table = P.Table("command")
+    _, msg = bc_commands._messages(out)
+    vmsg = P.messages("system", "en")
+    pairs = {}
+    with open(os.path.join(bc_run.SRC, "tables", "commandcodes.txt"), encoding="utf-8") as f:
+        for snes, line in enumerate(x for x in f.read().splitlines() if x.strip()):
+            row = table.rows.get(8 if snes == 3 else port.SNES_CMD.get(snes))   # (the porter gives Morph Revert's row)
+            name = _plain(msg.get(row["mes_id_name"]) or vmsg.get(row["mes_id_name"], "")) if row else ""
+            if name:
+                pairs[line.split(",")[5].lower()] = name
+    for c in (commands or {}).values():
+        if c.get("bc_name") and c.get("name"):
+            pairs[c["bc_name"].lower()] = pairs[c["bc_name"].lower()[:7]] = c["name"]    # (BC's log cuts it to 7)
+    return pairs
+
+
+def rename_commands(text, pairs):
+    """The commands of a character's line, a command changer's, and BC's new commands' own headings."""
+    lines = text.split("\n")
+    for i, s in enumerate(lines):
+        if s.startswith("Commands: "):
+            lines[i] = "Commands: " + ", ".join(pairs.get(c, c) for c in s[10:].rstrip("\r").split(", "))
+        elif CHANGER_LINE.match(s):
+            m = CHANGER_LINE.match(s)
+            lines[i] = m[1] + pairs.get(m[2], m[2]) + m[3] + pairs.get(m[4], m[4])
+        elif s.lower() in pairs and i + 1 < len(lines) and re.match(r"^-{7}\r?$", lines[i + 1]):
+            lines[i] = pairs[s.lower()]
+    return "\n".join(lines)
+
+
 def _subber(pairs):
     names = sorted(pairs, key=len, reverse=True)
     rx = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(n) for n in names) + r")(?![\w-])")
@@ -98,17 +153,26 @@ def rename(text, pairs, keep=()):
         return text
     plain = _subber(pairs)
     monsters = _subber({**pairs, **{k: k for k in keep if k}}) if keep else plain
-    return "\n".join(monsters(line) if MONSTER_LINE.match(line) else plain(line) for line in text.split("\n"))
+
+    def one(line):
+        if PICTURE_LINE.match(line):
+            return line
+        if ELEMENT_LINE.match(line):
+            return line.replace("Pearl", "Holy")
+        if WORDS_LINE.match(line):
+            line = _words(line)
+        return monsters(line) if MONSTER_LINE.match(line) else plain(line)
+    return "\n".join(one(line) for line in text.split("\n"))
 
 
-def write(out, rom, spoiler=None, log=print):
+def write(out, rom, spoiler=None, log=print, commands=None):
     """bc_log_pr.txt in the seed folder `out` from BC's log (spoiler, or out/bc_log.txt); returns how many names
-    it changed."""
+    it changed. commands: bc_seed.json's (BC's new commands)."""
     if spoiler is None:
         with open(os.path.join(out, "bc_log.txt"), encoding="utf-8") as f:
             spoiler = f.read()
     pairs = name_pairs(out, rom)
-    text = rename(spoiler, pairs, keep=set(MONSTER_HEADER.findall(spoiler)))
+    text = rename(rename_commands(spoiler, command_pairs(out, commands)), pairs, keep=set(MONSTER_HEADER.findall(spoiler)))
     lines = sum(1 for a, b in zip(spoiler.splitlines(), text.splitlines()) if a != b)
     with open(os.path.join(out, OUT_NAME), "w", encoding="utf-8") as f:
         f.write(HEADER + "\n" + text)
@@ -118,4 +182,6 @@ def write(out, rom, spoiler=None, log=print):
 
 
 if __name__ == "__main__":
-    write(sys.argv[1], sys.argv[2])
+    import json
+    with open(os.path.join(sys.argv[1], "bc_seed.json"), encoding="utf-8") as _f:
+        write(sys.argv[1], sys.argv[2], commands=json.load(_f).get("commands"))

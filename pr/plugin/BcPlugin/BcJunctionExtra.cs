@@ -7,6 +7,7 @@ using HarmonyLib;
 using Last.Battle;
 using Last.Data;
 using Last.Data.Master;
+using Last.Systems;
 using PrKit;
 
 namespace BeyondChaos.PR
@@ -21,7 +22,8 @@ namespace BeyondChaos.PR
     //                           battlefield's dance (its on-terrain step group, the steps' odds) that fits (an enemy-type
     //                           step between foes, an ally-type one between allies) is cast at the other, free
     //   Overheal (healer)       healing past max HP raises HP to max + a quarter of the excess (at most max/4 more); the
-    //                           PR's HP setter clamps to max, so the raw field is written (the next HP change clamps it)
+    //                           PR's HP setter clamps to max, so the raw field is written; what a later act takes comes
+    //                           off the raised HP, and healing by anyone doesn't lower it (a status tick still clamps it)
     //   Art License (sketcher)  its Sketch always works (unsketchable monsters still fail): WC's -scis hooks
     //                           (UniqueUpdateParameterProvider.IsResistanceSketch postfix arms, the next GetRandPlus(100)
     //                           of the frame answers 0), only for a holder's act
@@ -137,6 +139,13 @@ namespace BeyondChaos.PR
 
         static void Overheal(BcJunctionActs.Act act, List<BcJunctionActs.Landed> units)
         {
+            if (!BcJunction.Used("overheal")) return;
+            foreach (var l in units.Where(l => l.HpBefore > l.MaxHp && l.HpAfter == l.MaxHp))
+            {
+                int taken = act.Calcs.Where(c => c.Target?.Pointer == l.Unit.Pointer && (c.HitAfter ?? c.Hit) is HitType.Hit or HitType.Critical).Sum(c => c.ValueAfter);
+                int left = l.HpBefore - taken;
+                if (left > l.MaxHp && l.Unit.BattleUnitDataInfo?.Parameter is { } p) Marshal.WriteInt32(p.Pointer, CurrentHpOffset, left);
+            }
             var a = act.Attacker;
             if (a == null || !Has(a, "overheal")) return;
             foreach (var l in units.Where(l => l.Targeted && l.Healed > 0))

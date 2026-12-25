@@ -42,16 +42,28 @@ namespace BeyondChaos.PR
             public HitType Hit = HitType.Non;
             public int Damage => Math.Max(0, HpBefore - HpAfter);
             public int Healed => Math.Max(0, HpAfter - HpBefore);
+            public int MpLost => Math.Max(0, MpBefore - MpAfter);
             // HP to 0 counts: the PR gives Wound after HitCalc (BcJunctionMath.Fell)
             public bool Died => BcJunctionMath.Fell(HpBefore, HpAfter, Before.Contains(ConditionType.UnableFight), After.Contains(ConditionType.UnableFight));
             public bool Gained(ConditionType t) => !Before.Contains(t) && After.Contains(t);
             public bool Lost(ConditionType t) => Before.Contains(t) && !After.Contains(t);
             public bool Targeted => Result != null;
+
+            internal void ReadAfter()
+            {
+                var p = Unit.BattleUnitDataInfo?.Parameter;
+                if (p == null) return;
+                HpAfter = p.CurrentHP;
+                MpAfter = p.CurrentMP;
+                After = Conditions(Unit);
+            }
             public bool Missed => Hit == HitType.Miss;
         }
 
-        // handlers: before (may change the act's targets or results' inputs), after (the outcome)
+        // handlers: before (may change the act's targets or results' inputs), settle (what an effect adds to the hit
+        // itself: HP, MP, statuses, a fall), after (answers to the outcome, settled)
         internal static readonly List<(string Name, Action<Act> Run)> Before = new List<(string, Action<Act>)>();
+        internal static readonly List<(string Name, Action<Act, List<Landed>> Run)> Settle = new List<(string, Action<Act, List<Landed>>)>();
         internal static readonly List<(string Name, Action<Act, List<Landed>> Run)> After = new List<(string, Action<Act, List<Landed>>)>();
 
         internal static int Seen, Errors;
@@ -113,11 +125,7 @@ namespace BeyondChaos.PR
                 var results = __instance.GetICalcResult();
                 foreach (var l in __state.Units)
                 {
-                    var p = l.Unit.BattleUnitDataInfo?.Parameter;
-                    if (p == null) continue;
-                    l.HpAfter = p.CurrentHP;
-                    l.MpAfter = p.CurrentMP;
-                    l.After = Conditions(l.Unit);
+                    l.ReadAfter();
                     if (results != null && results.ContainsKey(l.Unit))
                     {
                         l.Result = results[l.Unit];
@@ -125,6 +133,12 @@ namespace BeyondChaos.PR
                     }
                 }
                 RouteConvertedHits(__state.Act, __state.Units);
+                foreach (var (name, run) in Settle)
+                {
+                    try { run(__state.Act, __state.Units); }
+                    catch (Exception e) { Errors++; Hooks.WarnOnce("bc-junction-settle-" + name, e); }
+                }
+                foreach (var l in __state.Units) l.ReadAfter();
                 BcJunction.Invalidate();
                 foreach (var (name, run) in After)
                 {
@@ -266,6 +280,22 @@ namespace BeyondChaos.PR
                 BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(l.Unit, ConditionType.UnableFight);
                 l.After = Conditions(l.Unit);
             }
+        }
+
+        // HP or MP an effect gives or takes outside the act's own numbers (at 0 HP the fighter falls)
+        internal static void ChangeHp(BattleUnitData u, int by)
+        {
+            var p = u?.BattleUnitDataInfo?.Parameter;
+            if (p == null || by == 0) return;
+            p.CurrentHP = Math.Max(0, Math.Min(Math.Max(p.CurrentHP, p.ConfirmedMaxHp()), p.CurrentHP + by));
+            if (p.CurrentHP == 0 && !BcJunction.HasStatus(u, ConditionType.UnableFight))
+                BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(u, ConditionType.UnableFight);
+        }
+
+        internal static void ChangeMp(BattleUnitData u, int by)
+        {
+            var p = u?.BattleUnitDataInfo?.Parameter;
+            if (p != null && by != 0) p.CurrentMP = Math.Max(0, Math.Min(p.ConfirmedMaxMp(), p.CurrentMP + by));
         }
 
         static List<Landed> Snapshot()
