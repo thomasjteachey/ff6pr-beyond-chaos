@@ -16,14 +16,14 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
 | bc-05 Names and explanations in the PR's own words | 4 | 82% | 3.29 | in-game checks |
 | bc-06 Small codes that are plugin code | 8 | 81% | 6.47 | in-game checks |
-| bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
+| bc-11 Junction effects | 8 | 80% | 6.40 | in game: batch `bc-junctions`; 12 effects keep a stated limit (`data/bc_junction_status.json`) |
 | bc-07 Light events | 8 | 91% | 7.29 | in-game checks |
 | bc-08 Sprites and palettes | 10 | 82% | 8.20 | the townspeople in BC's palettes |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 45% | 5.40 | the three cave modes, strangejourney's other doors |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **95.1 = 73.2%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **98.3 = 75.6%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 

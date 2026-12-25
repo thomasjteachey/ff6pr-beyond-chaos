@@ -19,8 +19,10 @@ namespace BeyondChaos.PR
     //                 Potion (the SNES's; a monster: half the time); with Salve, on all its allies
     //   Auto-Down     an ally falls (HP to 0 in an act: Landed.Died): each holder that can act uses a Phoenix Down on it
     //   Auto-Revivify an ally turns Zombie: Holy Water
-    //   Auto-Remedy   an ally takes Blind, Poison, Imp, Petrify, Silence or Sap: the item for it (Remedy for
-    //                 several) (a monster's ally: half the time)
+    //   Auto-Remedy   an ally takes Blind, Poison, Imp, Petrify, Silence or Sap: an item for it
+    //   (a monster's ally: half the time). The item is the party's own best for the statuses just taken: one that
+    //   cures exactly those, else the one that cures most (BcJunctionMath.BestCure); a monster picks from the
+    //   party's bag too, without using it up. Nothing in the bag for it: nothing happens
     static class BcJunctionItems
     {
         internal static int Used;
@@ -66,6 +68,7 @@ namespace BeyondChaos.PR
             var tt = targets.Count > 1 ? BattleActData.TargetType.AllMember : BattleActData.TargetType.SingleMember;
             var act = new BattleActData(who, arr, cmd, items, BattleActData.ActType.Interrupt, tt, BattleActData.ArmType.Right, false);
             act.isCounter = true;
+            BcJunction.Fired(why);
             if (party)
             {
                 new OwnedItemClient().RemoveOwnedItem(content, 1);
@@ -90,11 +93,16 @@ namespace BeyondChaos.PR
             BcJunction.Alive(u) && !new[] { ConditionType.Zombie, ConditionType.Bersak, ConditionType.Confusion, ConditionType.Sleep,
                 ConditionType.Stop, ConditionType.Freeze, ConditionType.Mineralization }.Any(c => BcJunction.HasStatus(u, c));
 
-        static readonly (ConditionType Status, string Item)[] Cures =
+        // the bag's items that touch a status, in its order, with the statuses each touches (the seed's cure_items)
+        static IEnumerable<KeyValuePair<int, int>> BagCures()
         {
-            (ConditionType.Poison, "antidote"), (ConditionType.Blind, "eyedrop"), (ConditionType.Mineralization, "soft"),
-            (ConditionType.Silence, "echoscreen"), (ConditionType.Mute, "echoscreen"), (ConditionType.Kappa, "greencherry"),
-        };
+            var bag = UserDataManager.Instance()?.normalOwnedItems;
+            if (bag == null) yield break;
+            foreach (var kv in bag)
+                if (kv.Value != null && kv.Value.Count > 0 && BcJunctionData.CureItems.TryGetValue(kv.Value.ContentId, out int mask))
+                    yield return new KeyValuePair<int, int>(kv.Value.ContentId, mask);
+        }
+
         static readonly ConditionType[] Ailments =
             { ConditionType.Blind, ConditionType.Poison, ConditionType.Kappa, ConditionType.Mineralization, ConditionType.Silence, ConditionType.Mute, ConditionType.Slip };
 
@@ -113,27 +121,22 @@ namespace BeyondChaos.PR
                 }
                 // Auto-Down / Auto-Revivify / Auto-Remedy: one category a change (Wound first). A fall is HP to 0 here:
                 // the PR gives Wound after the act (bc-selftest-4: no Phoenix Down for a fallen ally); not with Reraise on
-                string key = null, item = null;
-                if (l.Died && !l.After.Contains(ConditionType.Reraise)) { key = "auto_down"; item = "fenix"; }
-                else if (l.Gained(ConditionType.Zombie)) { key = "auto_revivify"; item = "holywater"; }
+                string key = null;
+                var got = new List<ConditionType>();
+                if (l.Died && !l.After.Contains(ConditionType.Reraise) && !BcJunctionLast.Standing(t)) { key = "auto_down"; got.Add(ConditionType.UnableFight); }
+                else if (l.Gained(ConditionType.Zombie)) { key = "auto_revivify"; got.Add(ConditionType.Zombie); }
                 else
                 {
-                    var got = Ailments.Where(l.Gained).ToList();
-                    if (got.Count > 0)
-                    {
-                        key = "auto_remedy";
-                        var single = Cures.Where(c => got.Contains(c.Status)).Select(c => c.Item).Distinct().ToList();
-                        item = single.Count == 1 && got.All(g => Cures.Any(c => c.Status == g && c.Item == single[0])) ? single[0] : "remedy";
-                    }
+                    got = Ailments.Where(l.Gained).ToList();
+                    if (got.Count > 0) key = "auto_remedy";
                 }
                 if (key == null || !BcJunction.Used(key)) continue;
+                int gained = got.Select(BcJunction.StatusIndex).Where(s => s >= 0 && s < 16).Aggregate(0, (mask, s) => mask | 1 << s);
                 if (!BcJunction.IsPlayer(t) && BcJunction.Rng.Next(2) != 0) continue;
                 foreach (var x in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).ToList())
                 {
                     if ((x.Pointer != t.Pointer && !CanAct(x)) || !BcJunction.Has(x, key)) continue;
-                    int content = BcJunctionTriggers.Item(item);
-                    if (BcJunction.IsPlayer(x) && Owned(content) <= 0 && item != "remedy") content = BcJunctionTriggers.Item("remedy");
-                    UseItem(x, new[] { t }, content, key);
+                    UseItem(x, new[] { t }, BcJunctionMath.BestCure(gained, BagCures()), key);
                 }
             }
         }

@@ -139,7 +139,7 @@ namespace BeyondChaos.PR
                     if (!reraise) bad.Add("no Reraise");
                     if (!doom) bad.Add("monster has no Doom");
                     if (jl != (lv1 + 1) / 2) bad.Add($"Juggernaut level {lv1} -> {jl}");
-                    int want = Math.Min(99, lv2 + (lv2 + 1) / 2);   // BC: 127; the PR's levels stop at 99
+                    int want = Math.Min(BcJunctionMath.MaxLevel, lv2 + (lv2 + 1) / 2);
                     if (p2 != p1 && bl != want) bad.Add($"Burst level {lv2} -> {bl} (want {want})");
                     return bad.Count == 0 ? $"ok: gauge {gauge}, Regen, Reraise, Doom, levels {lv1}->{jl}, {lv2}->{bl}" : "FAILED: " + string.Join(", ", bad);
                 },

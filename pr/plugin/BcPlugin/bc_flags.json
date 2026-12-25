@@ -1262,49 +1262,49 @@
    "label": "Summoner mode",
    "code": "espercutegf",
    "help": "Characters gain the traits of equipped espers. Casters can change equipped esper mid-battle.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "espffect": {
    "label": "Junction effects on espers",
    "code": "espffect",
    "help": "Attach random effects from the \"Junction\" patch set to espers.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "effectmas": {
    "label": "Junction effects on equipment",
    "code": "effectmas",
    "help": "Attach random effects from the \"Junction\" patch set to equipment (excluding relics). Low potential for softlocks.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "effectory": {
    "label": "Junction effects on relics",
    "code": "effectory",
    "help": "Attach random effects from the \"Junction\" patch set to relics. Low potential for softlocks.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "effectster": {
    "label": "Junction effects on monsters",
    "code": "effectster",
    "help": "Attach random effects from the \"Junction\" patch set to monsters, rages, and some statuses. Medium potential for softlocks.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "treaffect": {
    "label": "Monsters' item junction effects",
    "code": "treaffect",
    "help": "Monsters inherit the \"Junction\" effects of held items. Medium potential for softlocks.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "jejentojori": {
    "label": "Innate relic junctions",
    "code": "jejentojori",
    "help": "Innate \"mementomori\" relics retain their junction effects. High potential for softlocks.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "requires": [
     {

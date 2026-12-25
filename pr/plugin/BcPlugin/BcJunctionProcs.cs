@@ -13,14 +13,17 @@ namespace BeyondChaos.PR
 {
     // Junction effects that add to a strike (BC's patch_junction_hit_trigger, deaths_door; spec_B.json):
     //   Gunblade (attacker)    an Attack strike spends a Super Ball (a party member's from the inventory, a
-    //                          monster's from its steal slots): the strike is a sure critical, and a HyperDrive
-    //                          follows at the target, free
+    //                          monster's from its steal slots): the strike is a sure critical that can't miss, and a
+    //                          HyperDrive follows at the target, free
     //   Add Steal (attacker)   50% a strike that hits a monster also steals from it (the PR's odds: (50 + level -
-    //                          its level) / 128, the rare item 1 in 8; one steal a monster, as the PR has it)
-    //   Death's Door (attacker) a spell that kills outright (Death, Doom...) missing a target deals it the
-    //                          attacker's missing HP instead (a monster attacker: an eighth)
+    //                          its level) / 128, the rare item 1 in 8; one steal a monster, as the PR has it); a
+    //                          monster's takes gil (3 in 4, 20 a level), which comes back when it falls. Not with an
+    //                          attack that has a special effect of its own
+    //   Death's Door (attacker) a spell a death-protected target can't take (Doom, X-Zone, Demi, Break, Odin...)
+    //                          missing a target deals it the attacker's missing HP instead (a monster attacker: an eighth)
     //   Quickening (caster)    a spell with an MP cost is cast again at the same targets while the caster can pay
-    //                          1.5x the last cost (in MP, and as much HP), up to 255
+    //                          1.5x the last cost (in MP, and as much HP), up to 255; past that the caster's level, HP
+    //                          and MP (current and most) also drop to about 3/4 for the battle
     static class BcJunctionProcs
     {
         internal static int Gunblades, Steals, DoorHits, Quickenings;
@@ -30,7 +33,8 @@ namespace BeyondChaos.PR
         internal static void Register(Harmony h)
         {
             BcJunctionActs.Before.Add(("gunblade", GunbladeBefore));
-            BcJunctionDamage.Rules.Add(("gunblade", GunbladeHit));
+            BcJunctionDamage.Rules.Insert(0, ("gunblade", GunbladeHit));    // before Crit Boost, Reverse and Astral see the hit
+            BcJunctionActs.Settle.Add(("deaths_door", DeathsDoor));
             BcJunctionActs.After.Add(("procs", After));
         }
 
@@ -63,9 +67,14 @@ namespace BeyondChaos.PR
 
         static void GunbladeHit(Calc c)
         {
-            if (c.Attacker == null || !gunbladeStrike.Contains(c.Attacker.Pointer) || c.Kind != Kind.Fight) return;
-            if (c.Hit == HitType.Hit) { c.HitAfter = HitType.Critical; c.Scale("gunblade crit", 2); }
+            if (c.Attacker == null || !gunbladeStrike.Contains(c.Attacker.Pointer) || c.Kind != Kind.Fight || c.Hit != HitType.Hit) return;
+            c.Scale("gunblade crit", 2);
+            c.Critical = true;
+            c.HitAfter = HitType.Critical;
         }
+
+        // the strike can't miss: the evasion the game reads while it works the hit out (BcJunctionMore's evasion hook)
+        internal static bool SureHit(BattleUnitData attacker) => attacker != null && gunbladeStrike.Contains(attacker.Pointer);
 
         // --- after the strike -----------------------------------------------------------------------------------
 
@@ -80,28 +89,51 @@ namespace BeyondChaos.PR
                 var t = hit.FirstOrDefault()?.Unit ?? act.Targets.FirstOrDefault();
                 if (t != null && BcJunction.Alive(t)) BcJunctionTriggers.Cast(a, t, BcJunctionTriggers.Spell("hyperdrive"), true, "Gunblade");
             }
-            // Add Steal: the party's strikes at monsters
-            if (BcJunction.IsPlayer(a) && BcJunction.Rng.Next(2) == 0 && Has(a, "add_steal"))
-                foreach (var l in hit.Where(l => !BcJunction.IsPlayer(l.Unit)))
-                    Steal(a, l.Unit);
-            // Death's Door: an instant-death spell that missed
-            var inflicts = BcJunctionMore.Inflicts(act.Ability);
-            if ((inflicts.Contains(ConditionType.UnableFight) || inflicts.Contains(ConditionType.Doom)) && Has(a, "deaths_door"))
-            {
-                var ap = a.BattleUnitDataInfo?.Parameter;
-                foreach (var l in units.Where(l => l.Targeted && (l.Missed || (!l.Died && l.Damage == 0)) && l.Unit.Pointer != a.Pointer && BcJunction.Alive(l.Unit)))
-                {
-                    if (ap == null) break;
-                    int dmg = BcJunctionMath.DeathsDoor(ap.ConfirmedMaxHp(), ap.CurrentHP, !BcJunction.IsPlayer(a));
-                    var tp = l.Unit.BattleUnitDataInfo.Parameter;
-                    if (dmg > 0) tp.CurrentHP = Math.Max(0, tp.CurrentHP - dmg);
-                    else if (dmg < 0) tp.CurrentHP = Math.Min(tp.ConfirmedMaxHp(), tp.CurrentHP - dmg);
-                    if (tp.CurrentHP == 0) BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(l.Unit, ConditionType.UnableFight);
-                    DoorHits++;
-                }
-            }
+            // Add Steal: strikes at the other side, unless the attack does something special itself
+            if (BcJunction.Used("add_steal") && act.Calcs.Count > 0 && Plain(act.Ability) && BcJunction.Rng.Next(2) == 0 && Has(a, "add_steal"))
+                foreach (var l in hit.Where(l => !BcJunction.SameSide(a, l.Unit)))
+                    if (BcJunction.IsPlayer(a)) Steal(a, l.Unit);
+                    else TakeGil(a);
+            foreach (var l in units.Where(l => l.Died)) GiveBack(l.Unit);
             Quicken(act, units);
         }
+
+        // an attack or spell whose only business is damage and statuses
+        static bool Plain(Last.Data.Master.Ability ability) => ability == null || PrKit.Ff6.BattleFunctions.Of(ability).OnlyHitsAndStatuses;
+
+        static void DeathsDoor(BcJunctionActs.Act act, List<BcJunctionActs.Landed> units)
+        {
+            var a = act.Attacker;
+            var ap = a?.BattleUnitDataInfo?.Parameter;
+            if (ap == null || !BcJunction.Used("deaths_door") || !BcJunctionData.DeathSpell(act.Ability) || !Has(a, "deaths_door")) return;
+            int damage = BcJunctionMath.DeathsDoor(ap.ConfirmedMaxHp(), ap.CurrentHP, !BcJunction.IsPlayer(a));
+            foreach (var l in units.Where(l => l.Targeted && l.Unit.Pointer != a.Pointer && BcJunction.Alive(l.Unit) && !l.Died &&
+                                               (l.Missed || (l.Damage == 0 && l.After.SetEquals(l.Before)))))
+            {
+                BcJunctionActs.ChangeHp(l.Unit, -damage);
+                DoorHits++;
+            }
+        }
+
+        static readonly Dictionary<IntPtr, int> takenGil = new Dictionary<IntPtr, int>();   // a monster's, till it falls
+
+        static void TakeGil(BattleUnitData thief)
+        {
+            int gil = Last.Management.UserDataManager.Instance()?.OwendGil ?? 0;
+            int take = BcJunctionMath.GilTaken(BcJunctionStats.Level(thief), gil, BcJunction.Rng.Next(256));
+            if (take <= 0) return;
+            new Last.Management.OwnedItemClient().RemoveGil(take);
+            takenGil[thief.Pointer] = takenGil.GetValueOrDefault(thief.Pointer) + take;
+            Steals++;
+            Kit.Info($"{BcJunction.Tag} Add Steal: {BcJunction.Who(thief)} took {take} gil");
+        }
+
+        static void GiveBack(BattleUnitData fallen)
+        {
+            if (takenGil.Remove(fallen.Pointer, out int gil)) new Last.Management.OwnedItemClient().AddGil(gil);
+        }
+
+        internal static void BattleStart() { takenGil.Clear(); chainCost.Clear(); gunbladeStrike.Clear(); }
 
         static void Steal(BattleUnitData thief, BattleUnitData monster)
         {
@@ -130,9 +162,11 @@ namespace BeyondChaos.PR
             int last = chainCost.TryGetValue(act.Data.Pointer, out int c) ? c : baseCost;
             chainCost.Remove(act.Data.Pointer);
             int next = BcJunctionMath.QuickeningCost(last, baseCost);
+            bool pays = BcJunctionMath.QuickeningPenalty(last);
             if (p.CurrentMP < next || p.CurrentHP <= next) return;
             var targets = act.Targets.Where(BcJunction.Alive).ToList();
             if (targets.Count == 0) return;
+            if (pays) BcJunctionStats.Weaken(a);
             // the echo: its extra cost (past the spell's own, which the game takes) and the HP, now
             p.CurrentMP -= Math.Max(0, next - baseCost);
             p.CurrentHP = Math.Max(1, p.CurrentHP - next);

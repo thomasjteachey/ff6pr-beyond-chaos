@@ -19,14 +19,14 @@ namespace BeyondChaos.PR
         const int Fire = 40, Cure = 32, AttackCmd = 1, MagicCmd = 7;
 
         static List<Calc> Calcs(float since) => BcJunctionDamage.Recent.Where(c => c.Time >= since).ToList();
-        static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
-        static string Tags(Calc c) => string.Join(" ", c.Fired);
+        internal static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
+        internal static string Tags(Calc c) => string.Join(" ", c.Fired);
 
         // the same fighter (the game hands out a new wrapper per lookup: compare the native objects)
-        static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
+        internal static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
 
         // the check's own spell (BcJunctionActs.QueueTest, as Act): its caster's MP topped up first (a monster's too)
-        static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
+        internal static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
         {
             if (who == null || at == null) return;
             if (Mp(who) < 999) SetMp(who, 999);
@@ -45,14 +45,14 @@ namespace BeyondChaos.PR
         static int steals, stealRounds;
         static BattleUnitData robbed;
 
-        static void Ready()
+        internal static void Ready()
         {
             BcSelfTests.Sturdy();
             foreach (var p in BcJunction.Party()) { SetHp(p, 9999); SetMp(p, 999); }
         }
 
         // a test with acts queued at its start and a check once `n` of the logged calcs (by `who` at `at`) are in
-        static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
+        internal static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
                           Func<Calc, bool> which = null)
         {
             Add(name, began => { Ready(); start(began); }, began =>
@@ -67,6 +67,7 @@ namespace BeyondChaos.PR
             Register3();
             Register4();
             Register5();
+            BcJunctionTests3.Register();
             // element Boost, Font and Sink on one Fire: x1.5 x1.25 x0.75
             Calcs("elements", 1, b =>
             {
@@ -332,7 +333,7 @@ namespace BeyondChaos.PR
         static int gil, maxWas, kept, count0;
         static (int Offers, int Rolls, int Ready, int Effect) counter0;
 
-        static void Stock(string item, int n = 2)
+        internal static void Stock(string item, int n = 2)
         {
             int c = BcJunctionTriggers.Item(item);
             if (c > 0) new Last.Management.OwnedItemClient().AddOwnedItem(c, n);
