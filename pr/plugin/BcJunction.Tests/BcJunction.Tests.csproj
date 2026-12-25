@@ -13,6 +13,6 @@
   <ItemGroup>
     <Compile Include="..\BcPlugin\BcJunctionMath.cs" />
     <!-- the kit's SNES status clock (game-free): BC's Time Font/Sink and Miasma/Regenerator on its hooks -->
-    <Compile Include="..\PrKit\Ff6\SnesStatusClock.cs" />
+    <Compile Include="..\..\..\kit\pr\plugin\PrKit\Ff6\SnesStatusClock.cs" />
   </ItemGroup>
 </Project>

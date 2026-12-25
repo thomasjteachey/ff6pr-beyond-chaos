@@ -74,7 +74,7 @@ EXTRA = [(0x02BF3B, 0x02BF43), (0x036F00, 0x036F47),
          # our post-steps (tools/bc_trace.py port, 2026-11-20): encounter tables and roll (port_encounter_rates),
          # an equipment table in C2 (bc_items), what bc_codes checks to tell whether BC patched a code
          (0x00C29F, 0x00C2DF), (0x00C48C, 0x00C494), (0x025452, 0x02545C), (0x017D84, 0x017D8A),
-         (0x00A183, 0x00A188), (0x2EAF64, 0x2EAF6C),
+         (0x00A183, 0x00A18A), (0x2EAF64, 0x2EAF6C),
          # (Advanced preset, 2026-11-20) bc_codes' checks (magicnumbers, mementomori, umaro_risk), bc_data's dance
          # names, the chest table's and AI's ends as the porter walks them, the entrance tables' bounds, the Zozo
          # clock's answer in its event code (bc_events)
@@ -83,7 +83,10 @@ EXTRA = [(0x02BF3B, 0x02BF43), (0x036F00, 0x036F47),
          (0x2DF7C0, 0x2DF7C2), (0x0A96CF, 0x0A970B),
          # bc-sprites (2026-11-20): every monster graphics entry and palette, character palettes 0-8 (its recolours
          # read BC's output of them; BC reads them from its input)
-         (0x127000, 0x12A820), (0x268000, 0x268120)]
+         (0x127000, 0x12A820), (0x268000, 0x268120),
+         # what the options no preset has read (every option's reads traced, 2026-12-24): `l`'s Blitz inputs, whose
+         # lengths BC's new ones follow; the commands' properties (metronome); the dance each background teaches
+         (0x047A40, 0x047AA0), (0x0FFE00, 0x0FFE40), (0x2D8E5B, 0x2D8E9B)]
 
 # allowed inside NEVER: numbers, not the game's content. The sound program's 3-byte pointers to its song, instrument,
 # sample, loop, pitch and ADSR tables (and their copies) and its song count: johnnydmad relocates those tables by them,
@@ -104,7 +107,7 @@ RULES = [
     (0x00C3E4, 0x00C3F2, "data", "encounter rates, WoR (in C0)"),
     (0x00C29F, 0x00C2DF, "data", "encounter rate tables (in C0; port_encounter_rates)"),
     (0x00C48C, 0x00C494, "code", "the encounter roll (in C0; port_encounter_rates)"),
-    (0x00A183, 0x00A188, "code", "the natural magic learner check (in C0; bc_codes)"),
+    (0x00A183, 0x00A18A, "code", "the natural magic learner check (in C0; bc_codes, the kit's natural_learners)"),
     (0x017D84, 0x017D8A, "code", "code bc_codes checks for BC's patch (in C1)"),
     (0x025452, 0x02545C, "data", "equipment table (in C2; bc_items)"),
     (0x021DD8, 0x021DEE, "data", "AI command table (in C2)"),
@@ -117,7 +120,8 @@ RULES = [
     (0x040000, 0x046AC0, "maps", "map event triggers, NPCs (C4)"),
     (0x04B8E4, 0x04B9D1, "data", "free space (0xFF) BC's mementomori stubs fill; bc_codes reads them"),
     (0x050000, 0x053C5F, "data", "the sound program's table pointers and song count (ALLOW; bc_music)"),
-    (0x046AC0, 0x047AC0, "data", "spells"), (0x047AC0, 0x047F40, "data", "shops"),
+    (0x046AC0, 0x047A40, "data", "spells"), (0x047A40, 0x047AA0, "data", "Blitz inputs"),
+    (0x047AC0, 0x047F40, "data", "shops"),
     (0x047F40, 0x048000, "data", "metamorph sets"),
     (0x0A0000, 0x0CE600, "events", "event code"),
     (0x0F0000, 0x0F3000, "data", "monster stats"), (0x0F3000, 0x0F3600, "data", "monster items"),

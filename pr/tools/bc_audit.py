@@ -12,8 +12,8 @@ seed's own folder (tools/bc_seed.py). The audits read them laid over each other.
   parties    tools/bc_party_refs.py: a monster party the seed sends the player to that its table lacks (a battle
              the game can't build)
   gifts      tools/bc_gifts.py check (the base: once)
-  tests      tests/test_bc.py (the base: once). tests/test_bc_events.py is not here: it runs its scripts in
-             tests/test_wc.py's script machine, which only the workshop has beside it
+  tests      tests/test_bc.py (the base: once)
+  events     tests/test_bc_events.py: BC's events made by the tools and run in the kit's script machine (the base: once)
 
 Needs the Python the generator runs on (Pillow: the workshop's pr/.venv, or a Python with the requirements).
 """
@@ -106,6 +106,7 @@ PROFILE = gate.Profile(
         "parties": checks.command("parties", PY + ["tools/bc_party_refs.py", "{dir}"], cwd=PR, parse=parties),
         "gifts": checks.command("gifts", PY + ["tools/bc_gifts.py", "check"], cwd=PR, once=True),
         "tests": checks.unittests("tests", "tests.test_bc", cwd=PR, once=True),
+        "events": checks.unittests("events", "tests.test_bc_events", cwd=PR, once=True),
     },
     depends=[(os.path.join(PR, "..", "kit", "pr", "tools"), lambda f: f.endswith(".py")),
              (os.path.join(PR, "..", "kit", "pr", "data"), lambda f: f.endswith(".json")),

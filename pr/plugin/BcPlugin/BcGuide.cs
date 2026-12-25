@@ -73,6 +73,8 @@ namespace BeyondChaos.PR
             if (worIdle < 0) { worIdle = Time.realtimeSinceStartup; return; }
             if (Time.realtimeSinceStartup - worIdle < WorSettle) return;
             worIdle = -1;
+            // dragonhunt starts aboard the Falcon: a message box there would hold the flight. It waits for the ground
+            if (UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController?.IsBirdView == true) return;
             ds.Set(global::Last.Interpreter.DataStorage.Category.kScenarioFlag4, WorShownFlag, 1);
             Note("worringtriad: the World of Ruin's first moment of control");
             Start();

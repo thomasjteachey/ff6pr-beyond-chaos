@@ -1,0 +1,84 @@
+"""The game test of how a Beyond Chaos seed looks: a batch for the kit's runner that takes the same pictures twice, first
+of the game as it is, then of one seed (`c g p n slowerbg removeflashing alasdraco`, a seed number of 31 October: BC's
+halloween goes by the date).
+
+  python pr/tests/bc_visuals_batch.py OUT.json
+
+Every step starts where the thing shows: rooms by `warp`, battles by their party, spells and dances by `act`, the opera
+by its own scene script. The pictures are named bc-visuals-<before|after>-<what>.png, for a look side by side; the
+kit's counters (`bclooks`, `bcopera`) say whether a feature drew at all.
+"""
+import json
+import sys
+
+SEED, FLAGS = 1761926400, "c g m p s n alasdraco slowerbg removeflashing:all"
+FAIL = "Exception|\\[Error|error:"
+# PR map -> what it is: caves, a town, a castle, the esper world, Kefka's Tower, the World of Ruin
+ROOMS = {578: "airship", 219: "figaro-cave", 352: "cave", 383: "dungeon", 178: "town", 155: "esper-world", 543: "tower",
+         455: "ruin-dungeon", 2: "world-of-ruin"}
+SPELLS = {40: "fire", 50: "blizzaga", 51: "thundaga", 54: "holy", 60: "ultima"}
+DANCES = {164: "wind", 165: "forest", 166: "desert", 167: "love", 170: "twilight"}
+OPERA = {"sc_e_0318_1": "aria", "sc_e_0330_1": "dance"}          # map 576's scripts: Celes's stage, the duel's
+BATTLE = ["until scene battle 40", "until battle phase Play 60", "sleep 1"]
+
+
+def halves(tag):
+    """The requests of one half: tag "before" or "after"."""
+    after = tag == "after"
+    look = ["bclooks"] if after else []
+
+    def shot(what):
+        return f"shot bc-visuals-{tag}-{what}.png 960"
+
+    def request(what, why, steps, wants=()):
+        return {"id": f"bc-visuals-{tag}-{what}", "from": why, "keep_going": True, "steps": steps,
+                "pass": list(wants) if after else [], "fail": FAIL}
+
+    rooms = []
+    for m, name in ROOMS.items():
+        rooms += [f"warp {m} 1", f"until scene field; map {m};(?!.*; script ) 30", "sleep 2", shot("room-" + name)]
+    fight = ["warp 5 1", "until scene field; map 5; 40", "freefield", "battle 80", *BATTLE, shot("scroll-1"), "sleep 0.5",
+             shot("scroll-2"), "cond e0 +Invincible"]
+    spells, dances = [], []
+    for a, name in SPELLS.items():
+        spells += [f"act p0 7 {a} e0 turn", "sleep 0.8", shot(f"spell-{name}-1"), "sleep 0.6", shot(f"spell-{name}-2"),
+                   "sleep 3"]
+    for a, name in DANCES.items():
+        dances += [f"act p0 22 {a} p0 turn", "sleep 3", shot("dance-" + name), "sleep 3"]
+    opera = []
+    for script, name in OPERA.items():
+        opera += ["warp 576 1", "until scene field; map 576; 40", f"script {script}"]
+        for n in range(1, 9):
+            opera += ["sleep 6", shot(f"opera-{name}-{n}"), "press action"]
+        opera += (["bcopera"] if after else []) + ["totitle", "tofield"]
+    return [
+        request("rooms", "c: the rooms' colors, the esper world's and the World of Ruin's", rooms + look,
+                ["; [1-9]\\d* textures repainted"]),
+        request("battle", "slowerbg and c: a battle on a picture that scrolls up; p and removeflashing: spells",
+                fight + spells + look,
+                ["backdrop scroll: 2 pictures at another speed; last (?!none)", "[1-9]\\d* of [1-9]\\d* removed"]),
+        request("dances", "g: the scene each dance puts in place", dances + look + ["endfight", "sleep 4"],
+                ["effect backdrops: 5 scenes changed; last (?!none)"]),
+        request("menu", "n, halloween: the windows", ["warp 5 1", "until scene field; map 5; 40", "freefield", "press menu",
+                                                      "sleep 2", shot("menu"), "press cancel", "sleep 1"]),
+        request("opera", "alasdraco: the cast and the thing thrown, in the opera's own scenes", opera,
+                ["sheets: [1-9]\\d* of the mod's, [1-9]\\d* drawn"]),
+    ]
+
+
+def batch():
+    make = {"id": "bc-visuals-make", "from": "the seed is made and put in", "keep_going": True,
+            "steps": ["boot", f"until seed {SEED} made in 300 check bcevgen {SEED} {FLAGS}", "bccheck", "encounters cancel on",
+                      "bclooks"], "pass": [f"seed {SEED} made in"], "fail": FAIL}
+    start = {"id": "bc-visuals-start", "from": "the game as it is", "keep_going": True,
+             "steps": ["boot", "encounters cancel on"], "pass": [], "fail": FAIL}
+    run = {"kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 40}
+    return {"name": "bc-visuals", "mod": "bc", "about": "how a seed looks, before and after (pr/tests/bc_visuals_batch.py)",
+            "runs": [dict(run, name="bc-visuals-before", requests=[start] + halves("before")),
+                     dict(run, name="bc-visuals-after", requests=[make] + halves("after"))]}
+
+
+if __name__ == "__main__":
+    with open(sys.argv[1], "w", encoding="utf-8", newline="\n") as f:
+        json.dump(batch(), f, indent=1)
+        f.write("\n")

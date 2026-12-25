@@ -16,10 +16,14 @@ namespace BeyondChaos.PR
     {
         public sealed class Seed : SeedInfo
         {
-            public string Mode = "normal", SeedString = "";
+            public string Mode = "normal", SeedString = "", Bingo = "";       // Bingo: the answers its cards were made with
             public SnesAiData SnesAi;                                        // every monster's BC script, run by BcEnemyAi
             public HashSet<int> Magitek = new HashSet<int>();                // characters dealt MagiTek as a command
             public Dictionary<int, int> MonsterChests = new Dictionary<int, int>();   // chest flag -> party (ChestBattles)
+            // `d`: each room BC's Kefka's Tower adds (its map id; tools/bc_tower.py) -> its own monster boxes. A copied
+            // chest keeps the flag of the one it copies, with BC's contents for the new room
+            public Dictionary<int, Dictionary<int, int>> RoomChests = new Dictionary<int, Dictionary<int, int>>();
+            public Dictionary<int, int> ChestsIn(int map) => RoomChests.TryGetValue(map, out var own) ? own : MonsterChests;
             public HashSet<string> Boxes = new HashSet<string>();            // the SNES boxes' PR scripts
             public Dictionary<int, int> EsperBonusVanilla = new Dictionary<int, int>(), EsperBonus = new Dictionary<int, int>();
             public Dictionary<int, int[]> EsperEquip = new Dictionary<int, int[]>();   // dancingmaduin: magicite content id -> allowed status ids
@@ -30,6 +34,9 @@ namespace BeyondChaos.PR
             public List<int> StartLores;                   // BC's starting Lores with o/supernatural (bc_data)
             public Dictionary<int, Command> Commands = new Dictionary<int, Command>();   // BC's commands by PR command id
             public List<(string Title, string[] Lines)> Guide = new List<(string, string[])>();   // tools/bc_guide.py
+            public Dictionary<int, string> UsualNames = new Dictionary<int, string>();   // character 1..14 -> who a renamed one is
+            public Dictionary<string, ColorGrade> OpeningColors = new Dictionary<string, ColorGrade>();   // title, ruins, magitek
+            public string ActiveFlags;   // BC's flags once it is done (the mode's forced ones in, the prohibited out), or null
             public int GuideMessages;                                        // the in-game guide's messages (sc_bc_guide; BcGuide)
         }
 
@@ -79,12 +86,17 @@ namespace BeyondChaos.PR
             var s = new Seed { Id = id, Dir = dir };
             SeedLibrary.ReadCommon(s, r);
             if (r.TryGetProperty("mode", out var m) && m.ValueKind == JsonValueKind.String) s.Mode = m.GetString();
+            if (r.TryGetProperty("bingo_settings", out var bs) && bs.ValueKind == JsonValueKind.String) s.Bingo = bs.GetString();
+            if (r.TryGetProperty("effective_flags", out var ef) && ef.ValueKind == JsonValueKind.String) s.ActiveFlags = ef.GetString();
             if (r.TryGetProperty("seed_string", out var ss) && ss.ValueKind == JsonValueKind.String) s.SeedString = ss.GetString();
             if (r.TryGetProperty("snes_ai", out var sai) && sai.ValueKind == JsonValueKind.Object) s.SnesAi = SnesAiData.Parse(sai);
             if (r.TryGetProperty("magitek", out var mt))
                 foreach (var x in mt.EnumerateArray()) s.Magitek.Add(x.GetInt32());
             if (r.TryGetProperty("monster_chests", out var mch) && mch.ValueKind == JsonValueKind.Object)
                 foreach (var p in mch.EnumerateObject()) s.MonsterChests[int.Parse(p.Name)] = p.Value.GetInt32();
+            if (r.TryGetProperty("tower", out var tower) && tower.TryGetProperty("rooms", out var rooms))
+                foreach (var p in rooms.EnumerateObject())
+                    s.RoomChests[int.Parse(p.Name)] = p.Value.EnumerateObject().ToDictionary(x => int.Parse(x.Name), x => x.Value.GetInt32());
             if (r.TryGetProperty("boxes", out var bxs))
                 foreach (var x in bxs.EnumerateArray()) s.Boxes.Add(x.GetString());
             if (r.TryGetProperty("esper_bonus", out var eb))
@@ -116,6 +128,10 @@ namespace BeyondChaos.PR
                 foreach (var g in guide.EnumerateArray())
                     s.Guide.Add((g.GetProperty("title").GetString(),
                                  g.GetProperty("lines").EnumerateArray().Select(x => x.GetString()).ToArray()));
+            if (r.TryGetProperty("original_names", out var usual) && usual.ValueKind == JsonValueKind.Object)
+                foreach (var p in usual.EnumerateObject()) s.UsualNames[int.Parse(p.Name)] = p.Value.GetString();
+            if (r.TryGetProperty("opening_colors", out var oc) && oc.ValueKind == JsonValueKind.Object)
+                foreach (var p in oc.EnumerateObject()) s.OpeningColors[p.Name] = ColorGrade.Parse(p.Value.GetString());
             if (r.TryGetProperty("guide_messages", out var gm) && gm.ValueKind == JsonValueKind.Number) s.GuideMessages = gm.GetInt32();
             if (r.TryGetProperty("commands", out var cmds) && cmds.ValueKind == JsonValueKind.Object)
                 foreach (var p in cmds.EnumerateObject())

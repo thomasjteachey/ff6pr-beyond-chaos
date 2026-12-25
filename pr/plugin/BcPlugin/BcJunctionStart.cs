@@ -35,6 +35,9 @@ namespace BeyondChaos.PR
             BcJunctionTicks.Clear();
             if (!BcJunction.On || !Hooks.IsA<BattleProgressATB>(__instance)) return;
             BcJunctionTriggers.BattleStart();
+            BcJunctionProcs.BattleStart();
+            BcJunctionLast.BattleStart();
+            BcJunctionControl.BattleStart();
             try
             {
                 Starts++;

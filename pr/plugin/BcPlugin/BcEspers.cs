@@ -40,7 +40,7 @@ namespace BeyondChaos.PR
                 args: new[] { typeof(OwnedCharacterData), typeof(Il2CppSystem.Collections.Generic.List<OwnedCharacterData>), typeof(bool) });
         }
 
-        static bool CanEquip(int statusId, int contentId)
+        internal static bool CanEquip(int statusId, int contentId)
         {
             var allowed = BcSeeds.Active?.EsperEquip;
             return !Plugin.BcMode || statusId > 14 || allowed == null ||

@@ -73,17 +73,22 @@ namespace BeyondChaos.PR
         {
             BcCodes.Patch(h);
             BcItems.Patch(h);
+            BcItemEffects.Patch(h);
             BcWeaponSpecials.Patch(h);
         }
 
         internal static void Update()
         {
+            if (PrKit.Ff6.UmaroEquipment.RetryWhenReady())
+                Kit.Info($"[bc] Umaro's equipment, again: {PrKit.Ff6.UmaroEquipment.State}");
             BcItems.Update();
+            BcItemEffects.Update();
+            PrKit.Ff6.SnesColiseum.Update();    // no running from the Colosseum, but with fightclub
             BcWeaponSpecials.Update();
             BcEquipAnything.Update();
             BcNoRng.Update();
             BcPlaysItself.Update();
-            BcMagicNumbers.Update();
+            PrKit.Ff6.SnesMpNumbers.Update();   // MP damage / healing digits' colours
         }
     }
 }
