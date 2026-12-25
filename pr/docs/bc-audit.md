@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**78.9% by feature and 73.2% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**81.1% by feature and 75.6% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -193,13 +193,13 @@ though those three are `partial` anyway. The weighted figure below is also given
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
 | strangejourney | Entrance shuffle | partial | `bc_entrances.py`, BcEntrances.cs, BcDoorRules.cs, test_bc_entrances (19); bc.md "10:05" and "08:35" entries | 666 of 951 destinations rewired by the count of 2026-11-21; the door index has since matched more doors (1,043 of its 1,129 entrances have one), so count again. The 55 doors both worlds share resolve in the plugin (offline). The ~119 doors split by story version stay as the seed files set them. Never run in game. |
-| espercutegf | Summoner mode: esper traits; switch esper mid-battle | partial | `bc_junction.py:15`, BcJunction*.cs | Missing: Caller's in-battle esper switching, the mode's headline feature. `BcJunctionControl.cs` lets the same esper be summoned again ("caller: ok: summoned once, may summon again"), no other. |
-| espffect | Junction effects on espers | partial | `bc_junction.py`, BcJunction*.cs | By the junction session's count (2026-11-21), 137 of 173 effects behave as BC's, 34 partly, 2 n/a. In game: 54 self-tests passed, 0 failed (logs/20261202-203657_bc-junction.harness.txt). No seed's own effects were seen firing. Those runs made their seeds on a PC with the SNES ROM: until 2026-12-24 a player's generator stopped at every junction code (this row and the five below) with no reason given (tools/bc_romfree.py `patch_junction`). |
-| effectmas | Junction effects on equipment | partial | same | Same 34 partial effects. BC's `description_disruption` (item descriptions) has no port code. |
-| effectory | Junction effects on relics | partial | same | |
-| effectster | Junction effects on monsters and statuses | partial | same | |
-| treaffect | Monsters get their items' junction effects | partial | same | |
-| jejentojori | Innate relics keep their junction effects | partial | same | |
+| espercutegf | Summoner mode: esper traits; switch esper mid-battle | ported | `bc_junction.py:15`, `BcJunctionControl.cs` NextEsper, the kit's `Ff6/BattleEsperLine.cs`; test_caller_order | Left/Right on the esper's line of the battle Magic menu goes through BC's order (E2/18A0), past espers not owned, not the character's or worn by another, then none; it stays on after the battle and its effects count at once. The same esper can be summoned again (in game: "caller: ok"). The menu itself waits for batch `bc-junctions`. |
+| espffect | Junction effects on espers | ported | `bc_junction.py`, BcJunction*.cs, `data/bc_junction_status.json`, test_bc_junction, BcJunction.Tests | Counted again 2026-12-24, one status per effect in `bc_junction_status.json` with its test or evidence: 159 of 173 behave as BC's, 12 with a stated limit, 2 (Luck Font, Luck Sink) do nothing in BC either. The limits: Artist's License (a physical sketch's Vigor), Death's Door (a Condemned countdown's Doom), Dog (shown as a miss), Highwind (no staying in the air), Instant Run and SOS Teleport / Escape (the party leaves together), Overheal (a status tick ends it), Plague (the remaster's countdown), Repel Nuke (BC's register slip not copied), Sneeze Guard (a whole guarded side), Vampire (no number shown). In game on 2026-12-02: 54 self-tests passed; 24 more are written and wait for batch `bc-junctions`, as does a seed whose own effects fire. |
+| effectmas | Junction effects on equipment | ported | same; `describe()`, `junction_text` | Item and esper descriptions name their effects, with a line on what one does; a list too long ends in "…", as BC's does. BC's `description_disruption` is n/a: it only redraws the SNES menu's description window after two lines (patch_description_disruption.txt), which the remaster draws itself. |
+| effectory | Junction effects on relics | ported | same | |
+| effectster | Junction effects on monsters and statuses | ported | same | |
+| treaffect | Monsters get their items' junction effects | ported | same | |
+| jejentojori | Innate relics keep their junction effects | ported | same | |
 
 **Cave** (set by the cave modes; excluded from the weighting so the work isn't counted twice)
 
@@ -390,10 +390,10 @@ The Note column counts the preset's flags that aren't fully carried.
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
 | (a) flags | 23 | 10 | 11 | 1 | 0 | 0 | 1 | 19.2/22 = 87.3% |
-| (b) codes (excluding the caves) | 94 | 15 | 65 | 9 | 1 | 0 | 4 | 70.6/90 = 78.4% |
+| (b) codes (excluding the caves) | 94 | 15 | 72 | 2 | 1 | 0 | 4 | 73.4/90 = 81.6% |
 | (c) modes | 6 | 1 | 2 | 0 | 3 | 0 | 0 | 2.6/6 = 43.3% |
 | (e) always-on steps | 26 | 3 | 12 | 0 | 0 | 0 | 11 | 12.6/15 = 84.0% |
-| **Total** | **149** | 29 | 90 | 10 | 4 | 0 | 16 | **105.0/133 = 78.9%** |
+| **Total** | **149** | 29 | 97 | 3 | 4 | 0 | 16 | **107.8/133 = 81.1%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -409,20 +409,19 @@ numbers are the first audit's; one that is gone is done.
 | 11 | events-ui | Namingway: code and offline test in; his naming screen was never opened in game | bc_events.py | S (in game) |
 | 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
 | 14 | doors | `strangejourney`: count the destinations again with today's door index, the doors not rewired, the ~119 split by story version, the first in-game run; the events BC skips with it (its tables/skipevents.txt "Strange" lines): a player's seed keeps the Fanatics' Tower's magic-only rule, which BC drops (CC/5173; a seed made with the ROM drops it, `bc_parity.py --codes`) | bc_entrances.py, BcEntrances.cs, BcDoorRules.cs | M |
-| 15 | junctions | The 34 partial effects; Caller's esper switching; `description_disruption`; a seed whose own effects fire in game | BcJunction*.cs | M-L |
 | 20 | ingame | `levelcap`: the EXP split in a battle, the Status screen at the cap | batch `bc-base-recovered` | S |
 | 23 | ingame | `u` / `q`: Umaro's menu and airship unequip on the kit's code; a Blizzard Orb cast | batch `bc-base-recovered` | S |
 | 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
-| 36 | ingame | Ported with no in-game pass: f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an event gift, monster boxes, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
+| 36 | ingame | Ported with no in-game pass: the junction codes (batch `bc-junctions`), f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an event gift, monster boxes, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
 | 40 | visuals | `c`: the townspeople in BC's new character palettes (the SNES draws them in the same ones). Each PR picture set needs its SNES palette's number: matching people by their spot gives 79 of about 170 sets, 16 of those with more than one answer | the kit's `event_translate.sprite_assets`, `TexturePaint.cs` | M |
 
-Done since the first audit: 1, 2, 3, 4, 5, 6, 7, 8, 10, 16, 18, 19, 21, 22, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
+Done since the first audit: 1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 16, 18, 19, 21, 22, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
 exported statuses, dancingmaduin, katn and dragonhunt, window colours, Dance and Rage descriptions, the esper bonuses,
 supernatural, the always-on texts, the auction, Gau's auto-recruit; workstream `items`, 2026-12-24: the Rename Card, item-id
 effects, the engine bug probes, mementomori, the small item codes; workstream `tower`, the same day: `d`, `morefanatical`
 and the dirk; workstream `events-ui`, the same day: 12, 28, 29, 30, 33, 34, 37, 39, the race endings, monsters in event gifts,
 the seed's contents in game, original names, the party gear page, saved flag sets, the opening's colours, the esper menu;
-workstream `visuals`, the same day: 9, 17, 25, 26, 32, how a seed looks).
+workstream `visuals`, the same day: 9, 17, 25, 26, 32, how a seed looks; workstream `junctions`, the same day: 15).
 
 The first audit's section 4 (disagreements between it, bc_flags.json and bc.md) is settled: both now take their statuses
 and figures from here.
@@ -444,11 +443,11 @@ the effort each area takes.
 | bc-07 Light events | 8 | 19 | 10 | 8 | 0 | 0 | 0 | 1 | 16.4/18 = 91.1% | 7.29 |
 | bc-08 Sprites | 10 | 21 | 4 | 15 | 1 | 0 | 0 | 1 | 16.4/20 = 82.0% | 8.20 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
-| bc-11 Junction effects | 8 | 7 | 0 | 0 | 7 | 0 | 0 | 0 | 2.8/7 = 40.0% | 3.20 |
+| bc-11 Junction effects | 8 | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 5.6/7 = 80.0% | 6.40 |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 4 | 1 | 3 | 0 | 0 | 3.6/8 = 45.0% | 5.40 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **95.1/130 = 73.2%** |
+| **Total** | **130** | **149** | | | | | | | | **98.3/130 = 75.6%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
