@@ -42,6 +42,9 @@ namespace BeyondChaos.PR
             return on.Count >= tries && on.Count > 0 && on.Last().Missed;
         }
 
+        static int steals, stealRounds;
+        static BattleUnitData robbed;
+
         static void Ready()
         {
             BcSelfTests.Sturdy();
@@ -265,6 +268,30 @@ namespace BeyondChaos.PR
                 int dealt = l.Units.Where(x => x.Targeted).Sum(x => x.Damage);
                 return Hp(P(0)) > 1000 ? $"ok: dealt {dealt}, HP 1000 -> {Hp(P(0))}" : $"FAILED: dealt {dealt}, HP {Hp(P(0))}";
             });
+            // Add Steal: one item from a monster, then no more, and the game's own Steal finds it taken too
+            Add("add_steal", b =>
+            {
+                Ready();
+                BcJunction.Grant(P(0), "add_steal");
+                steals = BcJunctionProcs.Steals;
+                robbed = LivingEnemy();
+                stealRounds = 1;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+            }, b =>
+            {
+                var e = robbed.TryCast<BattleEnemyData>();
+                var m = e?.MonsterMaster;
+                if (m == null) return "FAILED: no monster data";
+                if (m.StealContentId1 <= 0 && m.StealContentId2 <= 0) return $"ok: skipped (monster {m.Id} has nothing to steal)";
+                int strikes = Mine(b, P(0), AttackAbility()).Count, got = BcJunctionProcs.Steals - steals;
+                if (got > 1) return $"FAILED: {got} items from one monster";
+                if (strikes < 12 * stealRounds) return null;
+                if (got == 1) return StealRecord.Taken(e, m) ? $"ok: one item in {strikes} strikes, the game's record says taken" : "FAILED: the game's record says not taken";
+                if (stealRounds == 3) return $"FAILED: nothing stolen in {strikes} strikes";
+                stealRounds++;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+                return null;
+            }, 150);
             // Gilgam Heart: gil for the HP lost
             Add("gilgam_heart", b => { Ready(); BcJunction.Grant(P(0), "gilgam_heart"); Act(LivingEnemy(), P(0), AttackAbility(), AttackCmd); gil = Gil(); }, b =>
             {
