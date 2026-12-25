@@ -15,6 +15,7 @@ namespace BeyondChaos.PR
     //   bccheck                  the live rows and Magicite files against the active seed's folder
     //   bcscreen                 the options screen's self-test (every page, every row) and controller flow
     //   bccontents [SECTION [ENTRY]]   the seed's contents on that screen
+    //   bcopening                the opening's colours: what is changed now
     //   bcflagset show|save|load|delete [NAME]   the player's own flag sets
     static class BcHarness
     {
@@ -38,6 +39,7 @@ namespace BeyondChaos.PR
             Harness.Register("bccontents", a => a.Length == 0 ? Plugin.Screen.ContentsTest()
                     : Plugin.Screen.ContentsTest() + "; " + Plugin.Screen.ListRow(a[0].Replace('_', ' '), a.Length > 1 ? a[1].Replace('_', ' ') : ""),
                 "bccontents [SECTION [ENTRY]]: open the seed's contents on the screen, at an entry, opened (_ for a space)");
+            Harness.Register("bcopening", _ => OpeningColors.Status, "bcopening: the opening's colours: what is changed now");
             Harness.Register("bcflagset", a => Plugin.Screen.SetsTest(a.Length > 0 ? a[0] : "show", a.Length > 1 ? a[1].Replace('_', ' ') : ""),
                 "bcflagset show|save|load|delete [NAME]: the player's own flag sets on the options screen (_ for a space)");
             Harness.Register("bcespertest", _ => EsperTest(), "bcespertest: try BC's LV -1 and LV +50% on cloned character data, and a forbidden dancingmaduin equip");

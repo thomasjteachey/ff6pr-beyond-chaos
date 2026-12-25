@@ -10,23 +10,30 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
-| bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 73% | 11.00 | the opening's colours, saved flag sets |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 81% | 20.18 | dance terrain, monsters in event gifts, in-game checks |
+| bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 87% | 13.00 | in-game checks |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 84% | 20.93 | dance terrain, in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
-| bc-05 Names and explanations in the PR's own words | 4 | 66% | 2.64 | original names in menus, the party gear screen, the esper menu, `save_check` |
+| bc-05 Names and explanations in the PR's own words | 4 | 82% | 3.29 | in-game checks |
 | bc-06 Small codes that are plugin code | 8 | 74% | 5.91 | removeflashing, slowerbg, in-game checks |
 | bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
 | bc-07 Light events | 8 | 87% | 6.93 | Ralse's look, the demon chocobo, in-game checks |
-| bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
+| bc-08 Sprites and palettes | 10 | 78% | 7.80 | map palettes, `p` |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 45% | 5.40 | the three cave modes, strangejourney's other doors |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **89.7 = 69.0%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **93.5 = 71.9%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-24 (workstream `events-ui`): **the events and screens left over**, all checked offline only (the laptop was off;
+  the in-game batch is `bc-events-ui.json`). Races end as BC's do (katn at Kefka in Narshe, dragonhunt at the eighth dragon:
+  the music stops and THE END stays up, no staff roll), with dragonhunt's start and its dragons. With `t`, the eight event
+  gifts can hold a monster. In the game: what a seed holds (`SeedContents`, from BC's spoiler), who a renamed character is,
+  a page with the whole party's gear, saved flag sets, and bingo's questions. The opening takes BC's random colours
+  (`bc_opening.py`, `OpeningColors.cs`), and its credits show BC's active flags. Gogo and Umaro can hold espers. BC's
+  `save_check`, its title logo and the other Myself086 patches are n/a, each with its reason in the audit.
 - 2026-12-24 (workstream `tower`): **Kefka's Tower and the Fanatics' Tower as BC builds them** (`d`, `morefanatical`, the
   dirk). `tools/bc_tower.py` records which room BC copies onto which unused map number and which doors it joins; the
   kit's `room_clones.py` makes the rooms from the player's own files on map ids 644 on, and points the towers' doors at

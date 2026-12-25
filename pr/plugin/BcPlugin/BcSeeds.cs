@@ -35,6 +35,8 @@ namespace BeyondChaos.PR
             public Dictionary<int, Command> Commands = new Dictionary<int, Command>();   // BC's commands by PR command id
             public List<(string Title, string[] Lines)> Guide = new List<(string, string[])>();   // tools/bc_guide.py
             public Dictionary<int, string> UsualNames = new Dictionary<int, string>();   // character 1..14 -> who a renamed one is
+            public Dictionary<string, ColorChange> OpeningColors = new Dictionary<string, ColorChange>();   // title, ruins, magitek
+            public string ActiveFlags;   // BC's flags once it is done (the mode's forced ones in, the prohibited out), or null
             public int GuideMessages;                                        // the in-game guide's messages (sc_bc_guide; BcGuide)
         }
 
@@ -85,6 +87,7 @@ namespace BeyondChaos.PR
             SeedLibrary.ReadCommon(s, r);
             if (r.TryGetProperty("mode", out var m) && m.ValueKind == JsonValueKind.String) s.Mode = m.GetString();
             if (r.TryGetProperty("bingo_settings", out var bs) && bs.ValueKind == JsonValueKind.String) s.Bingo = bs.GetString();
+            if (r.TryGetProperty("effective_flags", out var ef) && ef.ValueKind == JsonValueKind.String) s.ActiveFlags = ef.GetString();
             if (r.TryGetProperty("seed_string", out var ss) && ss.ValueKind == JsonValueKind.String) s.SeedString = ss.GetString();
             if (r.TryGetProperty("snes_ai", out var sai) && sai.ValueKind == JsonValueKind.Object) s.SnesAi = SnesAiData.Parse(sai);
             if (r.TryGetProperty("magitek", out var mt))
@@ -127,6 +130,8 @@ namespace BeyondChaos.PR
                                  g.GetProperty("lines").EnumerateArray().Select(x => x.GetString()).ToArray()));
             if (r.TryGetProperty("original_names", out var usual) && usual.ValueKind == JsonValueKind.Object)
                 foreach (var p in usual.EnumerateObject()) s.UsualNames[int.Parse(p.Name)] = p.Value.GetString();
+            if (r.TryGetProperty("opening_colors", out var oc) && oc.ValueKind == JsonValueKind.Object)
+                foreach (var p in oc.EnumerateObject()) s.OpeningColors[p.Name] = ColorChange.Parse(p.Value);
             if (r.TryGetProperty("guide_messages", out var gm) && gm.ValueKind == JsonValueKind.Number) s.GuideMessages = gm.GetInt32();
             if (r.TryGetProperty("commands", out var cmds) && cmds.ValueKind == JsonValueKind.Object)
                 foreach (var p in cmds.EnumerateObject())

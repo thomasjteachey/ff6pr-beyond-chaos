@@ -203,7 +203,8 @@ namespace BeyondChaos.PR
             const string consonants = "bcdfghjklm";
             var digits = new string((seed?.SeedText ?? "").Where(char.IsDigit).ToArray());
             var code = new string(digits.Select(d => consonants[d - '0']).ToArray()).ToUpperInvariant();
-            var flags = (seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            // manage_opening reads BC's active flags, which a mode can add to or cut
+            var flags = (seed?.ActiveFlags ?? seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var letters = new string(flags.Where(f => f.Length == 1 && char.IsLetter(f[0])).Select(f => f[0]).OrderBy(c => c).ToArray())
                 .ToUpperInvariant();
             Note($"seed display: {code}, flags {letters}");

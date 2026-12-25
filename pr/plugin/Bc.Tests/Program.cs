@@ -63,6 +63,19 @@ static class Program
         Check(BeyondChaos.PR.Bingo.Parse("z,40,q,0").ToString() == "aims,7,n,1" && BeyondChaos.PR.Bingo.Parse(null).ToString() == "aims,5,n,1", "bingo: nonsense");
     }
 
+    // the opening's colour changes (tools/bc_opening.py keeps them, test_bc BcOpeningColors holds them to BC's own)
+    static void OpeningColorChanges()
+    {
+        BeyondChaos.PR.ColorChange Of(string json) => BeyondChaos.PR.ColorChange.Parse(System.Text.Json.JsonDocument.Parse(json).RootElement);
+        Check(Of("{\"swap\": \"201\", \"middle\": 0}").Of(80, 160, 240) == (240, 80, 160), "opening: each channel from the one named");
+        Check(Of("{\"swap\": \"201\", \"middle\": -45}").Of(80, 160, 240) == (240, 80, 120), "opening: the middle halfway to the lowest");
+        Check(Of("{\"swap\": \"012\", \"middle\": 45}").Of(80, 160, 240) == (80, 200, 240), "opening: the middle halfway to the highest");
+        Check(Of("{\"swap\": \"210\", \"middle\": 75}").Of(255, 255, 255) == (255, 255, 255) && Of("{\"swap\": \"210\", \"middle\": -75}").Of(0, 0, 0) == (0, 0, 0), "opening: white and black stay");
+        var byLight = Of("{\"swap\": [" + string.Join(",", Enumerable.Range(0, 94).Select(i => i < 40 ? "\"210\"" : "\"012\"")) + "], \"middle\": 0}");
+        Check(byLight.Of(80, 16, 0) == (0, 16, 80) && byLight.Of(248, 160, 0) == (248, 160, 0), "opening: dark and light colours apart");
+        try { Of("{\"swap\": \"013\", \"middle\": 0}"); Check(false, "opening: a channel there isn't"); } catch (FormatException) { }
+    }
+
     static int Main(string[] args)
     {
         var path = args.Length > 0 ? args[0] : Path.Combine("..", "BcPlugin", "bc_flags.json");
@@ -76,6 +89,7 @@ static class Program
         Contents();
         FlagSets();
         BingoAnswers();
+        OpeningColorChanges();
         Check(PrKit.Ff6.SnesRagesRules.RageAbility(1) == 800 && PrKit.Ff6.SnesRagesRules.RageAbility(255) == 1054, "rage abilities 800..1054");
         Check(PrKit.Ff6.SnesRagesRules.RageAbility(0) == 0 && PrKit.Ff6.SnesRagesRules.RageAbility(256) == 0, "no rage for 0 or past 255");
         // bc-15's battle 1 (party 1: one monster 26) teaches rage 825, in range; bc-15b's battle 207 (Ahriman 252) 1051

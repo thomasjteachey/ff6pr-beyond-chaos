@@ -20,6 +20,7 @@
     <Compile Include="..\PrKit\Seeds\SavedFlagSets.cs" Condition="Exists('..\PrKit\Seeds\SavedFlagSets.cs')" />
     <Compile Include="..\..\..\kit\pr\plugin\PrKit\Seeds\SavedFlagSets.cs" Condition="!Exists('..\PrKit\Seeds\SavedFlagSets.cs')" />
     <Compile Include="..\BcPlugin\Bingo.cs" />
+    <Compile Include="..\BcPlugin\ColorChange.cs" />
     <!-- which rages a won battle teaches (the kit's SnesRages, BcSkills' `o`/`w`) -->
     <Compile Include="..\PrKit\Ff6\SnesRagesRules.cs" Condition="Exists('..\PrKit\Ff6\SnesRagesRules.cs')" />
     <Compile Include="..\..\..\kit\pr\plugin\PrKit\Ff6\SnesRagesRules.cs" Condition="!Exists('..\PrKit\Ff6\SnesRagesRules.cs')" />
