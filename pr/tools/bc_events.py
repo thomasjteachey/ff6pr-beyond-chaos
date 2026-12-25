@@ -2199,7 +2199,8 @@ def strangejourney(ctx):
     return {"scenes": [CAFE, SHADOW_JOINS]}
 
 
-HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney, "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
+HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney,
+            "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
             "airship": airship, "worringtriad": worringtriad, "notawaiter": notawaiter, "r": r, "mimetime": mimetime,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,
