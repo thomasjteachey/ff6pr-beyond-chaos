@@ -153,7 +153,7 @@ class BcParity(unittest.TestCase):
         import ff6snes as S
         h = hashlib.sha1(sys.version.encode())
         tools = os.path.dirname(os.path.abspath(bc_run.__file__))
-        for f in (bc_run.__file__, os.path.join(tools, "bc_remon.py"), S.__file__, P.__file__):
+        for f in (bc_run.__file__, os.path.join(tools, "bc_remon.py"), os.path.join(tools, "bc_opening.py"), S.__file__, P.__file__):
             if os.path.isfile(f):
                 h.update(f.encode() + open(f, "rb").read())
         rom = EXE_ROMS[0]

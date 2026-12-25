@@ -1,7 +1,4 @@
 {
  "about": "Findings of the beyond-chaos offline audit that are known, each with why. A finding that is fixed must leave this file: the audit lists it as FIXED until it does.",
- "accepted": {
-  "checks/generator/bc_gifts: BN: BC's monster in a box isn't ported, the game's own gift stays": "events-ui (docs/bc-audit.md gap 39): BC's `t` can put a monster in one of the four gifts the game's scripts hand out at the Sealed Gate and in Owzer's house. The seed keeps the game's own gift there and says so in its log",
-  "checks/generator/bc_gifts: BNBN: BC's monster in a box isn't ported, the game's own gift stays": "events-ui (docs/bc-audit.md gap 39): BC's `t` can put a monster in one of the four gifts the game's scripts hand out at the Sealed Gate and in Owzer's house. The seed keeps the game's own gift there and says so in its log"
- }
+ "accepted": {}
 }
