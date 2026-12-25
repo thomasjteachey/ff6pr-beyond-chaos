@@ -47,11 +47,7 @@ namespace BeyondChaos.PR
             catch (Exception e) { Hooks.WarnOnce("bc-opening", e); }
         }
 
-        static Func<Color32, Color32> Change(BcSeeds.Seed s, string of)
-        {
-            if (s == null || !s.OpeningColors.TryGetValue(of, out var c)) return null;
-            return p => { var (r, g, b) = c.Of(p.r, p.g, p.b); return new Color32(r, g, b, p.a); };
-        }
+        static ColorGrade Change(BcSeeds.Seed s, string of) => s != null && s.OpeningColors.TryGetValue(of, out var c) ? c : null;
 
         internal static void Update()
         {

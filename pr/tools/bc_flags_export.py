@@ -87,12 +87,9 @@ LABELS = {
 # why a flag is "na", or not here yet: the first words of its help on the Beyond Chaos screen
 PORT_NOTE = {
     "nicerpoison": "An SNES display fix: the Pixel Remaster draws Poison its own way.",
-    "slowerbg": "An SNES display fix: the Pixel Remaster scrolls its backgrounds its own way.",
-    "p": "The Pixel Remaster's spell and weapon effects are its own particle art, not palette sprites.",
     "sketch": "The Sketch glitch is SNES memory corruption the Pixel Remaster doesn't have.",
     "relicmyhat": "The Pixel Remaster's equipment and shop screens already work this way.",
     "tastetherainbow": "SNES status-aura palette cycling; the Pixel Remaster draws status effects its own way.",
-    "removeflashing": "Edits SNES animation scripts; the Pixel Remaster's effects are its own.",
     "equipanything": "Any weapon, armor or relic can be held in a hand, by anyone; items that aren't equipment can't (the game's equip slots hold only weapons and armor).",
     "morefanatical": "Later in this port (with the random final dungeon).",
     "thescenarionottaken": "Later in this port (Divergent paths).",

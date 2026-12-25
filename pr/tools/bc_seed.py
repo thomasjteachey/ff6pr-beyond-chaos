@@ -284,9 +284,11 @@ def main():
         import bc_events       # bc-events: records BC's Zozo clock shuffles as BC makes them (no draws of ours)
         import bc_data         # bc-seeds: records BC's event gifts as BC rerolls them (no draws of ours)
         import bc_tower        # bc-tower: records the rooms and doors of BC's own tower (no draws of ours)
+        import bc_looks        # bc-visuals: records how BC recolors each palette (no draws of ours)
         data, spoiler = bc_run.run(vanilla, seed, a.mode, flags, say=lambda line: bc_out.write(line + "\n"), capture=capture,
                                    prepare=lambda: (bc_sprites.prepare(capture), bc_events.prepare(capture),
-                                                    bc_data.prepare(capture), bc_tower.prepare(capture)),
+                                                    bc_data.prepare(capture), bc_tower.prepare(capture),
+                                                    bc_looks.prepare(capture)),
                                    romfree=ROMFREE, bingo=a.bingo)
     except Exception as e:  # noqa: BLE001
         import traceback
@@ -481,6 +483,16 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's monster pictures weren't made: {e}")
+    # bc-visuals: `c`'s rooms and battle backgrounds, `p`'s attacks and weapons, `g`'s dance scenes, slowerbg and
+    # removeflashing into bc_looks.json: which change each palette took (tools/bc_looks.py, BcLooks.cs)
+    try:
+        looks = bc_looks.build(out, capture, data, vanilla, eff, log=lambda m: log.write(m + "\n"))
+        if looks:
+            info["looks"] = looks
+    except Exception as e:  # noqa: BLE001 - the seed still plays in the game's own colors
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's colors weren't made: {e}")
     # bc-music: johnnydmad's songs (BC's output, its own tracklist) into music/ (a song pack + bc_music.json),
     # played in game by the kit's SNES player (tools/bc_music.py, BcMusic.cs)
     try:

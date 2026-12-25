@@ -1522,9 +1522,9 @@ def opera_lines(story, vars_, flags):
 
 # alasdraco's prop: BC's object on the rafters in Ultros's place of the 4-ton weight (its opera log "Opera Rafters"),
 # the weight's object in the opera's three event layers (Map_20161_5: asset 157) given the PR asset the kit learned
-# for BC's SNES sprite (event_translate.sprite_assets). BC's book and rat have no PR asset learned: the weight stays.
-# The balcony's bouquet has no object in the PR's maps to re-skin (its words carry BC's item: {operaItem}).
-RAFTER_ASSETS = {"letter": 94, "mini statue": 103, "baby": 9, "4 ton weight": 157, "fire": 24}
+# for BC's SNES sprite (event_translate.sprite_assets), or found by its picture (the book, the rat).
+# The balcony's bouquet is no map object but a picture of the opera's scenes: bc_sprites.opera draws BC's thing there.
+RAFTER_ASSETS = {"letter": 94, "mini statue": 103, "baby": 9, "4 ton weight": 157, "fire": 24, "book": 93, "rat": 209}
 RAFTER_LAYERS = [("map_20161", "Map_20161", "Map_20161_5", f) for f in ("ev_e_0330.json", "ev_e_0341.json", "ev_e_0344.json")]
 MAP_FILES["alasdraco"] = list(RAFTER_LAYERS)
 

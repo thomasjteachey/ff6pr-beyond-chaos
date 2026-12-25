@@ -93,7 +93,7 @@ class BcFlags(unittest.TestCase):
         wrong = {k: (self.doc["flags"][k]["port"], audit[k]) for k in audit if self.doc["flags"][k]["port"] != audit[k]}
         self.assertEqual(wrong, {}, "bc_flags.json port vs the audit's: re-run tools/bc_flags_export.py")
         # the rows the 2026-11-21 audit had stale (an exporter override covered two of them until 2026-11-26)
-        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "partly"))
+        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "yes"))
         src = open(E.__file__, encoding="utf-8").read()
         self.assertNotRegex(src, r"port_of\.update\(", "a hard-coded port override in bc_flags_export.py")
 
@@ -1010,14 +1010,14 @@ class BcOpeningColors(unittest.TestCase):
         rolls = random.Random(5)
         for seed in range(12):
             made = self.changes(seed, self.R.MAGITEK_BYTES)
-            kept = json.loads(json.dumps(self.B.colors(made)))
+            kept = self.B.colors(made)
             self.assertEqual(sorted(kept), ["magitek", "ruins", "title"])
-            self.assertNotEqual(kept["title"]["swap"], "012")            # always: some change
-            self.assertEqual(len(kept["magitek"]["swap"]), 94)
+            self.assertNotEqual(kept["title"].split(":")[2][0], "0")     # always: some change
+            self.assertIn(len(kept["magitek"].split(":")[1]), (1, 94))   # by brightness, or one rule for all
             for scene, change in zip(self.B.SCENES, made):
                 rgb = [tuple(rolls.randrange(32) for _ in range(3)) for _ in range(200)] + [(0, 0, 0), (31, 31, 31), (9, 9, 4)]
                 want = change([r | g << 5 | b << 10 for r, g, b in rgb])
-                got = [r | g << 5 | b << 10 for r, g, b in (self.B.apply(kept[scene], c) for c in rgb)]
+                got = [r | g << 5 | b << 10 for r, g, b in (self.B.describe(change).map5(*c) for c in rgb)]
                 self.assertEqual(got, want, (seed, scene))
 
     def test_the_stand_in_palette_changes_as_the_roms(self):
