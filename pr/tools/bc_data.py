@@ -114,35 +114,12 @@ def coral(out, name):
             lines.append(f"{k}\t{v}")
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write("\r\n".join(lines))
-    story = os.path.join(out, *seed_live.MESSAGE_PATH.split("/"), STORY + ".txt")
-    have = {}
-    if os.path.exists(story):
-        with open(story, encoding="utf-8") as f:
-            for line in f.read().splitlines():
-                if "\t" in line:
-                    k, v = line.split("\t", 1)
-                    have[k] = v
-    for k, v in story_lines(CORAL_LINES).items():
-        have[k] = v.replace("coral", name)
-    os.makedirs(os.path.dirname(story), exist_ok=True)
-    with open(story, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(f"{k}\t{v}\r\n" for k, v in have.items()))
+    seed_live.merge_messages(out, STORY, {k: v.replace("coral", name) for k, v in story_lines(CORAL_LINES).items()})
 
 
 def _story(out, lines):
     """Merges {key: text} into the seed's story_mes_en (other steps may write it too)."""
-    story = os.path.join(out, *seed_live.MESSAGE_PATH.split("/"), STORY + ".txt")
-    have = {}
-    if os.path.exists(story):
-        with open(story, encoding="utf-8") as f:
-            for line in f.read().splitlines():
-                if "\t" in line:
-                    k, v = line.split("\t", 1)
-                    have[k] = v
-    have.update(lines)
-    os.makedirs(os.path.dirname(story), exist_ok=True)
-    with open(story, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(f"{k}\t{v}\r\n" for k, v in have.items()))
+    seed_live.merge_messages(out, STORY, lines)
 
 
 def content_name(content_id):

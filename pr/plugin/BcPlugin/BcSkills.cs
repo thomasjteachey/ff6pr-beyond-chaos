@@ -182,8 +182,8 @@ namespace BeyondChaos.PR
             var s = BcSeeds.Active;
             if (s == null) return "bcskills: no seed";
             var sets = StartSkills.Sets;
-            string Count(OwnedCharacterData c, int first, int last) =>
-                c.OwnedAbilityList == null ? "0" : c.OwnedAbilityList.ToArray().Count(a => a?.Ability != null && a.Ability.Id >= first && a.Ability.Id <= last && a.SkillLevel >= 100).ToString();
+            // shown known (either copy of the character's abilities: StartSkills)
+            string Count(OwnedCharacterData c, int first, int last) => StartSkills.Known(c, first, last).Count.ToString();
             var owned = StartSkills.Owned().ToList();
             var chars = owned.Select(c =>
                 $"{c.characterStatusId}:Lv{c.Parameter.ConfirmedLevel()}[{string.Join(",", c.CommandList?.ToArray().Where(x => x != null).Select(x => x.Id) ?? Enumerable.Empty<int>())}]" +
@@ -192,8 +192,7 @@ namespace BeyondChaos.PR
             {
                 var holders = StartSkills.Holders(x.Command);
                 if (holders.Count == 0) return $"{x.Command}: no holder";
-                var known = new HashSet<int>(owned.SelectMany(c => c.OwnedAbilityList?.ToArray() ?? new OwnedAbility[0])
-                    .Where(a => a?.Ability != null && a.Ability.Id >= x.First && a.Ability.Id <= x.Last && a.SkillLevel >= 100).Select(a => a.Ability.Id));
+                var known = new HashSet<int>(owned.SelectMany(c => StartSkills.Known(c, x.First, x.Last)));
                 bool all = holders.All(h => known.All(id => StartSkills.Knows(h, id)));
                 return $"{x.Command}: shared {(all ? "yes" : "no")} ({known.Count})";
             });

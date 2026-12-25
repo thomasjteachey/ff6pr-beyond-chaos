@@ -13,13 +13,15 @@ namespace BeyondChaos.PR
 {
     // Beyond Chaos's item specials the PR's tables can't hold (the rest is data: tools/bc_items.py rewrites the
     // seed's equipment in BC's item layout: item-use spells and breaks, procs, MBlock and Evade on weapons,
-    // command changers, throwing, the statuses equipment wears). From bc_battle.json "items":
+    // command changers, throwing, the statuses equipment wears; BcItemEffects has the effects the game keys on item
+    // ids). From bc_battle.json "items":
     //   vigor    equipment with BC's "Vigor +50%" (SNES byte 11 bit 7, C2/0F30: Vigor += Vigor/2 after the
     //            equipment sums; the PR builds it into the Hyper Wrist only): Strength x1.5 (to 255)
     //   immune   a weapon's status immunities (bytes 6-7; the PR's weapons have no such column)
     //   rerise   monsters BC starts with Rerise (status byte 4 bit 2, its HP cap: darkworld makes it common)
-    //   auto     auto Stop (byte 8 bit 4, which no vanilla item has: the SNES sets it once at battle start, $3C6D;
-    //            as a wear condition the PR would keep it on): given at battle start (auto Slow is the porter's)
+    //   auto     worn Stop, Sleep and Near Fatal (no vanilla item has them: the SNES sets them once at battle start,
+    //            $3C6C/$3C6D; as a wear condition the PR would keep them on): given at battle start (auto Slow is the
+    //            porter's)
     static class BcItems
     {
         static int stamp = -1;
@@ -51,17 +53,19 @@ namespace BeyondChaos.PR
                 if (it.TryGetProperty(name, out var m) && m.ValueKind == JsonValueKind.Object)
                     foreach (var p in m.EnumerateObject())
                         if (int.TryParse(p.Name, out int cid)) into[cid] = p.Value.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            Kit.Info($"[bc] items: {vigor.Count} with Vigor +50%, {immune.Count} weapons with immunities, {auto.Count} with auto Stop");
+            Kit.Info($"[bc] items: {vigor.Count} with Vigor +50%, {immune.Count} weapons with immunities, {auto.Count} with a status at battle start");
         }
 
         static bool Any => Plugin.BcMode && BcSeeds.Active != null;
 
+        // the items a character wears, then an innate relic (mementomori)
         internal static IEnumerable<int> Worn(OwnedCharacterData c)
         {
             var eq = c?.EquipmentData;
             if (eq == null) yield break;
             foreach (var it in eq.Values)
                 if (it != null) yield return it.ContentId;
+            foreach (var id in BcMementoMori.ContentsOf(c)) yield return id;
         }
 
         public static void Patch(Harmony h)
@@ -122,7 +126,7 @@ namespace BeyondChaos.PR
             given = false;       // the next frame gives it, as at a battle's start
         }
 
-        // auto Slow / Stop once per battle, as soon as the party is there
+        // the worn statuses once per battle, as soon as the party is there
         static bool given;
 
         internal static void Update()

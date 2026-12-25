@@ -35,6 +35,17 @@ def seed_folder(tables, messages=("system",)):
     return out
 
 
+def extra_data(out):
+    """The vanilla battle_extra_data (weapons' spells on a hit) in the seed folder; its path."""
+    import json
+    import port_procs as PP
+    path = os.path.join(out, "files", PP.GROUP, *PP.ASSET.split("/")) + ".json"
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(PP.vanilla_extra(), f)
+    return path
+
+
 def table(out, name):
     with open(os.path.join(out, *L.MASTER_PATH.split("/"), name + ".csv"), encoding="utf-8") as f:
         return P.Table(name, f.read())
@@ -171,12 +182,8 @@ class Items(unittest.TestCase):
     def setUpClass(cls):
         import json
         import bc_items
-        import port_procs as PP
         cls.out = seed_folder(["weapon", "armor", "ability", "content", "function_group", "condition_group"])
-        extra = os.path.join(cls.out, "files", PP.GROUP, *PP.ASSET.split("/")) + ".json"
-        os.makedirs(os.path.dirname(extra))
-        with open(extra, "w", encoding="utf-8") as f:
-            json.dump(PP.vanilla_extra(), f)
+        extra = extra_data(cls.out)
         cls.part = bc_items.battle_part(cls.out, EXE_ROM, "", "", lambda m: None)
         with open(extra, encoding="utf-8") as f:
             cls.extra = json.load(f)
@@ -205,7 +212,8 @@ class Items(unittest.TestCase):
         for weapon in (40, 76, 82):                                 # Kodachi?, Bone Club?, Trump?
             self.assertIn(weapon, procs)
             self.assertEqual(procs[weapon]["ability_per"], 25)
-            self.assertEqual(self.t["weapon"][weapon]["process_prog"], "ADD_MAGIC")
+            own = P.Table("weapon")[weapon]["process_prog"]         # one with a program of its own keeps it (the Assassin's kill)
+            self.assertEqual(self.t["weapon"][weapon]["process_prog"], "ADD_MAGIC" if own == "None" else own, weapon)
         self.assertEqual(self.t["ability"][procs[40]["ability_id"]]["type_id"], "629")
 
     def test_throw_and_left_to_the_porter(self):
@@ -227,6 +235,173 @@ class Items(unittest.TestCase):
         self.assertEqual(self.part["immune"], {"158": [33]})        # Rainbow Brush: no Vanish
         self.assertEqual(self.part["auto"], {"161": [26], "300": [26]})   # auto Stop: Pinwheel, Hero's Ring
         self.assertEqual(self.part["rerise"], [371])
+
+
+@unittest.skipUnless(os.path.exists(EXE_ROM) and os.path.exists(P.VANILLA_ROM), "needs BC's test seed ROM and the vanilla ROM")
+class ItemEffects(unittest.TestCase):
+    """What the PR's tables can't say of BC's items, from the New Player seed's ROM with item bytes changed: effects
+    the game keys on item ids, Tools that cast, the Rename Card as a weapon."""
+    TABLES = ["weapon", "armor", "ability", "content", "function_group"]
+    ITEMS, SIZE = 0x185000, 30
+
+    @classmethod
+    def setUpClass(cls):
+        import ff6snes as S
+        cls.S = S
+        cls.base = bytes(S.rom_bytes(EXE_ROM))
+        cls.n = 0
+
+    def tearDown(self):
+        import idmap as M
+        M.ITEM_OVERRIDES.clear()
+        for t in ("weapon", "armor", "item", "content"):
+            P.ADDED_ROWS.pop(t, None)
+
+    def rom(self, changes, raw=None):
+        """BC's ROM with {(slot, byte): (bits to clear, bits to set)} in the item table, and {offset: bytes}."""
+        d = bytearray(self.base)
+        for (slot, byte), (clear, put) in changes.items():
+            at = self.ITEMS + self.SIZE * slot + byte
+            d[at] = d[at] & ~clear | put
+        for at, b in (raw or {}).items():
+            d[at:at + len(b)] = b
+        ItemEffects.n += 1
+        path = os.path.abspath(f"bc_items_test_{ItemEffects.n}.sfc")
+        self.S.MEMORY[path] = bytes(d)
+        self.addCleanup(self.S.MEMORY.pop, path, None)
+        return path
+
+    def port(self, rom, flags="", identity=False):
+        """battle_part's plugin data and the seed folder it wrote; identity: after the porter's own item step."""
+        import bc_items
+        import bc_seed
+        import item_identity
+        import types
+        out = seed_folder(self.TABLES)
+        self.addCleanup(shutil.rmtree, out, True)
+        extra_data(out)
+        messages = {}
+        if identity:
+            prof, tables = types.SimpleNamespace(item_identity="changed", weapon_animation=bc_seed.weapon_animation), {}
+            item_identity.prepare(prof, self.S.Rom(P.VANILLA_ROM), self.S.Rom(rom), tables, messages, lambda *a: None)
+            for name, t in tables.items():
+                with open(os.path.join(out, *L.MASTER_PATH.split("/"), name + ".csv"), "w", encoding="utf-8", newline="") as f:
+                    f.write(t.to_csv(t.rows.keys()))
+        return bc_items.battle_part(out, rom, "", flags, lambda m: None), out, messages
+
+    @staticmethod
+    def lists(part):
+        return {(r["effect"], r["member"]): [e["content_id"] for e in r["mod"]] for r in part["tables"]}
+
+    def test_the_seed_as_bc_made_it(self):
+        part, _, _ = self.port(EXE_ROM)
+        self.assertEqual(part["twins"], {})
+        self.assertEqual(part["encounters"], {"half_encounters": [322], "no_encounters": [321]})
+        self.assertEqual(part["effects"], {"random_evade": [311], "low_hp_reflect": [], "dear_criticals": []})
+        self.assertNotIn("step_heal", {r["effect"] for r in part["tables"]})     # the Tintinabar, on BC's own bit
+
+    def test_statuses_given_at_battle_start(self):
+        # worn Stop (8.4), Near Fatal (25.1) and Sleep (25.7): the SNES sets them once; Condemned (25.0) is the porter's
+        part, _, _ = self.port(self.rom({(0, 25): (0, 0x83), (198, 8): (0, 0x10), (198, 25): (0, 0x80)}))
+        self.assertEqual({k: part["auto"].get(k) for k in ("94", "297")}, {"94": [4, 7], "297": [26, 7]})
+
+    def test_dear_criticals(self):
+        # special 15 (byte 27): a critical for 28-35 MP; 7 and 14 are the game's own MP criticals
+        part, _, _ = self.port(self.rom({(0, 27): (0xF0, 0xF0)}))
+        self.assertEqual(part["effects"]["dear_criticals"], [94])
+        self.assertTrue(any(94 in v for k, v in self.lists(part).items() if k[0] == "mp_critical"))
+
+    def test_a_weapon_with_a_program_of_its_own_that_casts(self):
+        # the Thief Knife still steals with a spell on it: the spell comes from battle_extra_data, not process_prog
+        import json
+        import idmap as M
+        import port_procs as PP
+        thief = next(i for i, r in P.Table("weapon").rows.items() if r["process_prog"] == "THIEFS_KNIFE")
+        slot = next(s for s in range(256) if M.default_item(s) == ("weapon", thief))
+        _, out, _ = self.port(self.rom({(slot, 18): (0xFF, 0x00), (slot, 19): (8, 4)}))         # Fire, 25%
+        self.assertEqual(table(out, "weapon")[thief]["process_prog"], "THIEFS_KNIFE")
+        with open(os.path.join(out, "files", PP.GROUP, *PP.ASSET.split("/")) + ".json", encoding="utf-8") as f:
+            procs = {e["weapon_id"]: e["ability_id"] for e in json.load(f)["add_ability_weapon"]}
+        self.assertIn(thief, procs)
+
+    def test_moved_relic_effects(self):
+        # `i` takes the Sprint Shoes', Charm Bangle's, Moogle Charm's and Tintinabar's effects to other items
+        dirk, rage = 0, 198
+        part, _, _ = self.port(self.rom({(230, 5): (0x20, 0), (rage, 5): (0, 0x20),          # dash
+                                         (223, 5): (1, 0), (dirk, 5): (0, 1),                # half encounters
+                                         (222, 5): (2, 0), (rage, 12): (0, 0x80),            # none; step healing
+                                         (229, 12): (0x80, 0), (dirk, 13): (0, 4)}))         # Reflect at low HP
+        got, ring, dirk = self.lists(part), 297, 94
+        self.assertEqual(got[("dash", "DashItemId")], [ring])
+        self.assertEqual(got[("half_encounters", "EncountDownItemId")], [dirk])
+        self.assertEqual(got[("no_encounters", "NonEncountItemId")], [])
+        self.assertEqual({k[1] for k, v in got.items() if k[0] == "step_heal" and v == [ring]}, {"HealingItemId"})
+        self.assertEqual(sum(r["effect"] == "step_heal" for r in part["tables"]), 2)          # both places the game asks
+        self.assertEqual(part["encounters"], {"half_encounters": [dirk], "no_encounters": []})
+        self.assertEqual(part["effects"]["low_hp_reflect"], [dirk])
+
+    def test_an_innate_relic_needs_every_list(self):
+        import item_tables
+        part, _, _ = self.port(EXE_ROM, "b mementomori:14 w")
+        self.assertEqual({r["effect"] for r in part["tables"]}, set(item_tables.EFFECTS))
+
+    def test_a_tool_and_a_scroll_that_cast(self):
+        # collateraldamage and `i`: byte 0 bit 5 and byte 18's spell, used up with byte 19 bit 3
+        fire, cure = 0x00, 0x2D
+        part, out, _ = self.port(self.rom({(163, 0): (0, 0x20), (163, 18): (0xFF, fire), (163, 19): (0x0C, 0x08),
+                                           (171, 0): (0, 0x20), (171, 18): (0xFF, cure), (171, 19): (0x0C, 0)}))
+        import idmap as M
+        armor, content, ability = (table(out, n) for n in ("armor", "content", "ability"))
+        tool, scroll = (M.content_id(*M.item(i)) for i in (163, 171))
+        self.assertEqual(set(part["twins"]), {str(tool), str(scroll)})
+        for item, slot, spell, rate in ((tool, 163, fire, "100"), (scroll, 171, cure, "0")):
+            twin = content[part["twins"][str(item)]]
+            row = armor[int(twin["type_value"])]
+            self.assertEqual((twin["type_id"], twin["mes_id_name"]), ("3", content[item]["mes_id_name"]))
+            self.assertEqual(row["destroy_rate"], rate)
+            cast = ability[int(row["trigger_ability_id"])]
+            self.assertEqual(cast["battle_function_group_id"], ability[M.spell(spell)]["battle_function_group_id"])
+            self.assertEqual(part["monster_item_use"][str(slot)], int(row["trigger_ability_id"]))
+        self.assertEqual(content[tool], P.Table("content")[tool])                             # the Tool's own row stays
+
+    def test_a_spell_that_is_no_magic(self):
+        # electricboogaloo: an item may cast any skill (a SwdTech, a Lore, an enemy's own), by a copy that costs nothing
+        import idmap as M
+        for skill in (0x55, 0x82, 0x8B, 0xAF, 0xF0):
+            if M.spell(skill) is None:
+                continue
+            part, out, _ = self.port(self.rom({(5, 0): (0, 0x20), (5, 18): (0xFF, skill), (5, 19): (0x0C, 0x08)}))
+            weapon, ability = table(out, "weapon"), table(out, "ability")
+            copy, own = ability[int(weapon[M.item(5)[1]]["trigger_ability_id"])], ability[M.spell(skill)]
+            self.assertEqual((copy["battle_function_group_id"], copy["renge_id"]), (own["battle_function_group_id"], own["renge_id"]), hex(skill))
+            self.assertEqual((copy["ability_wait"], copy["invalid_reflection"]), ("0", "1"), hex(skill))
+
+    def test_sprint_shoes_that_break(self):
+        # sprint_shoes_break: the Sprint Shoes cast a spell and are used up, like any armor
+        import idmap as M
+        _, out, _ = self.port(self.rom({(230, 0): (0, 0x20), (230, 18): (0xFF, 0x1F), (230, 19): (0x0C, 0x08)}))
+        row = table(out, "armor")[M.item(230)[1]]
+        self.assertEqual(row["destroy_rate"], "100")
+        self.assertNotEqual(row["trigger_ability_id"], "0")
+
+    def test_the_rename_card_as_a_weapon(self):
+        # m + t + q: BC writes one of its own weapons over slot 231 and its battle pictures to F0/4700
+        import idmap as M
+        raw = bytearray(self.S.items(self.S.Rom(P.VANILLA_ROM))[62].raw)                      # a spear's record
+        raw[18], raw[19], raw[27] = 0x00, 0x04, 0xE0 | raw[27] & 15                           # casts Fire on a hit; may break
+        look = bytes(self.S.rom_bytes(P.VANILLA_ROM)[0x2CE408 + 8 * 62:0x2CE408 + 8 * 63])
+        rom = self.rom({}, {self.ITEMS + self.SIZE * 231: bytes(raw), 0x304700 + 8 * (231 - 93): look})
+        part, out, messages = self.port(rom, identity=True)
+        self.assertEqual(M.item(231), ("weapon", 92))
+        cid = M.item_content(231)
+        weapon, content = table(out, "weapon"), table(out, "content")
+        self.assertEqual((content[cid]["type_id"], content[cid]["type_value"]), ("2", "92"))
+        self.assertEqual(weapon[92]["battle_equipment_asset_id"], weapon[M.default_item(62)[1]]["battle_equipment_asset_id"])
+        self.assertIn(content[cid]["mes_id_name"], messages)
+        self.assertEqual(weapon[92]["process_prog"], "ADD_MAGIC")
+        self.assertIn({"weapon": 92, "content": cid}, part["special"]["fragile"])
+        self.assertEqual([e["name"] for r in part["tables"] if r["effect"] == "breaks" for e in r["mod"]][-1],
+                         self.S.items(self.S.Rom(rom))[231].name.strip())
 
 
 @unittest.skipUnless(os.path.exists(EXE_ROM) and os.path.exists(P.VANILLA_ROM), "needs BC's test seed ROM and the vanilla ROM")

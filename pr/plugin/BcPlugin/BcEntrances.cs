@@ -90,7 +90,7 @@ namespace BeyondChaos.PR
         // the party's cell on the field (the map files' tiles: x right, y down), or null off the field
         static (int X, int Y)? PlayerCell()
         {
-            var fc = UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController;
+            var fc = global::PrKit.FieldMaps.Controller;
             var p = fc?.player;
             if (p == null) return null;
             var c = fc.ConvertWorldPositionToCellPosition(p.transform.position);

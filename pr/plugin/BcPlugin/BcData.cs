@@ -7,7 +7,8 @@ namespace BeyondChaos.PR
 {
     // Beyond Chaos's randomized data that the game keeps in code or scripts, answered from the seed (bc_seed.json,
     // tools/seed_info.py, tools/bc_data.py):
-    //  - the Colosseum's opponent, reward and whether the reward shows (the kit's SnesColiseum: `t`; fightclub hides)
+    //  - the Colosseum's opponent, reward and whether the reward shows (the kit's SnesColiseum: `t`; fightclub hides),
+    //    and running from a match: the SNES game never lets a party (C2/5BEF), the PR always does, `fightclub` too
     //  - the weapons that allow Runic and Bushido (the kit's SnesCommandWeapons: `i`)
     //  - the auction house's four sales (`t`): only they GetItem their vanilla contents (Angel Wings 287, Angel Ring
     //    288, Zephyr Cloak 291, Hero's Ring 300); each gives BC's item (the auctioneer's lines are the seed's text).
@@ -22,7 +23,8 @@ namespace BeyondChaos.PR
             SnesColiseum.Apply(h, new SnesColiseumMod
             {
                 Name = "bc",
-                On = () => Plugin.BcMode && BcSeeds.Active != null && BcSeeds.Active.Coliseum.Count > 0,
+                On = () => Plugin.BcMode && BcSeeds.Active != null,
+                CanRun = () => BcCodes.HasFlag("fightclub"),
                 Match = wager => BcSeeds.Active != null && BcSeeds.Active.Coliseum.TryGetValue(wager, out var m) ? m : null,
             });
             SnesCommandWeapons.Tag = "[bc]";

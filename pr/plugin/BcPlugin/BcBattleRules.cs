@@ -61,6 +61,19 @@ namespace BeyondChaos.PR
         // levelcap: the level a level-up pass may read (0: no cap)
         public static int CappedLevel(int level, int cap) => cap > 0 && level > cap ? cap : level;
 
+        // levelcap: a member at his cap (SNES F0/3128: level >= cap)
+        public static bool AtCap(int level, int cap) => cap > 0 && level >= cap;
+
+        // levelcap's EXP split (BC's C2/5DEA -> F0/30E2: vanilla's LDX $3A76 count of living members becomes the
+        // living members under their cap, at least 1; the payout loop still pays every living member): the
+        // expValue to hand the PR's Genelate, which divides it by all its sharers, so that each gets total / uncapped
+        public static int SplitExpValue(int total, int sharers, int uncapped)
+        {
+            if (total <= 0 || sharers <= 1 || uncapped >= sharers) return total;
+            int share = total / Math.Max(1, uncapped);
+            return (int)Math.Min(int.MaxValue / 2, (long)share * sharers);
+        }
+
         // norng: GetRandWeight with every roll 0 picks the first entry that weighs anything (-1: none)
         public static int FirstWeighted(IReadOnlyList<float> weights)
         {
@@ -73,6 +86,10 @@ namespace BeyondChaos.PR
 
         // a hidden relic's (mementomori) stat added to the PR's, kept in 0..max
         public static int AddStat(int stat, int bonus, int max = 255) => Math.Max(0, Math.Min(max, stat + bonus));
+
+        // two answers to one element (ResistanceAttributeType): the one the SNES reaches first (C2/0BD3: absorb 4, no
+        // effect 3, half 2, weak 1); the game's own special kinds (5, 401-403) stay
+        public static int ElementAnswer(int a, int b) => a > 4 ? a : b > 4 ? b : Math.Max(a, b);
 
         // cursepower: the Cursed Shield's battle counter (the PR uncurses at 256) moved so this battle uncurses it
         // when it reaches BC's goal; else unchanged

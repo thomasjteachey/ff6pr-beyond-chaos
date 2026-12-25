@@ -88,65 +88,126 @@ def prepare(capture):
 
     musicinterface.byte_insert = byte_insert
 
+    # ... and the thing it throws off the balcony: the NPC's graphics and palette as BC left them
+    import randomizer
+    opera = randomizer.manage_opera
+
+    def manage_opera(*a, **k):
+        got = opera(*a, **k)
+        for npc in musicinterface.get_location(BALCONY).npcs:
+            if npc.graphics in PROPS:
+                rec["prop"] = (int(npc.graphics), int(npc.palette))
+                break
+        return got
+
+    randomizer.manage_opera = manage_opera
+
 
 # alasdraco's opera NPCs: BC's sheet offset -> (role, the NPC's SNES palette on the opera maps (vanilla map data),
-# the PR's map objects drawn from it (map 20161: 46/388 Draco and his ghost, 47 Maria, 45 the Impresario), and the
-# role's extra pose: tiles 0x28-0x2D (Maria's ready, Draco's and Ralse's lying (3x2), the Impresario's angry),
-# singing in 0x2E-0x37 (SNES poses 54/55 = the singer's character poses 30/29))
+# the PR's map objects drawn from it (map 20161: 46/388 Draco and his ghost, 47 Maria, 45 the Impresario; 207/409 Ralse,
+# whose atlas is his own: the scholars BC moves to another sheet have theirs, n048_c00 and on), and the role's extra
+# pose: tiles 0x28-0x2D (Maria's ready, Draco's and Ralse's lying (3x2), the Impresario's angry), singing in 0x2E-0x37
+# (SNES poses 54/55 = the singer's character poses 30/29))
 OPERA_SHEETS = {
     0x1705C0: ("Maria", 0, ["mo_ff6_n039_c00"], "ready"),
     0x1713C0: ("Draco", 4, ["mo_ff6_n038_c00", "mo_ff6_n038_c01"], "prone"),
-    0x170CC0: ("Ralse", 1, [], "prone"),            # the PR's Ralse (n048_c00) is also every scholar: left as is
+    0x170CC0: ("Ralse", 2, ["mo_ff6_n048_c03"], "prone"),
     0x176B40: ("Impresario", 4, ["mo_ff6_n037_c00"], "angry"),
 }
 NPC_POSES = {"ready": {"tiles": list(range(0x28, 0x2E)), "w": 2}, "angry": {"tiles": list(range(0x28, 0x2E)), "w": 2},
              "prone": {"tiles": list(range(0x28, 0x2E)), "w": 3},
              "sing0": {"tiles": [0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33], "w": 2},   # SNES pose 54
              "sing1": {"tiles": [0x34, 0x35, 0x36, 0x37, 0x32, 0x33], "w": 2}}   # SNES pose 55
-# PR frame -> the NPC sheet's pose: singing frames on the singing poses, the role's extra pose where the PR has it,
-# the walk cycle as the characters' (kit pose map), anything else the PR drew for the opera on the standing pose
-OPERA_FRAMES = {"Sing_00": "sing0", "Sing_01": "sing1", "CloseEyesSing_00": "sing0", "CloseEyesSing_01": "sing1",
-                "SingWalkL_00": "sing0", "SingWalkL_01": "sing1", "SingWalkL_02": "sing0", "HandUp_00": "extra",
-                "HandUp_01": "extra", "Fall_00": "extra"}
+# what an opera frame shows (the kit's ff6_opera_art.act) -> the characters' frame whose pose the NPC sheet has too
+OPERA_WALK = {"front": "Default_0{}", "back": "WalkB_0{}", "side": "WalkL_0{}"}
+
+# alasdraco's thing off the balcony: BC's SNES graphics -> (the palette the SNES draws it in (vanilla map data), the
+# PR's map object with its picture). BC draws one with a palette of its own for it.
+BALCONY = 0xEC
+PROPS = {87: (3, "mo_ff6_b012_c00"), 88: (3, "mo_ff6_b097_c00"), 89: (3, "mo_ff6_b003_c00"), 91: (2, "mo_ff6_b005_c00"),
+         92: (0, "mo_ff6_b002_c00"), 96: (4, "mo_ff6_b025_c00"), 97: (4, "mo_ff6_b031_c00"), 100: (0, "mo_ff6_b039_c00")}
 
 
-def opera(out, rec, vanilla_rom, art, log=print):
-    """alasdraco's singers on the PR's opera NPCs (atlas frames of their map objects), drawn from BC's sheets in the
-    NPC's own SNES colors. Returns {role: groups}."""
+def singer(sheet, pal, extra):
+    """draw(act, mirrored) -> a 32x32 frame of a singer's NPC sheet in a palette, whatever the PR drew there: the walk as
+    the characters', singing on the singing poses, a gesture or a fall on the role's extra pose (a gesture of a role whose
+    extra pose lies down: singing)."""
+    tl, kit = C.tiles(sheet), C.data()["poses"]
+    poses = dict(NPC_POSES, extra=NPC_POSES[extra])
+
+    def draw(act, mirrored):
+        if act[:-1] in OPERA_WALK:
+            spec = C.spec_for(OPERA_WALK[act[:-1]].format(act[-1]))
+            if max(kit[str(spec["pose"])]["tiles"]) >= 0x28:                    # a character-only pose: stand
+                spec = C.spec_for("Default_00")
+            px = C.frame(tl, spec, kit)
+        else:
+            px = C.frame(tl, {"pose": act if act in poses else "sing1" if act == "gesture" and extra == "prone" else "extra"},
+                         poses)
+        px = C.rgba(px, pal)
+        return C.mirror(px) if mirrored else px
+    return draw
+
+
+def prop(rec, pals, art):
+    """The balcony's thing as the PR draws it, in the palette BC gave it: (w, h, rgba), or None (the game's bouquet)."""
+    import pr_atlas
+    graphics, index = rec.get("prop") or (None, None)
+    if graphics not in PROPS or (graphics == 88 and index == PROPS[88][0] and pals["bc"] == pals["game"]):
+        return None
+    was, group = PROPS[graphics]
+    path = art.bundle(group)
+    frame = pr_atlas.frames(path).get("Default_00") if path else None
+    if not frame:
+        return None
+    w, h, px = frame
+    return w, h, C.recolor(px, C.ColorMaps(group, []), pals["game"][was], pals["bc"][index])
+
+
+def opera(out, rec, pals, art, log=print):
+    """alasdraco's singers, drawn from BC's sheets, on the PR's opera NPCs (atlas frames of their map objects) and on the
+    sheets of the opera's own scenes (ff6_opera_art); the thing thrown off the balcony there and on its two buttons.
+    pals: {"game", "bc"} the SNES palettes 0-7 before and in BC's output. Returns {role: what was drawn}."""
+    import ff6_opera_art as O
     import pr_atlas
     sheets = rec.get("opera") or {}
-    vp = C.vanilla_palettes(vanilla_rom) if vanilla_rom is not None else None
     done = {}
+    if not sheets:
+        return done
+    scene = O.sheets(art, [t for ts in O.SHEETS.values() for t in ts] + [O.BOUQUET, O.FLASH, O.THROW])
+    drawn = {}
     for off, sheet in sorted(sheets.items()):
         role, pal_i, groups, extra = OPERA_SHEETS[off]
-        if not groups:
-            continue
-        pal = vp[pal_i] if vp else C.palette(C._rom()[0x268000 + 0x20 * pal_i:][:0x20])
-        tl = C.tiles(sheet)
-        poses = dict(NPC_POSES, extra=NPC_POSES[extra])
-        kit = C.data()["poses"]
+        draw = singer(sheet, pals["bc"][pal_i], extra)
         for grp in groups:
             path = art.bundle(grp)
-            names = sorted(pr_atlas.sprites(path)) if path else []
-            frames = {}
-            for n in names:
-                key = OPERA_FRAMES.get(n)
-                if key is None:
-                    spec = C.spec_for(n)
-                    if max(kit[str(spec["pose"])]["tiles"]) >= 0x28:    # a character-only pose: stand
-                        spec = C.spec_for("Default_00")
-                    px = C.frame(tl, spec, kit)
-                else:
-                    px = C.frame(tl, {"pose": key}, poses)
-                frames[n] = C.rgba(px, pal)
+            frames = {n: draw(*(O.act(n) or ("front0", False))) for n in sorted(pr_atlas.sprites(path) if path else [])}
             if frames:
                 png, rects = C.pack(frames)
                 fn = grp + ".png"
                 out.png(fn, png)
                 out.art["atlases"][grp.upper()] = {n: {"png": fn, "rect": r, "pivot": [0.5, 0]} for n, r in rects.items()}
                 done.setdefault(role, []).append(grp)
-    if sheets:
-        log(f"bc_sprites: alasdraco's opera: {done or 'no PR art found'}")
+        for t in O.SHEETS[role]:
+            if t in scene:
+                drawn[t] = O.redrawn(scene[t], draw, white=t.endswith("_w"))
+                done.setdefault(role, []).append(t)
+    thing = prop(rec, pals, art)
+    if thing and O.BOUQUET in scene:
+        maria = O.SHEETS["Maria"][0]
+        if maria in scene:
+            drawn[maria] = O.held(scene[maria], drawn.get(maria), thing)
+        drawn.update(O.prop(scene, thing))
+        done["thing"] = [PROPS[rec["prop"][0]][1]]
+    for t, picture in drawn.items():
+        out.sheet(t, *picture)
+    if "thing" in done:                             # and on the button that picks it up, a map object's frame
+        group, name = O.PICK_UP
+        w, h, _ = drawn[O.BOUQUET]
+        picture = {"png": out.art["sheets"][O.BOUQUET]["png"], "rect": [0, 0, w, h], "pivot": [0.5, 0]}
+        out.sprite(O.PICK_UP_ADDRESS, picture["png"], picture["rect"])
+        out.art["atlases"][group.upper()] = {name: picture}
+    log(f"bc_sprites: alasdraco's opera: {done or 'no PR art found'}")
     return done
 
 
@@ -299,7 +360,7 @@ def build(out_dir, capture, rom, vanilla_rom=None, home=None, art=None, log=prin
         if changed:
             summary[slot["name"]] = (p["swap"]["name"] if p.get("swap") else d["slots"][str(what)]["name"]
                                      if kind == "vanilla" and str(what) in d["slots"] else str(what))
-    for role in opera(out, rec, vanilla_rom, art, log):
+    for role in opera(out, rec, {"game": vpal, "bc": [out_palette(rom, i) for i in range(8)]}, art, log):
         summary["opera " + role] = "alasdraco"
     out.save()
     log(f"bc_sprites: {len(summary)} slots changed, {len(out.art['sprites'])} sprites, "

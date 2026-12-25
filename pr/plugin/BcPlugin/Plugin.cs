@@ -63,6 +63,8 @@ namespace BeyondChaos.PR
             var harmony = new Harmony(Guid);
             // BC's own saves, apart from vanilla's and the other mods' (PrKit/ModSaves.cs), synced by Steam Cloud
             if (BcMode) ModSaves.Apply(harmony, ModFolder);
+            // SNES tile changes in ported events (KIT:tiles, the kit's event translator)
+            if (BcMode) PrKit.Ff6.FieldTiles.Enable(harmony, () => BcMode);
             // one controller, one input on the Steam Deck; the kit's test runs (a harness, no saves)
             Features = new FeatureHost(Config, harmony);
             Features.Add(new SingleGamepad());
@@ -72,6 +74,7 @@ namespace BeyondChaos.PR
             BcSeeds.Lib.Init();
             BcSeeds.Lib.Patch(harmony);
             BcSprites.Init();      // bc-sprites: the seed's art (characters, portraits, monsters) with each apply
+            BcLooks.Init();        // bc-visuals: the seed's room, battle and attack colors, dance scenes, flashes, with each apply
             BcMusic.Init();        // bc-music: the seed's songs (johnnydmad) on the kit's SNES player, with each apply
             Screen = new BcScreen { Defs = FlagDefs, Lib = BcSeeds.Lib, Gen = BcSeeds.Gen, ModOn = () => BcMode };
             // the rest waits for the game's first frames (BcRunner, one part a frame): a shorter console
@@ -86,7 +89,7 @@ namespace BeyondChaos.PR
             Defer("chest battles", () =>
             {
                 ChestBattles.Tag = "[bc]";
-                ChestBattles.Chests = () => BcMode ? BcSeeds.Active?.MonsterChests : null;
+                ChestBattles.Chests = () => BcMode ? BcSeeds.Active?.ChestsIn(Last.Management.UserDataManager.Instance()?.CurrentMapId ?? 0) : null;
                 ChestBattles.Patch(harmony);
             });
             // the SNES's battle rules (the kit's, from Worlds Collide): ATB fill and command waits, the status
@@ -102,12 +105,19 @@ namespace BeyondChaos.PR
             Defer("auto targets", () => PrKit.Ff6.AutoTargets.Apply(harmony, "[bc]"));   // auto acts never aim at an ally (kit)
             Defer("throw recovery", () => PrKit.Ff6.ThrowRecovery.Apply(harmony, "[bc]"));   // a throw that cannot start finishes (kit)
             if (BcMode) Defer("ability sort", () => AbilitySorting(harmony));
+            // Bushido's charge = the SNES's SwdTech gauge + its wait (the kit's SnesSwdTech): the seed's swdtechspeed
+            // (bc_codes.py read it back from C1/7D84 into bc_battle.json data: fast +1 a frame, faster +2, fastest +4), else vanilla's
+            PrKit.Ff6.SnesSwdTech.On = rules; PrKit.Ff6.SnesSwdTech.Tag = "[bc]";
+            PrKit.Ff6.SnesSwdTech.Gauge = BcCodes.SwdTechGauge;
+            Defer("swdtech", () => PrKit.Ff6.SnesSwdTech.Patch(harmony));
             // the espers' level-up bonuses BC's `e` randomizes (the kit's, from Worlds Collide's)
             PrKit.Ff6.SnesEsperBonus.Seed = () => BcMode ? BcSeeds.Active?.EsperBonus : null;
             PrKit.Ff6.SnesEsperBonus.Vanilla = () => BcMode ? BcSeeds.Active?.EsperBonusVanilla : null;
             PrKit.Ff6.SnesEsperBonus.Tag = "[bc]";
             Defer("esper bonuses", () => PrKit.Ff6.SnesEsperBonus.Patch(harmony));
             Defer("esper restrictions", () => BcEspers.Patch(harmony));
+            // abilities a seed's items list past their first function slot, which the game never gives (the kit's)
+            Defer("equip abilities", () => PrKit.Ff6.EquipAbilitySlots.Apply(harmony, "[bc]", null, () => BcMode));
             Defer("seed data", () => BcData.Patch(harmony));       // bc-seeds: Colosseum, Runic/Bushido weapons (kit SnesColiseum, SnesCommandWeapons)
             Defer("enemy ai", () => BcEnemyAi.Patch(harmony));
             Defer("commands", () => BcCommands.Patch(harmony));
@@ -116,6 +126,7 @@ namespace BeyondChaos.PR
             Defer("events", () => BcEvents.Patch(harmony));        // bc-events: BC's light events (SysCall "BC:...", shadowstays...)
             Defer("guide movement", () => BcGuide.Patch(harmony)); // the guide's Msg/Select must not also move the player
             Defer("art", () => BcSprites.Patch(harmony));          // bc-sprites: the kit's ArtSwap serves the seed's sprites/
+            Defer("looks", () => BcLooks.Patch(harmony));          // bc-visuals: BC's colors, dance scenes, no flashes, slower scrolling (BcLooks.cs)
             Defer("music", () => BcMusic.Patch(harmony));          // bc-music: BC's songs in place of the game's tracks (BcMusic.cs)
             Defer("doors", () => BcEntrances.Patch(harmony));      // strangejourney: the doors both worlds share, by world (BcEntrances.cs)
             Defer("harness", BcHarness.Register);

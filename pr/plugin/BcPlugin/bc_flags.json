@@ -139,7 +139,7 @@
    "label": "Fix exploits",
    "code": "b",
    "help": "Make the game more balanced by removing known bugs and exploits.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "c": {
@@ -153,14 +153,14 @@
    "label": "Random final dungeon",
    "code": "d",
    "help": "Randomize final dungeon.",
-   "port": "no",
+   "port": "yes",
    "type": "bool"
   },
   "e": {
    "label": "Random espers",
    "code": "e",
    "help": "Randomize esper spells and levelup bonuses.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "f": {
@@ -174,7 +174,7 @@
    "label": "Random dances",
    "code": "g",
    "help": "Randomize dances.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "h": {
@@ -188,7 +188,7 @@
    "label": "Random equipment",
    "code": "i",
    "help": "Randomize the stats of equippable items.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "j": {
@@ -233,14 +233,14 @@
    "label": "Shuffle commands",
    "code": "o",
    "help": "Shuffle characters' in-battle commands.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "p": {
    "label": "Random animation palettes",
    "code": "p",
-   "help": "The Pixel Remaster's spell and weapon effects are its own particle art, not palette sprites.  Randomize the palettes of spells and weapon animations.",
-   "port": "no",
+   "help": "Randomize the palettes of spells and weapon animations.",
+   "port": "yes",
    "type": "bool"
   },
   "q": {
@@ -268,14 +268,14 @@
    "label": "Random treasure, shops and drops",
    "code": "t",
    "help": "Randomize treasure including chests, colosseum, shops, and enemy drops.",
-   "port": "yes",
+   "port": "partly",
    "type": "bool"
   },
   "u": {
    "label": "Umaro's berserk for someone",
    "code": "u",
    "help": "Umaro risk. (Random character will be berserk)",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "w": {
@@ -484,8 +484,8 @@
   "removeflashing": {
    "label": "Remove flashing",
    "code": "removeflashing",
-   "help": "Edits SNES animation scripts; the Pixel Remaster's effects are its own.  \"All\" removes most white flashing effects from the game. \"BumRush\" just removes the Bum Rush flashing.",
-   "port": "no",
+   "help": "\"All\" removes most white flashing effects from the game. \"BumRush\" just removes the Bum Rush flashing.",
+   "port": "yes",
    "type": "str",
    "choices": [
     "vanilla",
@@ -497,8 +497,8 @@
   "slowerbg": {
    "label": "Slower scrolling backgrounds",
    "code": "slowerbg",
-   "help": "An SNES display fix: the Pixel Remaster scrolls its backgrounds its own way.  Drastically reduces the speed of vertical scrolling backgrounds.",
-   "port": "no",
+   "help": "Drastically reduces the speed of vertical scrolling backgrounds.",
+   "port": "yes",
    "type": "bool"
   },
   "tastetherainbow": {
@@ -512,7 +512,7 @@
    "label": "Random opera",
    "code": "alasdraco",
    "help": "Randomizes various aesthetic elements of the Opera.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "bingoboingo": {
@@ -605,7 +605,7 @@
    "label": "Item break mode",
    "code": "collateraldamage",
    "help": "All equipment break for spells. Characters only have Fight and Item commands. Enemies will use items drastically more often than usual.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "suplexwrecks"
@@ -668,7 +668,7 @@
    "label": "Slasher's delight (hard mode)",
    "code": "darkworld",
    "help": "Drastically increases the difficulty of the seed, akin to a hard mode. Mostly meant to be used in conjunction with the madworld flag.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "ancientcave"
@@ -690,7 +690,7 @@
    "label": "Wild item breaks",
    "code": "electricboogaloo",
    "help": "Increases the list of spells that items can break and proc for from just magic and some summons to include almost any skill.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "requires": [
     {
@@ -746,7 +746,7 @@
    "label": "Wild equipment effects",
    "code": "masseffect",
    "help": "Increases the number of rogue effects on equipment",
-   "port": "partly",
+   "port": "yes",
    "type": "str",
    "choices": [
     "off",
@@ -899,7 +899,7 @@
    "label": "No random encounters",
    "code": "dearestmolulu",
    "help": "No random encounters occur. Items that alter encounter rates increase them. EXP flag recommended",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "ancientcave"
@@ -909,7 +909,7 @@
    "label": "Hidden Colosseum rewards",
    "code": "fightclub",
    "help": "Does not allow you to see the coliseum rewards before betting, but you can often run from the coliseum battles to keep your item.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "mimetime": {
@@ -934,7 +934,7 @@
    "label": "Harder Fanatics' Tower",
    "code": "morefanatical",
    "help": "Later in this port (with the random final dungeon).  Fanatic's Tower is even more confusing than usual.",
-   "port": "no",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "ancientcave"
@@ -1051,7 +1051,7 @@
    "label": "Level cap",
    "code": "levelcap",
    "help": "Set a maximum level for your characters. Toggle on to reveal additional options.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "children": [
     "cap_type",
@@ -1095,7 +1095,7 @@
    "label": "Innate relics",
    "code": "mementomori",
    "help": "Number of characters that begin with an innate relic ability.",
-   "port": "partly",
+   "port": "yes",
    "type": "str",
    "choices": [
     "random",
@@ -1233,7 +1233,7 @@
   "equipanything": {
    "label": "Equip anything",
    "code": "equipanything",
-   "help": "Armor and relics can be held in a hand, as a shield is; items that aren't equipment can't (the game's equip lists hold only weapons and armor).  Items that are not equippable normally can now be equipped as weapons or shields. These often give strange defensive stats or weapon animations.",
+   "help": "Any weapon, armor or relic can be held in a hand, by anyone; items that aren't equipment can't (the game's equip slots hold only weapons and armor).  Items that are not equippable normally can now be equipped as weapons or shields. These often give strange defensive stats or weapon animations.",
    "port": "partly",
    "type": "bool",
    "conflicts": [
@@ -1554,7 +1554,7 @@
   },
   {
    "title": "Characters",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
@@ -1635,7 +1635,7 @@
   },
   {
    "title": "Battle",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
@@ -1767,7 +1767,7 @@
   },
   {
    "title": "Quality of life",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
@@ -1892,7 +1892,7 @@
   },
   {
    "title": "Aesthetic",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
