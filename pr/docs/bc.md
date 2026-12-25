@@ -11,22 +11,38 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
 | bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 73% | 11.00 | the opening's colours, saved flag sets |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 79% | 19.64 | dance terrain, monsters in event gifts, in-game checks |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 80% | 20.00 | monsters in event gifts, in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
 | bc-05 Names and explanations in the PR's own words | 4 | 54% | 2.16 | original names in menus, the party gear screen, the esper menu, `save_check` |
-| bc-06 Small codes that are plugin code | 8 | 74% | 5.91 | removeflashing, slowerbg, in-game checks |
+| bc-06 Small codes that are plugin code | 8 | 81% | 6.47 | in-game checks |
 | bc-11 Junction effects | 8 | 40% | 3.20 | 34 partial effects, Caller's esper switching, `description_disruption` |
-| bc-07 Light events | 8 | 87% | 6.93 | Ralse's look, the demon chocobo, in-game checks |
-| bc-08 Sprites and palettes | 10 | 74% | 7.43 | map palettes, `p`, the title screen |
+| bc-07 Light events | 8 | 91% | 7.29 | in-game checks |
+| bc-08 Sprites and palettes | 10 | 78% | 7.81 | the townspeople in BC's palettes, the title screen |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 35% | 4.20 | the three cave modes, strangejourney's other doors, the race modes' real endings |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **87.5 = 67.3%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **89.1 = 68.6%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-24 (workstream `visuals`): **How a seed looks** (`c`'s maps, `p`, `g`'s scenes, `slowerbg`, `removeflashing`,
+  `alasdraco`'s scenes, halloween's windows), offline; the game's pictures before and after are batch `bc-visuals`.
+  - `tools/bc_looks.py` writes `<seed>/bc_looks.json` (about 40 KB): color rules for the game's own tile sheets, battle
+    backgrounds, effects and weapons, never pictures. BC changes a palette by a rule (which of red, green and blue trade
+    places, and how far the middle one moves: by brightness, by hue, or one for all); `prepare` reads it off as BC makes
+    it, without a draw of ours, so every shade of the remaster's follows it and not only the SNES's sixteen.
+  - The kit does the work, each part usable by any mod: `MapColors`, `BackdropLooks`, `EffectLooks`, `WeaponLooks`,
+    `EffectBackdrops`, `BackdropScroll`, `FlashLimiter`/`EventFlashes`/`ActFlashes`, over `TexturePaint` (a texture's
+    pixels overwritten where they are, the game's kept). `BcLooks.cs` hands them the seed's file; harness `bclooks`.
+  - The World of Ruin and the esper world change only with `p`, `s` or `partyparty` beside `c`, as BC. The esper world
+    takes one of seven other rooms' palettes: the ways to them are `data/bc_esper_world.json`.
+  - The opera's scenes: `bc_sprites.opera`, the kit's `ff6_opera_art.py` and `SheetArt`; harness `bcopera`.
+  - Limits: rooms 120, 210, 285, 398 and 400 keep the game's colors in their animated tiles (the SNES loads those from
+    the ROM); the airship's and the world map's own sprites keep theirs; an effect that mixes several palettes follows
+    the first one's rule; the final battle's pits have no SNES picture to match. Extra Options' SNES Tiles would draw the rooms from
+    its own sheets, in the game's colors.
 - 2026-12-24 (workstream `tower`): **Kefka's Tower and the Fanatics' Tower as BC builds them** (`d`, `morefanatical`, the
   dirk). `tools/bc_tower.py` records which room BC copies onto which unused map number and which doors it joins; the
   kit's `room_clones.py` makes the rooms from the player's own files on map ids 644 on, and points the towers' doors at
@@ -278,7 +294,7 @@ folder `BepInEx/BeyondChaos`, own saves `ModSaves "BeyondChaos"`, own repo pinne
   Shared features (natural magic, skills following commands, esper bonuses, Colosseum, rages,
   steal, exp/gp/mp boosts) after.
 - **New**: custom commands (`w`; BC writes them in assembly, here plugin code); item specials;
-  ~30 codes (nicerpoison, slowerbg don't apply); light events (worringtriad, r, notawaiter,
+  ~30 codes (nicerpoison doesn't apply); light events (worringtriad, r, notawaiter,
   lessfanatical, regionofdoom, mimetime, thescenarionottaken, j, k).
 - **Names**: no SNES abbreviations ("R-Ice", "CleanSw", "BehemothSui?"): BC's naming code is
   patched at seed time to give full names in the PR's words (its spell, item, esper and monster
@@ -418,9 +434,9 @@ Done 2026-11-20 (the first stretch):
   atlas and new keys), from the seed's sprites/ folder: no Magicite files, no restart. remonsterate: each picture
   as remonsterate converts it, on a monster image key of its own, placed where the SNES draws it, with a bestiary
   thumbnail. `c`+`m` monster palettes: the PR's images recoloured per seed. `n`: the PR's window sprites in BC's
-  window colours. `p`: n/a (the PR's effects aren't palette art). Merchant's slot has no PR art. Themed modes
+  window colours. `p`, `c`'s maps, `g`'s scenes, `slowerbg` and `removeflashing`: `bc_looks.py`, below. Merchant's slot has no PR art. Themed modes
   (suplexwrecks, bravenudeworld, quikdraw, halloween, kupokupo) come through the same change_to. alasdraco's
-  singers on the PR's opera NPCs (not Ralse: his PR look is every scholar's). `y`: partly; the Shiva/Ifrit/
+  singers on the PR's opera NPCs and in the opera's own scenes, with BC's thrown thing. `y`: partly; the Shiva/Ifrit/
   Tritoch fights keep their PR look (BC draws them as the replacement esper's SNES summon graphic, which a
   ROM-free player doesn't have; the PR's summon art isn't monster-image art).
 
@@ -544,8 +560,7 @@ here):
   event bytes ("yes you can ship the 62kb"). Never shipped: the SNES ROM, any other SNES data, the PR's own files. FF6's SNES sound driver and its built-in instrument samples may ship (the user: "i have permission for the SNES sound drive and build-in instrument sounds").
 - **Codes with no meaning in the PR** (2026-11-20, bc-battle's list, the lead agreed; shown as n/a with the reason on
   the BC screen): sketch (an SNES memory-corruption glitch), relicmyhat (the PR's equipment and shop screens already do
-  it), tastetherainbow (SNES aura palette cycling), removeflashing (SNES animation-script bytes; the PR's effects are its
-  own, as with WC's left-out battle flashes), and `b`'s SNES-only fixes (the random-table shuffle, X-Zone/Runic hide, Imp
+  it), tastetherainbow (SNES aura palette cycling), and `b`'s SNES-only fixes (the random-table shuffle, X-Zone/Runic hide, Imp
   skimp, Gogo portrait, item-return buffer, Flyaway, death abuse, Allergic Dog, stacking immunities, Banon's Life 3: each read
   in the PR's code 2026-12-24, the audit's (e2) rows; `b`'s data parts are carried). equipanything is "partly" (bc-battle's BcEquipAnything: in a BC game with the code any weapon, armor or relic can be
   held in a hand, by anyone; left out: consumables, since a PR equip slot holds a weapon or an armor row). Re-homed: morefanatical to the `d` row, thescenarionottaken to its own row, espercutegf to bc-junction.

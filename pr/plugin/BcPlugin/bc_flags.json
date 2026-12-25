@@ -174,7 +174,7 @@
    "label": "Random dances",
    "code": "g",
    "help": "Randomize dances.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "h": {
@@ -239,8 +239,8 @@
   "p": {
    "label": "Random animation palettes",
    "code": "p",
-   "help": "The Pixel Remaster's spell and weapon effects are its own particle art, not palette sprites.  Randomize the palettes of spells and weapon animations.",
-   "port": "no",
+   "help": "Randomize the palettes of spells and weapon animations.",
+   "port": "yes",
    "type": "bool"
   },
   "q": {
@@ -484,8 +484,8 @@
   "removeflashing": {
    "label": "Remove flashing",
    "code": "removeflashing",
-   "help": "Edits SNES animation scripts; the Pixel Remaster's effects are its own.  \"All\" removes most white flashing effects from the game. \"BumRush\" just removes the Bum Rush flashing.",
-   "port": "no",
+   "help": "\"All\" removes most white flashing effects from the game. \"BumRush\" just removes the Bum Rush flashing.",
+   "port": "yes",
    "type": "str",
    "choices": [
     "vanilla",
@@ -497,8 +497,8 @@
   "slowerbg": {
    "label": "Slower scrolling backgrounds",
    "code": "slowerbg",
-   "help": "An SNES display fix: the Pixel Remaster scrolls its backgrounds its own way.  Drastically reduces the speed of vertical scrolling backgrounds.",
-   "port": "no",
+   "help": "Drastically reduces the speed of vertical scrolling backgrounds.",
+   "port": "yes",
    "type": "bool"
   },
   "tastetherainbow": {
@@ -512,7 +512,7 @@
    "label": "Random opera",
    "code": "alasdraco",
    "help": "Randomizes various aesthetic elements of the Opera.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "bingoboingo": {
@@ -1767,7 +1767,7 @@
   },
   {
    "title": "Quality of life",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
@@ -1892,7 +1892,7 @@
   },
   {
    "title": "Aesthetic",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",
