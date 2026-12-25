@@ -30,18 +30,19 @@ VOLATILE = ("created", "seconds")
 
 
 def snapshot(tmp):
-    """A frozen copy of the tools (the mod's and the kit's, their data, the flag list) both generations run from:
-    other sessions edit these files all day, and a step that changed between the two runs would show as a
-    difference. The game's extract (FF6PR_ROOT), BC's source and its working folder stay the project's."""
+    """A frozen copy of the tools (and pr/data, the flag list) both generations run from: other sessions edit
+    these files all day, and a step that changed between the two runs would show as a difference. The game's
+    extract (FF6PR_ROOT), BC's source and its working folder stay the project's."""
     import bc_run
-    import kitpath
-    shutil.rmtree(os.path.join(tmp, "snapshot"), ignore_errors=True)
-    snap = os.path.join(tmp, "snapshot", "pr")
-    for part in ("tools", "data") if kitpath.TOOLS else ():               # kitpath finds it there: beside the mod's
-        shutil.copytree(os.path.join(os.path.dirname(kitpath.TOOLS), part), os.path.join(tmp, "snapshot", "kit", "pr", part),
-                        ignore=shutil.ignore_patterns("__pycache__"))
+    snap = os.path.join(tmp, "snapshot")
+    shutil.rmtree(snap, ignore_errors=True)
     shutil.copytree(HERE, os.path.join(snap, "tools"), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(ROOT, "data"), os.path.join(snap, "data"))
+    # the kit where the snapshot's kitpath looks for it, as in this repository (a bundle has its tools among ours)
+    if kitpath.TOOLS:
+        for folder in ("tools", "data"):
+            shutil.copytree(os.path.join(os.path.dirname(kitpath.TOOLS), folder), os.path.join(tmp, "kit", "pr", folder),
+                            ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
     os.makedirs(os.path.join(snap, "plugin", "BcPlugin"))
     shutil.copy2(os.path.join(ROOT, "plugin", "BcPlugin", "bc_flags.json"), os.path.join(snap, "plugin", "BcPlugin"))
     # FF6's resident waveforms as the player bundle has them (data/ff6_resident.json: bc_music.bundle_data): the
