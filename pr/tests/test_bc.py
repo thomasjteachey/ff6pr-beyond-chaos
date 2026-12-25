@@ -1025,7 +1025,7 @@ class BcOpeningColors(unittest.TestCase):
         import prdata as P
         if not os.path.exists(P.VANILLA_ROM):
             self.skipTest("no vanilla ROM")
-        from decompress import Decompressor
+        from randomizer import Decompressor
         d = Decompressor(0x2686C, fakeaddress=0x5000, maxaddress=0x28A60)
         d.read_data(io.BytesIO(S.rom_bytes(P.VANILLA_ROM)))
         palette = bytes(d.get_bytestring(0x6470, 0x20))

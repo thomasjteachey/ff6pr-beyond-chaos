@@ -29,7 +29,8 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 
 - 2026-12-24 (workstream `events-ui`): **the events and screens left over**, all checked offline only (the laptop was off;
   the in-game batch is `bc-events-ui.json`). Races end as BC's do (katn at Kefka in Narshe, dragonhunt at the eighth dragon:
-  the music stops and THE END stays up, no staff roll), with dragonhunt's start and its dragons. With `t`, the eight event
+  the music stops and THE END comes up, no staff roll; here a key goes on to the title), with dragonhunt's start and its
+  dragons. With `t`, the eight event
   gifts can hold a monster. In the game: what a seed holds (`SeedContents`, from BC's spoiler), who a renamed character is,
   a page with the whole party's gear, saved flag sets, and bingo's questions. The opening takes BC's random colours
   (`bc_opening.py`, `OpeningColors.cs`), and its credits show BC's active flags. Gogo and Umaro can hold espers. BC's

@@ -268,7 +268,7 @@
    "label": "Random treasure, shops and drops",
    "code": "t",
    "help": "Randomize treasure including chests, colosseum, shops, and enemy drops.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool"
   },
   "u": {
