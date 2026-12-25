@@ -8,6 +8,7 @@ using Last.Data.Master;
 using Last.Defaine;
 using Last.Systems;
 using PrKit;
+using AbilityRangeType = Last.Defaine.Master.AbilityRangeType;
 using Calc = BeyondChaos.PR.BcJunctionDamage.Calc;
 using Kind = BeyondChaos.PR.BcJunctionDamage.Kind;
 
@@ -96,11 +97,44 @@ namespace BeyondChaos.PR
         // an act of a junction effect; free: no MP (topped up for the act, put back after)
         internal static BattleActData Cast(BattleUnitData who, BattleUnitData target, int ability, bool free, string why, int command = 0, bool counter = true)
         {
-            if (who == null || target == null || ability <= 0) return null;
-            var act = BcJunctionActs.Queue(who, new[] { target }, ability, command, counter: counter);
+            return target == null ? null : CastAt(who, new[] { target }, ability, free, why, command, counter);
+        }
+
+        // an ability at everyone it reaches by its own range (a summon at the side it's for, Gil Toss at every foe)
+        internal static BattleActData CastWide(BattleUnitData who, int ability, bool free, string why, int command = 0) =>
+            CastAt(who, Reach(who, Master.Get<Ability>(ability)), ability, free, why, command);
+
+        static List<BattleUnitData> Reach(BattleUnitData who, Ability ability)
+        {
+            var none = new List<BattleUnitData>();
+            if (who == null || ability == null) return none;
+            bool fallenToo = PrKit.Ff6.BattleFunctions.Of(ability).Revives;
+            var own = (BcJunction.IsPlayer(who) ? BcJunction.Party() : BcJunction.Enemies()).Where(u => fallenToo || BcJunction.Alive(u)).ToList();
+            var foes = (BcJunction.IsPlayer(who) ? BcJunction.Enemies() : BcJunction.Party()).Where(BcJunction.Alive).ToList();
+            switch ((AbilityRangeType)ability.BattleRengeId)
+            {
+                case AbilityRangeType.AllMember: return own;
+                case AbilityRangeType.AllEnemy:
+                case AbilityRangeType.AllEnemyBySide:
+                case AbilityRangeType.EnemySide:
+                case AbilityRangeType.EnemySideStartAll: return foes;
+                case AbilityRangeType.All: return own.Concat(foes).ToList();
+                case AbilityRangeType.AllOtherSelf:
+                case AbilityRangeType.AllTargetOtherSelf: return own.Concat(foes).Where(u => u.Pointer != who.Pointer).ToList();
+                case AbilityRangeType.SingleEnemy:
+                case AbilityRangeType.RandomEnemy: return (LastAttacker(who) ?? Foe(who)) is { } foe ? new List<BattleUnitData> { foe } : none;
+                default: return new List<BattleUnitData> { who };
+            }
+        }
+
+        internal static BattleActData CastAt(BattleUnitData who, IList<BattleUnitData> targets, int ability, bool free, string why, int command = 0, bool counter = true)
+        {
+            if (who == null || targets == null || targets.Count == 0 || ability <= 0) return null;
+            var act = BcJunctionActs.Queue(who, targets, ability, command, counter: counter);
             if (act == null) return null;
             if (free) freeActs[act.Pointer] = (who, -1);
-            LastNote = $"{why}: {BcJunction.Who(who)} -> ability {ability} at {BcJunction.Who(target)}";
+            BcJunction.Fired(why);
+            LastNote = $"{why}: {BcJunction.Who(who)} -> ability {ability} at {string.Join(", ", targets.Select(BcJunction.Who))}";
             Hooks.NoteOnce("bc-junction-cast-" + why, () => $"{BcJunction.Tag} first {LastNote}");
             return act;
         }
@@ -136,8 +170,12 @@ namespace BeyondChaos.PR
         static readonly (string Key, int Command)[] SosCommands =
         {
             ("critical_runic", 16), ("critical_gprain", 21), ("critical_jump", 30), ("critical_defend", 2),
-            ("critical_morph", 8), ("critical_dance", 22),
         };
+        const int TranceCommand = 8, TranceAbility = 6, DanceCommand = 22, FirstDance = 494;
+        const int LeastTrance = 8;                 // the gauge the game asks for before it offers Trance
+
+        // a fighter whose fall is only put off (BcJunctionLast) isn't near death: no SOS for its 1 HP
+        internal static void NoSos(BattleUnitData u) => sosDone.Add(u.Pointer);
 
         internal static void CheckSos()
         {
@@ -163,16 +201,18 @@ namespace BeyondChaos.PR
                 if (!Has(u, key)) continue;
                 var row = MasterManager.Instance.GetData<Command>(cmd);
                 if (row == null || row.AbilityId <= 0) continue;
-                var target = cmd == 2 || cmd == 16 || cmd == 8 ? u : LastAttacker(u) ?? Foe(u);
-                if (target != null && Cast(u, target, row.AbilityId, true, "SOS command " + cmd, cmd) != null) n++;
+                var act = cmd == 30 ? Cast(u, LastAttacker(u) ?? Foe(u), row.AbilityId, true, "SOS command " + cmd, cmd)
+                                    : CastWide(u, row.AbilityId, true, "SOS command " + cmd, cmd);
+                if (act != null) n++;
             }
-            if (Has(u, "critical_esper"))
-            {
-                int summon = SummonOf(u);
-                var target = Foe(u);
-                if (summon > 0 && target != null && Cast(u, target, summon, true, "SOS Summon") != null) n++;
-            }
-            if (Has(u, "critical_escape") && Cast(u, u, Spell("escape"), true, "SOS Escape") != null) n++;
+            if (Has(u, "critical_esper") && CastWide(u, SummonOf(u), true, "SOS Summon") != null) n++;
+            if (Has(u, "critical_morph") && (u.GetOwnedCharacterData()?.MagicLearningValue ?? 0) >= LeastTrance &&
+                !BcJunction.HasStatus(u, ConditionType.Trance) && Cast(u, u, TranceAbility, true, "SOS Trance", TranceCommand) != null) n++;
+            // the battlefield's own dance: the holder starts it as if picked from its menu (and goes on dancing)
+            if (Has(u, "critical_dance") && BcJunctionExtra.Dance() is >= 0 and var dance &&
+                Cast(u, Foe(u) ?? u, FirstDance + dance, true, "SOS Dance", DanceCommand) != null) n++;
+            if (Has(u, "critical_escape") && BattlePlugManager.Instance()?.IsBattleEscapable == true &&
+                Cast(u, u, Spell("escape"), true, "SOS Escape") != null) n++;
             Sos += n;
             return n;
         }
@@ -309,8 +349,7 @@ namespace BeyondChaos.PR
             var a = c.Attacker;
             var t = c.Target;
             if (a == null || t == null) return;
-            if (BcJunction.HasStatus(t, ConditionType.Freeze) && Has(t, "null_freeze")) { c.ForceMiss("null_freeze"); return; }
-            if (BcJunction.HasStatus(t, ConditionType.Sleep) && Has(t, "null_sleep")) { c.ForceMiss("null_sleep"); return; }
+            if (BcJunctionMore.Untouchable(t)) { c.ForceMiss("null_freeze/null_sleep"); return; }
             if (hamedoMiss.Contains(t.Pointer) && c.Physical) { c.ForceMiss("hamedo"); return; }
             var hit = c.HitAfter ?? c.Hit;
             if (Has(a, "astral"))
@@ -327,7 +366,20 @@ namespace BeyondChaos.PR
                 bool protect = BcJunction.HasStatus(t, ConditionType.Protect) || BcJunction.HasStatus(t, ConditionType.Proteus);
                 c.Scale("vorpal", BcJunctionMath.Vorpal(def, protect));
             }
-            if ((hit == HitType.HpAbs || hit == HitType.MpAbs) && Has(a, "ravenous")) c.Scale("ravenous", 1.25);
+            // Vampire on the undead: the drain runs the other way, as Drain's does
+            if (hit == HitType.Hit || hit == HitType.Critical)
+                if (a.Pointer != t.Pointer && Undead(t) && Has(a, "vampire"))
+                {
+                    c.HitAfter = hit = HitType.Recovery;
+                    c.Fired.Add(VampireBackfires);
+                }
+            // Ravenous: a drain takes x1.25; the drainer is the one that gains (an undead target drains its attacker)
+            var does = PrKit.Ff6.BattleFunctions.Of(c.Ability);
+            if (does.DrainsHp || does.DrainsMp)
+            {
+                bool backwards = c.Hit == HitType.Recovery || c.Hit == HitType.MPRecovery;
+                if (Has(backwards ? t : a, "ravenous")) c.Scale("ravenous", 1.25);
+            }
             if ((hit == HitType.Hit || hit == HitType.Critical) && a.Pointer != t.Pointer && Has(t, "mp_switch") &&
                 !Has(t, "blood_mage") && !Has(t, "gold_mage"))
             {
@@ -339,6 +391,14 @@ namespace BeyondChaos.PR
                     c.Fired.Add("mp_switch");
                 }
             }
+        }
+
+        const string VampireBackfires = "vampire on undead";
+
+        static bool Undead(BattleUnitData u)
+        {
+            try { return BcJunction.HasStatus(u, ConditionType.Zombie) || u?.BattleUnitDataInfo?.Parameter?.IsUndead() == true; }
+            catch { return false; }
         }
 
         // --- after an act lands ---------------------------------------------------------------------------
@@ -361,6 +421,8 @@ namespace BeyondChaos.PR
                     Drains++;
                 }
             }
+            int backfired = landed.Where(l => act.Calcs.Any(c => c.Target?.Pointer == l.Unit.Pointer && c.Fired.Contains(VampireBackfires))).Sum(l => l.Healed);
+            if (backfired > 0) BcJunctionActs.ChangeHp(a, -backfired);
             // Esper Magic: a spell of the attacker's esper follows (not after its own procs and free casts)
             if (!act.Ours && BcJunction.IsPlayer(a) && landed.Count > 0 && Has(a, "esper_magic"))
             {
@@ -375,9 +437,10 @@ namespace BeyondChaos.PR
                 if (!decisive && l.Damage > 0 && !l.Died && t.Pointer != a.Pointer && BcJunctionMath.MeatboneReady(l.HpBefore, l.MaxHp) &&
                     BcJunction.Alive(a) && Has(t, "meatbone_cut"))
                     if (Cast(t, a, Spell("revenge"), true, "Meatbone Cut") != null) Counters++;
-                // Corrosive: a quarter of the damage off the target's max HP for the battle
-                if (l.Damage > 0 && Has(a, "corrosive"))
-                    BcJunctionStats.LowerMax(t, BcJunctionMath.CorrosiveLoss(l.Damage, l.HpBefore), 0);
+                // Corrosive: a quarter of the damage off the target's max HP (or MP) for the battle
+                if ((l.Damage > 0 || l.MpLost > 0 && t.Pointer != a.Pointer) && Has(a, "corrosive"))
+                    BcJunctionStats.LowerMax(t, BcJunctionMath.CorrosiveLoss(l.Damage, l.HpBefore),
+                                             t.Pointer == a.Pointer ? 0 : BcJunctionMath.CorrosiveLoss(l.MpLost, l.MpBefore));
                 if ((l.Damage > 0 || l.Healed > 0) && Has(t, "juggler")) BcJunctionStats.Juggle(t, Physical(act));
                 // Damage Split: a quarter of a non-lethal hit goes back to the attacker
                 if (l.Damage > 0 && !l.Died && t.Pointer != a.Pointer && Has(t, "damage_split"))
@@ -390,6 +453,13 @@ namespace BeyondChaos.PR
                         tp.CurrentHP = Math.Min(tp.ConfirmedMaxHp(), tp.CurrentHP + q);
                         ap.CurrentHP = Math.Max(BcJunction.Alive(a) ? 1 : 0, ap.CurrentHP - q);
                     }
+                }
+                // ... and of the MP a spell burns
+                if (l.MpLost > 0 && t.Pointer != a.Pointer && Has(t, "damage_split"))
+                {
+                    int q = BcJunctionMath.SplitShare(l.MpLost, l.MpLost >= l.HpBefore);
+                    BcJunctionActs.ChangeMp(t, q);
+                    BcJunctionActs.ChangeMp(a, -q);
                 }
                 // Distribute: healing past the holder's max goes to its living allies, shared out
                 if (l.Healed > 0 && Has(t, "distribute"))
@@ -406,14 +476,16 @@ namespace BeyondChaos.PR
                         }
                 }
                 // death casts (not from a Decisive attacker)
-                if (l.Died && !decisive) DeathCasts += Death(t, a);
+                if (l.Died && !decisive && !BcJunctionLast.Standing(t)) DeathCasts += Death(t, a);
                 // Final Fenix: its Reraise spent, Phoenix revives its side
                 if (l.Lost(ConditionType.Reraise) && BcJunction.Alive(t) && Has(t, "final_fenix") &&
-                    Cast(t, t, Spell("phoenix"), true, "Final Fenix") != null) DeathCasts++;
-                // Firestarter: an ally frozen: Fire on the holder's side
+                    CastWide(t, Spell("phoenix"), true, "Final Fenix") != null) DeathCasts++;
+                // Firestarter: an ally frozen: Fire on the holder's whole side
                 if (l.Gained(ConditionType.Freeze))
                     foreach (var f in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).Where(u => u.Pointer != t.Pointer && CanAct(u)).ToList())
-                        if (Has(f, "firestarter")) Cast(f, t, Spell("fire"), true, "Firestarter");
+                        if (Has(f, "firestarter"))
+                            CastAt(f, (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).Where(BcJunction.Alive).ToList(),
+                                   Spell("fire"), true, "Firestarter");
             }
         }
 
@@ -436,15 +508,8 @@ namespace BeyondChaos.PR
                     n++;
                 }
             }
-            if (Has(dead, "final_spiral") && Cast(dead, dead, Spell("spiraler"), true, "Final Spiral") != null) n++;
-            if (Has(dead, "final_esper"))
-            {
-                int summon = SummonOf(dead);
-                var target = Foe(dead);
-                if (summon > 0 && target != null && Cast(dead, target, summon, true, "Final Summon") != null) n++;
-            }
-            if (Has(dead, "final_ripple") && killer != null && killer.Pointer != dead.Pointer && BcJunction.Alive(killer) &&
-                Cast(dead, killer, Spell("rippler"), true, "Final Ripple") != null) n++;
+            // Final Spiral, Final Summon, Final Ripple: with Immortal it's up already and just casts
+            n += BcJunctionLast.Begin(dead, killer, rises: n > 0);
             return n;
         }
     }

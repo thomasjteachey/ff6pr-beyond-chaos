@@ -190,7 +190,49 @@ def triggers(data):
                   if idmap.spell(sid) and (data[SPELLS + sid * 14] & 0x02) and not (data[SPELLS + sid * 14] & 0xC0)]
     return {"spells": {k: idmap.spell(v) for k, v in TRIGGER_SPELLS.items() if idmap.spell(v)},
             "items": {k: idmap.item_content(v) for k, v in TRIGGER_ITEMS.items()},
-            "dance_ally_steps": ally_steps, "salve_items": salve_items(data)}
+            "dance_ally_steps": ally_steps, "salve_items": salve_items(data), "death_spells": death_spells(data),
+            "cure_items": cure_items(data), "hp_growth": list(data[HP_GROWTH:HP_GROWTH + 98]),
+            "caller_order": caller_order(data)}
+
+
+CALLER_ORDER = 0x2218A0  # E2/18A0 (patch_junction_caller.txt): the espers in the order Caller's Left/Right goes through, $FF ends
+
+
+def caller_order(data):
+    """Caller: the espers' content ids in the order Right goes through them in the battle Magic menu; after the last
+    comes "none". Empty when the ROM has no table there (a seed without the junction patches)."""
+    import idmap
+    row = data[CALLER_ORDER:CALLER_ORDER + 28]
+    if len(row) < 28 or row[27] != 0xFF or sorted(row[:27]) != list(range(27)):
+        return []
+    return [idmap.esper_content(e) for e in row[:27]]
+
+
+HP_GROWTH = 0x26F4A0   # E6/F4A0: max HP gained at each level up, from level 1 to 2 on (Atma Force's expected HP)
+
+
+def death_spells(data):
+    """Death's Door: the spells that miss a death-protected target ($11A2 bit 1: Doom, X-Zone, Demi, Quartr, Break,
+    Odin...), as PR abilities."""
+    import idmap
+    ids = {idmap.spell(s) for s in range(256) if data[SPELLS + s * 14 + 2] & 0x02}
+    return sorted(i for i in ids if i)
+
+
+def cure_items(data):
+    """What Auto-Down / Auto-Revivify / Auto-Remedy choose from: {content id: [BC status index]} for the consumables
+    usable in battle that touch a status of bytes 1-2 (BC: type & $2F == $26, item data +$15)."""
+    import idmap
+    out = {}
+    for i in range(0xE8, 0xFF):
+        d = data[ITEM_DATA + i * 30:ITEM_DATA + i * 30 + 30]
+        if len(d) < 30 or d[0] & 0x2F != 0x26:
+            continue
+        bits = d[0x15] | d[0x16] << 8
+        cid = idmap.item_content(i)
+        if bits and cid:
+            out[str(cid)] = [b for b in range(16) if bits & (1 << b)]
+    return out
 
 
 ITEM_DATA = 0x185000   # D8/5000: 30 bytes an item; byte 0 & 7 = 6 an "Item", byte 0x0E its targeting
@@ -208,6 +250,8 @@ def salve_items(data):
             if cid:
                 out.append(cid)
     return out
+
+
 ELEMENT_ATTR = [1, 2, 3, 6, 8, 7, 4, 5]   # SNES element bit -> PR attribute id (tools/port_resist.py ELEM_ATTR)
 
 
@@ -226,7 +270,7 @@ def protect_ids(statuses):
 def esper_info(data):
     """What Esper Attack / Esper Defense read from each esper's summon in BC's ROM, by the esper's content id:
     elements (PR attribute ids), statuses it sets (BC status indexes), foe (aimed at enemies by default),
-    lift (it removes statuses), summon (the PR's summon ability)."""
+    lift (it removes statuses), heals, drains (its spell does), summon (the PR's summon ability)."""
     import idmap
     out = {}
     for e in range(27):
@@ -245,6 +289,7 @@ def esper_info(data):
                          "protect": protect_ids(statuses),
                          "statuses": [i for i in range(32) if status_bits & (1 << i)],
                          "foe": bool(s[0] & 0x40), "lift": bool(s[4] & 0x04),
+                         "heals": bool(s[4] & 0x01), "drains": bool(s[4] & 0x02),
                          "summon": idmap._ESPERS[e], "esper": e}
     return out
 
