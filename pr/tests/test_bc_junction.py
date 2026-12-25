@@ -223,7 +223,11 @@ class FromThePatches(unittest.TestCase):
     def test_caller_order(self):
         import idmap
         order = self.patch("caller")["esper-order-list"]
-        data = bytearray(0x300000)
+        with open(os.path.join(TABLES, "patch_junction_caller.txt"), encoding="utf-8") as f:
+            at = re.search(r"(?m)^\.addr\s+esper-order-address\s+([0-9a-f]+)", f.read()).group(1)
+        self.assertEqual(J.CALLER_ORDER, int(at, 16))
+        self.assertEqual(J.caller_order(bytes(0x300000)), [])      # a cartridge without BC's banks
+        data = bytearray(0x700000)
         self.assertEqual(J.caller_order(data), [])
         data[J.CALLER_ORDER:J.CALLER_ORDER + 28] = bytes(order)
         self.assertEqual(J.caller_order(data), [idmap.esper_content(e) for e in order[:-1]])
@@ -274,7 +278,7 @@ class RealSeed(unittest.TestCase):
         import bc_seed
         import ff6snes as S
         import prdata as P
-        flags = bc_seed.PRESETS["New Player"] + " espffect effectmas effectory effectster treaffect mementomori:6 jejentojori"
+        flags = bc_seed.PRESETS["New Player"] + " espffect effectmas effectory effectster treaffect mementomori:6 jejentojori espercutegf"
         data, spoiler = bc_run.run(S.rom_bytes(P.VANILLA_ROM), "9859608359", "normal", flags, say=lambda m: None)
         rec = J.read(data)
         self.assertIsNotNone(rec)
@@ -289,6 +293,8 @@ class RealSeed(unittest.TestCase):
         self.assertEqual(trig["spells"]["haste"], 71)
         self.assertEqual(trig["spells"]["lagomorph"], 210)
         self.assertTrue(trig["items"]["superball"] > 0)
+        self.assertIn("caller", part["always"])                    # espercutegf
+        self.assertEqual(len(set(trig["caller_order"])), 27)
 
 
 if __name__ == "__main__":

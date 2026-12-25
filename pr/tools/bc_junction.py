@@ -195,7 +195,7 @@ def triggers(data):
             "caller_order": caller_order(data)}
 
 
-CALLER_ORDER = 0x2218A0  # E2/18A0 (patch_junction_caller.txt): the espers in the order Caller's Left/Right goes through, $FF ends
+CALLER_ORDER = 0x6218A0  # patch_junction_caller.txt, in the banks BC adds: the espers in the order Caller's Left/Right goes through, $FF ends
 
 
 def caller_order(data):
