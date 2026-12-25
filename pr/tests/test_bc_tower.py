@@ -13,7 +13,6 @@ import os
 import sys
 import tempfile
 import unittest
-from concurrent import futures
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,8 +128,7 @@ class Tower:
 class TowerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with futures.ProcessPoolExecutor(2, max_tasks_per_child=1) as pool:     # two at a time: BC takes ~400 MB
-            runs = list(pool.map(bc_tower_of, SEEDS + [BOTH]))
+        runs = bc_run.each_alone(bc_tower_of, SEEDS + [BOTH])
         cls.both = runs.pop()
         cls.towers = {f"seed {s} ({f})": Tower(f, *r) for (s, f), r in zip(SEEDS, runs)}
 

@@ -16,7 +16,6 @@ import os
 import sys
 import tempfile
 import unittest
-from concurrent import futures
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -147,8 +146,7 @@ def on_each(test):
 class Seeds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with futures.ProcessPoolExecutor(2, max_tasks_per_child=1) as pool:           # two at a time: BC takes ~400 MB
-            cls.seeds = dict(zip(SEEDS, pool.map(look, SEEDS)))
+        cls.seeds = dict(zip(SEEDS, bc_run.each_alone(look, SEEDS)))
 
     @on_each
     def test_every_moved_entrance_has_its_door_or_a_known_reason(self, got):
@@ -230,8 +228,7 @@ class Tables(unittest.TestCase):
         import bc_basedata
         if not os.path.exists(bc_basedata.PATH):
             self.skipTest("no data/bc_base.bin")
-        with futures.ProcessPoolExecutor(2, max_tasks_per_child=1) as pool:
-            a, b = pool.map(tables, (False, True))
+        a, b = bc_run.each_alone(tables, (False, True))
         self.assertEqual(a["short"], b["short"])
         self.assertEqual(a["enters"], b["enters"])
         self.assertEqual(a["revealed"], b["revealed"])

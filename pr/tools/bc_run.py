@@ -73,6 +73,19 @@ def describe(sub):
     return {"kind": "unknown", "type": kind}
 
 
+def each_alone(work, jobs, at_once=2):
+    """[work(job) for every job], each in a process of its own: BC keeps its state in its modules, and takes ~400 MB.
+    A child looks for `work` on this process's path; BC's folder, there after a run here, has a `tests` module."""
+    from concurrent import futures
+    path, src = list(sys.path), os.path.abspath(SRC)
+    sys.path[:] = [p for p in path if os.path.abspath(p) != src]
+    try:
+        with futures.ProcessPoolExecutor(at_once, max_tasks_per_child=1) as pool:
+            return list(pool.map(work, jobs))
+    finally:
+        sys.path[:] = path
+
+
 def run(rom, seed, mode="normal", flags="", say=print, capture=None, prepare=None, romfree=False, bingo=""):
     """BC on `rom` (vanilla US 1.0 bytes, or the ROM-free base): (output bytes, spoiler log).
     capture: a dict that gets "commands": what each command BC replaced does (its SNES command id ->
