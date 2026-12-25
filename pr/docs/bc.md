@@ -21,12 +21,27 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-08 Sprites and palettes | 10 | 82% | 8.20 | the townspeople in BC's palettes |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 45% | 5.40 | the three cave modes, strangejourney's other doors |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 50% | 6.00 | the three cave modes |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **98.3 = 75.6%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **98.9 = 76.1%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-24 (workstream `doors`): **`strangejourney`: every shuffled door by the kit's moved doors**, offline; the game run is
+  batch `bc-doors`. Seed 1234567890: 942 of the 951 entrances BC moves (666 before, and the 55 two worlds share by plugin code).
+  - The door index names the remaster's door object of each SNES entrance. `bc_entrances.plan` hands BC's own tables to the
+    kit before the port; `room_clones.Cloner` with `moved_doors.py` writes the doors after every other step that changes maps.
+    A door with one answer is a changed door. One with several (World of Balance and World of Ruin, Narshe before, during and after,
+    an event on its tile, a flag BC sets as one enters) becomes an event object with a script made for the seed (`sc_bc_door*`,
+    script.csv 12000 on). One room is made: SNES 267, which the remaster shares with another.
+  - Gone: `BcEntrances.cs`, `BcDoorRules.cs`, the mod's own entrance index and the harness command `bcdoors`.
+  - Two versions of a place in one remaster room: which one the party went into is ScenarioFlag4 64 on, cleared on the
+    world maps, so a Warp out doesn't leave the party in the old one.
+  - BC's other changes for a party that comes out of turn are `bc_events.strangejourney`: the cafe in South Figaro, Shadow at
+    Gau's father's house, the Fanatics' Tower's hidden door and its Magic-only rule (CC/5173), the shaking in Tzen and the factory.
+  - `tests/test_bc_entrances.py` walks four seeds (the kit's `door_check.py`), against BC's `reachability.txt`. A player's
+    generator without the ROM makes the same doors.
+  - BC doesn't look whether a shuffled seed can be won; the port gives the same world.
 - 2026-12-24 (workstream `events-ui`): **the events and screens left over**, all checked offline only (the laptop was off;
   the in-game batch is `bc-events-ui.json`). Races end as BC's do (katn at Kefka in Narshe, dragonhunt at the eighth dragon:
   the music stops and THE END comes up, no staff roll; here a key goes on to the title), with dragonhunt's start and its

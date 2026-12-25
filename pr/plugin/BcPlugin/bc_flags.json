@@ -1251,7 +1251,7 @@
    "label": "Bizarre adventure (entrances)",
    "code": "strangejourney",
    "help": "A prototype entrance randomizer, similar to the ancientcave mode. Includes all maps and event tiles, and is usually extremely hard to beat by itself.",
-   "port": "partly",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "thescenarionottaken",
@@ -1926,7 +1926,7 @@
   },
   {
    "title": "Experimental",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",

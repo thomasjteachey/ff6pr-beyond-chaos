@@ -29,12 +29,14 @@ sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401  (the modding kit's tools, when it's this repository's kit/ submodule)
 from audit import checks, gate, lint, model  # noqa: E402
 
-# the presets of tests/test_bc.py's party sweep (the kinds of seed players make), and a second New Player seed
+# the presets of tests/test_bc.py's party sweep (the kinds of seed players make), a second New Player seed and one with
+# the entrances shuffled (no preset has it)
 SEEDS = [
     {"name": "new-a", "seed": "9859608359", "preset": "New Player", "flags": ""},
     {"name": "new-b", "seed": "1001", "preset": "New Player", "flags": ""},
     {"name": "chaotic", "seed": "4242424242", "preset": "Chaotic Player", "flags": ""},
     {"name": "race", "seed": "1357913579", "preset": "Race Insane", "flags": ""},
+    {"name": "doors", "seed": "77001", "preset": "New Player", "flags": "strangejourney"},
 ]
 STATIC = ("bc_live.py", "bc_guide.py", "bc_events.py")      # what the static part is made from
 WORK = os.path.join(PR, "build", "audit")

@@ -30,12 +30,16 @@ VOLATILE = ("created", "seconds")
 
 
 def snapshot(tmp):
-    """A frozen copy of the tools (and pr/data, the flag list) both generations run from: other sessions edit
-    these files all day, and a step that changed between the two runs would show as a difference. The game's
-    extract (FF6PR_ROOT), BC's source and its working folder stay the project's."""
+    """A frozen copy of the tools (the mod's and the kit's, their data, the flag list) both generations run from:
+    other sessions edit these files all day, and a step that changed between the two runs would show as a
+    difference. The game's extract (FF6PR_ROOT), BC's source and its working folder stay the project's."""
     import bc_run
-    snap = os.path.join(tmp, "snapshot")
-    shutil.rmtree(snap, ignore_errors=True)
+    import kitpath
+    shutil.rmtree(os.path.join(tmp, "snapshot"), ignore_errors=True)
+    snap = os.path.join(tmp, "snapshot", "pr")
+    for part in ("tools", "data") if kitpath.TOOLS else ():               # kitpath finds it there: beside the mod's
+        shutil.copytree(os.path.join(os.path.dirname(kitpath.TOOLS), part), os.path.join(tmp, "snapshot", "kit", "pr", part),
+                        ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(HERE, os.path.join(snap, "tools"), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(ROOT, "data"), os.path.join(snap, "data"))
     os.makedirs(os.path.join(snap, "plugin", "BcPlugin"))

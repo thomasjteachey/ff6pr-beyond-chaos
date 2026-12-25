@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**81.1% by feature and 75.6% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**81.4% by feature and 76.1% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -192,7 +192,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
-| strangejourney | Entrance shuffle | partial | `bc_entrances.py`, BcEntrances.cs, BcDoorRules.cs, test_bc_entrances (19); bc.md "10:05" and "08:35" entries | 666 of 951 destinations rewired by the count of 2026-11-21; the door index has since matched more doors (1,043 of its 1,129 entrances have one), so count again. The 55 doors both worlds share resolve in the plugin (offline). The ~119 doors split by story version stay as the seed files set them. Never run in game. |
+| strangejourney | Entrance shuffle | ported | `bc_entrances.py` (BC's tables and the flags its maps set), `bc_rooms.py`, the kit's `moved_doors.py`, `room_clones.py`, `door_check.py`, `room_walk.py`; the scenes: `bc_events.strangejourney`; `test_bc_entrances.py` (four seeds: every entrance BC moved has its door or a reason, every door leads where BC sends it in both worlds and every version of a place, none leads nowhere, the same places can be reached as in BC's tables), the kit's `test_moved_doors.py`; batch `bc-doors` (not run yet) | Seed 1234567890: 942 of the 951 entrances BC moves (2026-12-24; 666 before); 939 of 946, 928 of 937 and 935 of 944 on three others. The other nine: three lead out of rooms the remaster doesn't have (2 at 167,18; 314 and 316 at 73,59), three stand in a wall on the SNES (38 and 50 at 49,21; 207 at 76,50), three where the remaster has no such place and nobody gets to on the SNES (315 at 13,6 and 47,8; 329 at 112,6). A door with more than one answer (both worlds, Narshe's versions, an event on its tile) runs a script of the seed's; nothing of it is plugin code. BC doesn't check that a shuffled seed can be won; neither does this. Different on purpose: an exit to the world map comes out at the room's own place there, not at BC's fixed spot |
 | espercutegf | Summoner mode: esper traits; switch esper mid-battle | ported | `bc_junction.py:15`, `BcJunctionControl.cs` NextEsper, the kit's `Ff6/BattleEsperLine.cs`; test_caller_order | Left/Right on the esper's line of the battle Magic menu goes through BC's order, past espers not owned, not the character's or worn by another, then none; it stays on after the battle and its effects count at once. The same esper can be summoned again (in game: "caller: ok"). The menu itself waits for batch `bc-junctions`. |
 | espffect | Junction effects on espers | ported | `bc_junction.py`, BcJunction*.cs, `data/bc_junction_status.json`, test_bc_junction, BcJunction.Tests | Counted again 2026-12-24, one status per effect in `bc_junction_status.json` with its test or evidence: 159 of 173 behave as BC's, 12 with a stated limit, 2 (Luck Font, Luck Sink) do nothing in BC either. The limits: Artist's License (a physical sketch's Vigor), Death's Door (a Condemned countdown's Doom), Dog (shown as a miss), Highwind (no staying in the air), Instant Run and SOS Teleport / Escape (the party leaves together), Overheal (a status tick ends it), Plague (the remaster's countdown), Repel Nuke (BC's register slip not copied), Sneeze Guard (a whole guarded side), Vampire (no number shown). In game on 2026-12-02: 54 self-tests passed; 24 more are written and wait for batch `bc-junctions`, as does a seed whose own effects fire. |
 | effectmas | Junction effects on equipment | ported | same; `describe()`, `junction_text` | Item and esper descriptions name their effects, with a line on what one does; a list too long ends in "…", as BC's does. BC's `description_disruption` is n/a: it only redraws the SNES menu's description window after two lines (patch_description_disruption.txt), which the remaster draws itself. |
@@ -390,10 +390,10 @@ The Note column counts the preset's flags that aren't fully carried.
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
 | (a) flags | 23 | 10 | 11 | 1 | 0 | 0 | 1 | 19.2/22 = 87.3% |
-| (b) codes (excluding the caves) | 94 | 15 | 72 | 2 | 1 | 0 | 4 | 73.4/90 = 81.6% |
+| (b) codes (excluding the caves) | 94 | 15 | 73 | 1 | 1 | 0 | 4 | 73.8/90 = 82.0% |
 | (c) modes | 6 | 1 | 2 | 0 | 3 | 0 | 0 | 2.6/6 = 43.3% |
 | (e) always-on steps | 26 | 3 | 12 | 0 | 0 | 0 | 11 | 12.6/15 = 84.0% |
-| **Total** | **149** | 29 | 97 | 3 | 4 | 0 | 16 | **107.8/133 = 81.1%** |
+| **Total** | **149** | 29 | 98 | 2 | 4 | 0 | 16 | **108.2/133 = 81.4%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -408,7 +408,7 @@ numbers are the first audit's; one that is gone is done.
 |---|---|---|---|---|
 | 11 | events-ui | Namingway: code and offline test in; his naming screen was never opened in game | bc_events.py | S (in game) |
 | 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
-| 14 | doors | `strangejourney`: count the destinations again with today's door index, the doors not rewired, the ~119 split by story version, the first in-game run; the events BC skips with it (its tables/skipevents.txt "Strange" lines): a player's seed keeps the Fanatics' Tower's magic-only rule, which BC drops (CC/5173; a seed made with the ROM drops it, `bc_parity.py --codes`) | bc_entrances.py, BcEntrances.cs, BcDoorRules.cs | M |
+| 14 | doors | `strangejourney`: ported (942 of 951 doors, the rest have no door here); left: the first in-game run | batch `bc-doors` | S (in game) |
 | 20 | ingame | `levelcap`: the EXP split in a battle, the Status screen at the cap | batch `bc-base-recovered` | S |
 | 23 | ingame | `u` / `q`: Umaro's menu and airship unequip on the kit's code; a Blizzard Orb cast | batch `bc-base-recovered` | S |
 | 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
@@ -444,10 +444,10 @@ the effort each area takes.
 | bc-08 Sprites | 10 | 21 | 4 | 15 | 1 | 0 | 0 | 1 | 16.4/20 = 82.0% | 8.20 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
 | bc-11 Junction effects | 8 | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 5.6/7 = 80.0% | 6.40 |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 4 | 1 | 3 | 0 | 0 | 3.6/8 = 45.0% | 5.40 |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 0 | 5 | 0 | 3 | 0 | 0 | 4.0/8 = 50.0% | 6.00 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **98.3/130 = 75.6%** |
+| **Total** | **130** | **149** | | | | | | | | **98.9/130 = 76.1%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
