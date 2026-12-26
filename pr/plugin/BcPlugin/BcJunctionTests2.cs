@@ -421,7 +421,7 @@ namespace BeyondChaos.PR
                 if (l == null) return null;
                 var t = On(l, P(1));
                 int hp = Hp(P(1)), max = MaxHp(P(1));
-                return hp > max ? $"ok: HP {t?.HpBefore} -> {hp} (max {max})" : $"FAILED: HP {hp}, max {max} ({BcJunctionExtra.Overheals} overheals)";
+                return hp > max ? $"ok: HP {t?.HpBefore} -> {hp} (max {max})" : $"FAILED: HP {hp}, max {max} ({BcJunctionExtra.Overheals} overheals; {Seen(b, P(1))})";
             });
             // Focus: Confusion on a holder doesn't take its menu away (the PR's act-picker swap is skipped)
             Add("focus", b =>

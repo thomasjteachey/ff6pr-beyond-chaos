@@ -76,6 +76,9 @@ namespace BeyondChaos.PR
             Hooks.Patch(h, calc, "GetFightStatus", typeof(BcJunctionDamage), prefix: nameof(Fight_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetMagicStatus", typeof(BcJunctionDamage), prefix: nameof(Magic_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix));
+            // an item's own amount (Potion, Ether, Elixir; an ability like it): not one of the formulas above
+            Hooks.Patch(h, calc, "GetFixedRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix),
+                args: Type.EmptyTypes);
             Hooks.Patch(h, calc, "GetThrowStatus", typeof(BcJunctionDamage), prefix: nameof(Throw_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetFixedBaseValueMagicStatus", typeof(BcJunctionDamage), prefix: nameof(Magic_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetFixedBaseValueRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix));

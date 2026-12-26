@@ -70,7 +70,7 @@ namespace BeyondChaos.PR
             foreach (var u in Party()) parts.Add($"p{i++} {Who(u)}: [{string.Join(" ", Effects(u).OrderBy(k => k))}]");
             i = 0;
             foreach (var u in Enemies()) parts.Add($"e{i++} {Who(u)}: [{string.Join(" ", Effects(u).OrderBy(k => k))}]");
-            return $"bcjunction: {string.Join("; ", parts)}; jams {Jams}";
+            return $"bcjunction: {string.Join("; ", parts)}; jams {Jams}; battle openings {BcJunctionStart.Starts} ({BcJunctionStart.Full} full gauges, {BcJunctionStart.Given} statuses given)";
         }
 
         internal const string TestFlags = "espffect effectmas effectory effectster treaffect mementomori:6 jejentojori";

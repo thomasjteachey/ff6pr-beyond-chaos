@@ -11,7 +11,9 @@ namespace BeyondChaos.PR
 {
     // Junction effects at the start of a battle (BC's patch_junction_initiative: C2/25FA, the end of each
     // fighter's turn of vanilla's battle-start ATB loop C2/2575; BC's spec pr/build/bc_junction/spec_C.json).
-    // Here: after the PR sets the battle's starting gauges (BattleProgressATB.InitATBGauge), for every fighter:
+    // Here: after the PR's last word on the battle's starting gauges (PrKit.Ff6.BattleOpening), for every fighter.
+    // (BattleProgressATB.InitATBGauge looks like the place, but the game has its code inside Init and never calls it:
+    // a hook there never ran, and none of these did anything in a real battle up to 2026-12-26.)
     //   First Strike   its gauge full (acts at once; monsters too)
     //   Regenerator    starts with Regen
     //   Auto-Reraise   starts with Reraise (a living fighter; one revival, not given again)
@@ -24,41 +26,36 @@ namespace BeyondChaos.PR
     {
         internal static int Starts, Full, Given;
 
-        internal static void Register(Harmony h)
-        {
-            Hooks.Patch(h, typeof(BattleProgressATB), "InitATBGauge", typeof(BcJunctionStart), postfix: nameof(InitATBGauge_Postfix));
-        }
+        internal static void Register(Harmony h) =>
+            PrKit.Ff6.BattleOpening.RegisterGauges(h, "bc-junction-start", Opening, priority: 100);
 
-        public static void InitATBGauge_Postfix(BattleProgressATB __instance)
+        static void Opening(PrKit.Ff6.OpeningGauges gauges)
         {
             BcJunctionStats.Clear();
             BcJunctionTicks.Clear();
-            if (!BcJunction.On || !Hooks.IsA<BattleProgressATB>(__instance)) return;
             BcJunctionTriggers.BattleStart();
             BcJunctionProcs.BattleStart();
             BcJunctionLast.BattleStart();
             BcJunctionControl.BattleStart();
-            try
-            {
-                Starts++;
-                BcJunction.Invalidate();
-                var all = BcJunction.Party().Concat(BcJunction.Enemies()).ToList();
-                foreach (var u in all) For(u, __instance, all);
-            }
-            catch (Exception e) { Hooks.WarnOnce("bc-junction-start", e); }
+            if (!BcJunction.On) return;
+            Starts++;
+            BcJunction.Invalidate();
+            var all = gauges.Players.Concat(gauges.Enemies).ToList();
+            foreach (var u in all) For(u, who => gauges.Set(who, 100f), all);
         }
 
         static bool Has(BattleUnitData u, string key) => BcJunction.Used(key) && BcJunction.Has(u, key);
 
         // one fighter's start-of-battle effects (the self-tests call it mid-battle)
-        internal static void For(BattleUnitData u, BattleProgressATB atb, List<BattleUnitData> all)
+        internal static void For(BattleUnitData u, Action<BattleUnitData> fill, List<BattleUnitData> all)
         {
             var cc = BattlePlugManager.Instance()?.BattleConditionController;
             bool living = BcJunction.Alive(u);
-            if (Has(u, "initiative") && atb != null)
+            if (Has(u, "initiative"))
             {
-                atb.ChangeATBGaugeByUnitData(u, 100f);
+                fill(u);
                 Full++;
+                Hooks.NoteOnce("bc-junction-start-initiative", () => $"{BcJunction.Tag} {BcJunction.Who(u)} starts the battle with a full gauge (initiative)");
             }
             if (Has(u, "regenerator")) Add(cc, u, ConditionType.Regeneration, "regenerator");
             BcJunctionMore.EsperDefenseStart(u);
