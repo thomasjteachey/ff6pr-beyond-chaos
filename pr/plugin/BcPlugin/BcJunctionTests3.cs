@@ -288,22 +288,25 @@ namespace BeyondChaos.PR
             // Final Ripple: the holder is felled, rises, and its killer falls (a death-proof killer stands)
             int ripples = 0, strikes = 0;
             void Fell() { strikes++; SetHp(P(1), 1); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); }
+            // the strike missed, or never ran: one queued while the Phoenix of the test before still plays is lost (2026-12-26)
+            bool Again(float b) => strikes < 4 && (MissedLast(b, P(1), strikes) ||
+                (Now - b > 10 * strikes && !Since(b).Any(l => l.Act.Test && On(l, P(1))?.Targeted == true)));
             Add("final_ripple", b => { Ready(); ripples = BcJunctionLast.Ripples; strikes = 0; BcJunction.Grant(P(1), "final_ripple"); Fell(); }, b =>
             {
                 int n = BcJunctionLast.Ripples - ripples;
-                if (n == 0 && strikes < 4 && !BcJunctionLast.Standing(P(1)) && MissedLast(b, P(1), strikes)) Fell();
-                if (n == 0 && Now - b < 30) return null;
+                if (n == 0 && !BcJunctionLast.Standing(P(1)) && Again(b)) Fell();
+                if (n == 0 && Now - b < 45) return null;
                 return n > 0 && BcJunction.Alive(P(1)) ? $"ok: {BcJunction.Who(P(1))} got up at {Hp(P(1))} HP" : $"FAILED: {n} ripples, HP {Hp(P(1))}; {Seen(b, P(1))}";
-            });
+            }, 75);
             // Final Fenix: the holder's Reraise (it starts the battle with it) brings it back, and its Phoenix raises the side
             // (no Resonate of the seed's own: it hands the Reraise to whoever strikes the holder, as in BC)
             Add("final_fenix", b => { Ready(); strikes = 0; BcJunction.Grant(P(1), "final_fenix", "-resonate"); Give(P(1), ConditionType.Reraise); Fell(); }, b =>
             {
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
-                if (!cast && strikes < 4 && BcJunction.HasStatus(P(1), ConditionType.Reraise) && MissedLast(b, P(1), strikes)) Fell();
-                if (!cast && Now - b < 30) return null;
-                return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: no Phoenix; {Seen(b, P(1))}";
-            });
+                if (!cast && BcJunction.HasStatus(P(1), ConditionType.Reraise) && Again(b)) Fell();
+                if (!cast && Now - b < 45) return null;
+                return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP ({strikes} strikes)" : $"FAILED: no Phoenix; {strikes} strikes, {Seen(b, P(1))}";
+            }, 75);
             // ... and so does a fall to a Sap tick, between acts (2026-12-26: it set nothing off)
             int falls = 0, again = 0;
             string first = "";
