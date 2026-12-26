@@ -185,8 +185,10 @@ namespace BeyondChaos.PR
         {
             Harness.Register("bcitems", a =>
             {
-                // on the field, for the step healing check
-                if (a.Length > 0 && a[0] == "hurt" && UserDataManager.Instance()?.GetPartyMemberData() is { Count: > 0 } party) party[0].Parameter.CurrentHP = 1;
+                // on the field, for the step healing check (GetPartyMemberData's entries are copies: the HP goes on the character itself)
+                if (a.Length > 0 && a[0] == "hurt" && UserDataManager.Instance()?.GetPartyMemberData() is { Count: > 0 } party && party[0] is { } hurt)
+                    foreach (var c in UserDataManager.Instance().OwnedCharacterList)
+                        if (c?.Id == hurt.Id && c.Parameter != null) c.Parameter.CurrentHP = 1;
                 return a.Length > 0 && a[0] == "spells" ? Learning() : State();
             }, "bcitems [hurt | spells]: the seed's item effects, innate relics and the last Status line; in a battle, whether the party can run; hurt: the leader at 1 HP first; spells: what each member has partly learned");
             BcSelfTests.Add("effects: evade at random", () =>
@@ -215,7 +217,8 @@ namespace BeyondChaos.PR
                 if (weapon == 0) { weapon = Weapon(who, EquipSlotType.Slot2); arm = BattleActData.ArmType.Left; }
                 if (weapon == 0) return "FAILED: party member 0 has no weapon";
                 Save();
-                int mp = who.Parameter.CurrentMP;
+                int mp = who.Parameter.CurrentMP, most = who.Parameter.BaseMaxMp;
+                who.Parameter.BaseMaxMp = 999;      // more MP than a member's most isn't kept
                 try
                 {
                     // the hook's own part: the game says yes for 12 MP, the weapon wants 28-35
@@ -229,7 +232,7 @@ namespace BeyondChaos.PR
                     bool ok = rich && use is >= 28 and <= 35 && !poor;
                     return (ok ? "ok: " : "FAILED: ") + $"weapon {weapon}: {use} MP of 200 {rich}, {use2} MP of 20 {poor}";
                 }
-                finally { who.Parameter.CurrentMP = mp; Restore(); }
+                finally { who.Parameter.BaseMaxMp = most; who.Parameter.CurrentMP = mp; Restore(); }
             });
 
             int hp = 0, seen = 0;

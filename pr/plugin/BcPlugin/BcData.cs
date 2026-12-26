@@ -27,6 +27,7 @@ namespace BeyondChaos.PR
                 CanRun = () => BcCodes.HasFlag("fightclub"),
                 Match = wager => BcSeeds.Active != null && BcSeeds.Active.Coliseum.TryGetValue(wager, out var m) ? m : null,
             });
+            SnesColiseum.RegisterHarness();
             SnesCommandWeapons.Tag = "[bc]";
             SnesCommandWeapons.SeedKey = () => Plugin.BcMode && BcSeeds.Active != null ? BcSeeds.Active.Id : "";
             SnesCommandWeapons.Seed = command =>
