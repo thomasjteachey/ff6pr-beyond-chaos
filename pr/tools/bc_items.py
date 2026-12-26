@@ -209,6 +209,7 @@ def apply(out, van_rom_path, seed_rom_path, spoiler, log=print):
     van, bc = S.Rom(van_rom_path), S.Rom(seed_rom_path)
     vitems, bitems = S.items(van), S.items(bc)
     entries = parse_log(spoiler)
+    made = set(M.ITEM_OVERRIDES)            # slots whose item isn't the game's at all (the Rename Card's, with m t q)
     spells = spell_names(van)
     t = bc_commands._tables(out, ["content", "weapon", "armor"])
     ct = t["content"]
@@ -229,9 +230,13 @@ def apply(out, van_rom_path, seed_rom_path, spoiler, log=print):
         # which way BC moved it rather than two numbers on different scales
         if bi.type == "weapon" and abs(bi.hit_or_mdef - vi.hit_or_mdef) >= 8:
             stats.insert(1 if stats else 0, "More accurate" if bi.hit_or_mdef > vi.hit_or_mdef else "Less accurate")
+        if bi.id in made:
+            stats = []
         phrases = describe(entries.get(bi.name, []), spells, stats)
         key = row["mes_id_name"]
-        if phrases and row["mes_id_description"] not in ("None", ""):
+        if bi.id in made:
+            msg[row["mes_id_description"]] = done[key] = "; ".join(phrases) + "." if phrases else f"A {bi.type} of Beyond Chaos's own."
+        elif phrases and row["mes_id_description"] not in ("None", ""):
             text = "Changed: " + "; ".join(phrases) + "."
             while len(text) > MAX_TEXT and len(phrases) > 1:
                 phrases = phrases[:-1]                      # the stat changes go first (the menus show those)
@@ -255,12 +260,16 @@ def apply(out, van_rom_path, seed_rom_path, spoiler, log=print):
 BREAK_OWN = {"condition_group_id": "0", "content_flag_group_id": "14", "invalid_reflection": "1", "ability_wait": "0"}
 CHANGERS_BEFORE, CHANGERS_AFTER = 0x25452, 0x25457     # C2/5452: 5 commands, C2/5457: what each becomes
 # Evade, MBlock and worn statuses (bytes 8 and 25, weapons too) are the shared porter's (port_effects,
-# port_resist, 2026-11-20). Left here: what the PR's tables can't hold, for the plugin: auto Stop (byte 8 bit 4,
-# set once at battle start) and a weapon's status immunities (bytes 6-7: the PR's weapons have no such column)
-AUTO_8 = {0: 17, 1: 20, 2: 25, 3: 21, 4: 26, 5: 22, 6: 23, 7: 92}
-# byte 27's special actions the PR decides by weapon id in code (CalcExecuteFF6 / CalcExecuteCorrection /
-# BattleActExectionSerial): the plugin adds BC's weapons to those (BcWeaponSpecials)
-WEAPON_SPECIALS_IN_CODE = {0x2: "atma", 0x7: "mp_critical", 0xA: "valiant", 0xC: "heal", 0xE: "fragile"}
+# port_resist, 2026-11-20). Left here: what the PR's tables can't hold, for the plugin: the worn statuses no vanilla
+# item has and the SNES sets once, at battle start (C2/27F8 puts byte 25 in $3DD5 whole, and its permanent masks keep
+# neither: Stop, byte 8 bit 4; Near Fatal and Sleep, byte 25 bits 1 and 7), and a weapon's status immunities
+# (bytes 6-7: the PR's weapons have no such column)
+AUTO_8, AUTO_25 = {4: 26}, {1: 4, 7: 7}
+# byte 27's special actions the PR decides by weapon id in code and no list says (CalcExecuteFF6's Atma and Valiant
+# tests): the plugin's BcWeaponSpecials. The lists are among the item tables (battle_part)
+WEAPON_SPECIALS_IN_CODE = {0x2: "atma", 0xA: "valiant"}
+CASTERS = range(163, 176)       # Edgar's Tools and the scrolls: no equipment, but BC can make them cast a spell
+STEP_HEAL = ("bit", 12, 7)      # BC's own bit for it ("Step regen": itemrandomizer.py unhardcode_tintinabar)
 
 
 def _status_conds(byte, table):
@@ -269,14 +278,16 @@ def _status_conds(byte, table):
 
 def equipment(out, rom, log=print):
     """Rewrite the seed folder's equipment rows from BC's ROM (breaks, procs, command changers, throwing); returns
-    the plugin's part (auto Stop, weapon immunities, Vigor +50%, monsters' item use)."""
+    the plugin's part (statuses given at battle start, weapon immunities, Vigor +50%, monsters' item use, the Tools' twins)."""
     import json
     import bc_commands
     import ff6snes as S
     import idmap as M
+    import item_identity
     import port
     import port_procs as PP
     import port_resist as PRs
+    from prkit import weapon_procs as WPK
     van, bc = S.Rom(P.VANILLA_ROM), S.Rom(rom)
     t = bc_commands._tables(out, ["weapon", "armor", "ability", "content", "function_group"])
     ab, ct, fg = t["ability"], t["content"], t["function_group"]
@@ -294,7 +305,7 @@ def equipment(out, rom, log=print):
     breaks, procs = {}, {}
     vprocs = {e["weapon_id"]: e["ability_id"] for e in vextra["add_ability_weapon"]}
     for vi in vitems:
-        m = M.item(vi.id)
+        m = M.default_item(vi.id)
         if not m or m[0] not in ("weapon", "armor"):
             continue
         spell = M.spell(vi.raw[18] & 0x3F)
@@ -305,13 +316,8 @@ def equipment(out, rom, log=print):
         if m[0] == "weapon" and vi.raw[18] & 0x40 and m[1] in vprocs:
             procs.setdefault(spell, vprocs[m[1]])
 
-    def copy(spell, own):
-        k = max(ab.rows) + 1
-        ab.rows[k] = dict(ab[spell], id=str(k), sort_id=str(k), **own)
-        cid = max(ct.rows) + 1
-        ct.rows[cid] = {"id": str(cid), "mes_id_name": "None", "mes_id_battle": "None", "mes_id_description": "None",
-                        "icon_id": "0", "type_id": "4", "type_value": str(k)}
-        return k
+    def copy(spell, own):   # a break or proc copy: the kit's, with no name of its own (as FF VI's are)
+        return WPK.new_copy(ab, ct, spell, own)[0]
 
     def break_copy(spell):
         if spell not in breaks:
@@ -328,10 +334,17 @@ def equipment(out, rom, log=print):
 
     entries = [e for e in extra["add_ability_weapon"]]
     by_weapon = {e["weapon_id"]: e for e in entries}
-    plugin = {"auto": {}, "immune": {}, "vigor": [], "monster_item_use": {}, "special": {}}
+    plugin = {"auto": {}, "immune": {}, "vigor": [], "monster_item_use": {}, "special": {}, "twins": {}}
     n = {"break": 0, "proc": 0, "throw": 0}
     for vi, bi in zip(vitems, bitems):
         m = M.item(bi.id)
+        if bi.id in CASTERS and bi.raw[0] & 0x20 and M.spell(bi.raw[18]) in ab.rows:
+            # a Tool or scroll that casts byte 18's spell from the Item list too: a second row says so (BattleItemCasts)
+            trig = break_copy(M.spell(bi.raw[18]))
+            cid = M.content_id(*m)
+            plugin["twins"][str(cid)] = item_identity.usable_twin(t["armor"], ct, cid, trig, 100 if bi.raw[19] & 0x08 else 0)
+            plugin["monster_item_use"][str(bi.id)] = int(trig)
+            continue
         if bi.id >= 0xE8 or not m or m[0] not in ("weapon", "armor") or m[1] not in t[m[0]].rows:
             continue
         kind, pid = m
@@ -361,9 +374,11 @@ def equipment(out, rom, log=print):
             elif had is not None:
                 del by_weapon[pid]
                 n["proc"] += 1
-            if proc:
+            # (the game's code never reads this mark, the entry above does it all: a weapon that steals or X-kills keeps
+            # its own program)
+            if proc and row["process_prog"] == "None":
                 row["process_prog"] = "ADD_MAGIC"
-            elif row["process_prog"] == "ADD_MAGIC":
+            elif not proc and row["process_prog"] == "ADD_MAGIC":
                 row["process_prog"] = "None"
             # every weapon throwable (BC's unrestrict)
             thr = str(raw[0] >> 4 & 1)
@@ -371,11 +386,11 @@ def equipment(out, rom, log=print):
                 row["throw_flag"] = thr
                 n["throw"] += 1
         # Evade, MBlock and the statuses equipment wears are the shared porter's since 2026-11-20 (port_effects,
-        # port_resist: weapons' bytes 8/25, byte 25, auto Slow as a wear condition). Auto Stop (byte 8 bit 4, which
-        # no vanilla item has) the SNES sets once at battle start: the plugin's (only what BC added)
+        # port_resist: weapons' bytes 8/25, byte 25, auto Slow as a wear condition), but for the three the SNES sets once
+        # at battle start: the plugin's (only what BC added)
         cid = M.content_id(kind, pid)
-        vraw = vi.raw
-        auto = _status_conds(raw[8] & ~vraw[8] & 0x10, AUTO_8)
+        vraw = bytes(len(raw)) if bi.id in M.ITEM_OVERRIDES else vi.raw     # (a new row has nothing of the game's)
+        auto = _status_conds(raw[8] & ~vraw[8], AUTO_8) + _status_conds(raw[25] & ~vraw[25], AUTO_25)
         if auto:
             plugin["auto"][str(cid)] = auto
         if kind == "weapon":
@@ -386,8 +401,8 @@ def equipment(out, rom, log=print):
         if raw[11] & 0x80 and not vraw[11] & 0x80:
             plugin["vigor"].append(cid)
         # weapon special actions the PR keys on weapon ids in code (byte 27 high nibble; BC's mutate_special_action
-        # gives one to weapons that had none): Atma, MP criticals, Valiant, healing hits, fragile. The others (steal,
-        # X-kill, man eater, drains, throw, dice, wind, slice) are data the porter carries.
+        # gives one to weapons that had none): Atma, Valiant. MP criticals and healing hits are lists among the item
+        # tables, and E ("Fragile wpn") is an MP critical: only Ogre Nix breaks (item_tables "breaks"); the others (steal, X-kill, man eater, drains, throw, dice, wind, slice) are the porter's data.
         if kind == "weapon" and raw[27] >> 4 != vraw[27] >> 4 and raw[27] >> 4 in WEAPON_SPECIALS_IN_CODE:
             plugin["special"].setdefault(WEAPON_SPECIALS_IN_CODE[raw[27] >> 4], []).append({"weapon": pid, "content": cid})
     extra["add_ability_weapon"] = sorted(by_weapon.values(), key=lambda e: e["weapon_id"])
@@ -414,8 +429,8 @@ def equipment(out, rom, log=print):
                     changed_fg += 1
     bc_commands._write(out, t)
     log(f"bc items: equipment in BC's layout: {n['break']} item-use rows, {n['proc']} procs, {n['throw']} throw flags; "
-        f"{len(pairs)} command changer pairs ({changed_fg} function rows); for the plugin: {len(plugin['auto'])} with Stop at battle start, {len(plugin['immune'])} weapons with "
-        f"immunities, {len(plugin['vigor'])} with Vigor +50%")
+        f"{len(pairs)} command changer pairs ({changed_fg} function rows); for the plugin: {len(plugin['auto'])} with a status given at battle start, {len(plugin['immune'])} weapons with "
+        f"immunities, {len(plugin['vigor'])} with Vigor +50%, {len(plugin['twins'])} Tools and scrolls that cast")
     return plugin
 
 
@@ -456,4 +471,26 @@ def battle_part(out, rom, spoiler, flags, log=print):
     """bc_battle.json's "items": the equipment fix above, and what the plugin applies (BcItems.cs)."""
     part = equipment(out, rom, log)
     part["rerise"] = rerise(rom, log)
+    part.update(id_effects(rom, flags, log))
     return part
+
+
+ENCOUNTER_RELICS = {"half_encounters", "no_encounters"}
+
+
+def id_effects(rom, flags, log=print):
+    """The effects the PR decides by an item's id, on the items that have them in BC's ROM (the kit's item_tables):
+    "tables" for its ItemTables, "effects" the ones the PR has nowhere (SnesItemEffects), "encounters" who changes the
+    battle rate (BcEncounters: the SNES counter's rows)."""
+    import ff6snes as S
+    import item_tables as T
+    van, bc = S.Rom(P.VANILLA_ROM), S.Rom(rom)
+    # an innate relic (mementomori) may have any effect, one no item moved too
+    every = any(f.split(":")[0] == "mementomori" for f in flags.split())
+    rows = T.tables(van, bc, rules={"step_heal": STEP_HEAL}, every=every)
+    moved = sorted({r["effect"] for r in rows if {e["content_id"] for e in r["game"]} != {e["content_id"] for e in r["mod"]}})
+    relics = {r["effect"]: [e["content_id"] for e in r["mod"]] for r in T.tables(van, bc, every=True) if r["effect"] in ENCOUNTER_RELICS}
+    effects = {e: T.wearers(bc, e) for e in T.UNCODED}
+    log(f"bc items: effects the game keys on item ids: {len(rows)} lists ({', '.join(moved) or 'none moved'}); "
+        + ", ".join(f"{e} on {len(ids)}" for e, ids in effects.items()))
+    return {"tables": rows, "effects": effects, "encounters": relics}

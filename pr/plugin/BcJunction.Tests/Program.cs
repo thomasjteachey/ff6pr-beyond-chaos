@@ -76,10 +76,10 @@ static class Program
         Near(M.CrisisArm(1237), 1.75, "crisis 1237"); Near(M.CrisisArm(990), 0, "crisis 990");
         Near(M.AtmaForce(500, 1000), 0.75, "atma half");
         Near(M.Vorpal(0, false), 256.0 / 255, "vorpal def 0");
-        Near(M.ReflectBoost(1), 1, "reflect boost 1"); Near(M.ReflectBoost(3), 1.5625, "reflect boost 3");
+        Near(M.ReflectBoost(0), 0.5, "a bounced spell without Reflect Boost"); Near(M.ReflectBoost(1), 1, "reflect boost 1"); Near(M.ReflectBoost(3), 1.5625, "reflect boost 3");
         // levels
         Check(M.JuggernautStart(99) == 50 && M.JuggernautStart(1) == 1, "juggernaut start");
-        Check(M.BurstStart(30) == 45 && M.BurstStart(85) == 99, "burst start (PR cap 99)");
+        Check(M.BurstStart(30) == 45 && M.BurstStart(85) == 127 && M.BurstStart(99) == 127, "burst start (cap 127)");
         Check(M.JuggernautStep(40, 50, n => 5) == 41, "juggernaut below base climbs");
         Check(M.JuggernautStep(52, 50, n => 1) == 52 && M.JuggernautStep(52, 50, n => 0) == 53, "juggernaut above base: 1/(over+1)");
         Check(M.BurstStep(60, 50, n => 5) == 59, "burst above base sinks");
@@ -94,6 +94,26 @@ static class Program
         Check(M.MeatboneReady(125, 1000) && !M.MeatboneReady(126, 1000), "meatbone 1/8");
         Check(M.QuickeningCost(10, 10) == 15 && M.QuickeningCost(15, 10) == 23 && M.QuickeningCost(200, 10) == 255, "quickening chain");
         Check(M.DeathsDoor(1000, 400, false) == 600 && M.DeathsDoor(8000, 0, true) == 1000, "death's door");
+        Check(!M.QuickeningPenalty(170) && M.QuickeningPenalty(171) && M.ThreeQuarters(99) == 75 && M.ThreeQuarters(1000) == 750, "quickening past 255");
+        // Atma Force: the HP levels alone give (E6/F4A0: 11, 12, 14...)
+        int[] growth = { 11, 12, 14, 17 };
+        Check(M.ExpectedHp(1, growth) == 35 && M.ExpectedHp(3, growth) == 58 && M.ExpectedHp(99, growth) == 89, "expected HP by level");
+        // Add Steal, a monster's
+        Check(M.GilTaken(30, 5000, 0xBF) == 600 && M.GilTaken(30, 5000, 0xC0) == 0 && M.GilTaken(30, 100, 0) == 100, "a monster's Add Steal takes gil");
+        // Unlimited: 1/2, else the game's 1/16; after one, 1/4
+        Check(M.Desperation(false, n => 0) && M.Desperation(false, n => n == 2 ? 1 : 0) && !M.Desperation(false, n => 1), "unlimited: the first");
+        Check(M.Desperation(true, n => 0) && !M.Desperation(true, n => 1), "unlimited: later ones");
+        int fired = 0;
+        for (int half = 0; half < 2; half++) for (int r16 = 0; r16 < 16; r16++) if (M.Desperation(false, n => n == 2 ? half : r16)) fired++;
+        Check(fired == 17, $"unlimited: {fired}/32 (want 17)");
+        // Auto-Down / Revivify / Remedy: the exact item, else the one that cures most, else none
+        const int Blind = 1, Poison = 4, Imp = 0x20, Petrify = 0x40, Wound = 0x80, Mute = 0x800, Sap = 0x4000;
+        var bag = new List<KeyValuePair<int, int>> { new(15, Blind | Poison | Imp | Petrify | Mute | Sap), new(12, Poison), new(10, Wound) };
+        Check(M.BestCure(Poison, bag) == 12 && M.BestCure(Wound, bag) == 10, "auto-remedy: the exact item");
+        Check(M.BestCure(Poison | Blind, bag) == 15 && M.BestCure(Imp, bag) == 15, "auto-remedy: the one that cures most");
+        Check(M.BestCure(2, bag) == 0 && M.BestCure(Wound, new List<KeyValuePair<int, int>>()) == 0, "auto-remedy: nothing for it");
+        // Leech's tick: 1000 HP x 40 / 1000 = 40, half, 90-110%; at least 1, at most 127
+        Check(M.SapTick(1000, 40, n => 10) == 20 && M.SapTick(1000, 40, n => 0) == 18 && M.SapTick(10, 1, n => 0) == 1 && M.SapTick(60000, 99, n => 20) == 127, "leech tick");
         // MP
         Check(M.BloodMageMp(9999) == 999 && M.BloodMageMp(800) == 100, "blood mage MP");
         Check(M.GoldMageMp(3200) == 100 && M.GoldMageMp(1000000) == 999, "gold mage MP");
@@ -141,6 +161,12 @@ static class Program
         Check(!M.Fell(500, 120, false, false), "fell: hurt, standing");
         Check(!M.Fell(0, 0, true, true) && !M.Fell(9999, 0, true, true), "fell: already down (a fallen unit's HP topped up by bckeep)");
         Check(!M.Fell(0, 0, false, false), "fell: at 0 before the act");
+        // Caller: Right goes on through the order, Left back, "none" after the last
+        int[] order = { 30, 10, 20 };
+        Check(M.NextEsper(order, 30, 1, e => true) == 10 && M.NextEsper(order, 30, -1, e => true) == 0, "caller: next and before the first");
+        Check(M.NextEsper(order, 20, 1, e => true) == 0 && M.NextEsper(order, 0, 1, e => true) == 30 && M.NextEsper(order, 0, -1, e => true) == 20, "caller: none is a stop");
+        Check(M.NextEsper(order, 30, 1, e => e != 10) == 20 && M.NextEsper(order, 0, 1, e => false) == 0, "caller: past the ones it can't have");
+        Check(M.NextEsper(order, 30, 1, e => false) == 0 && M.NextEsper(order, 99, 1, e => true) == 30, "caller: one's own esper comes off; an unlisted one starts over");
         Clock();
         Console.WriteLine($"bc junction math: {passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;

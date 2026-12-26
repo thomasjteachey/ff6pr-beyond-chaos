@@ -5,6 +5,7 @@ using System.Text.Json;
 using Last.Battle;
 using Last.Data;
 using HarmonyLib;
+using Last.Data.User;
 using PrKit;
 using PrKit.Ff6;
 
@@ -22,7 +23,26 @@ namespace BeyondChaos.PR
         }
 
         internal static bool On(string name) => Code(name).ValueKind != JsonValueKind.Undefined;
+
+        // the seed's SwdTech gauge (bc_battle.json data.swdtechspeed.speed: bc_codes.rom_data read it back from C1/7D84,
+        // BC's Random already rolled)
+        internal static PrKit.Ff6.SnesSwdTechRules.Gauge SwdTechGauge()
+        {
+            var d = BcBattleData.Section("data");
+            var c = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("swdtechspeed", out var s) ? s : default;
+            string speed = c.Str("speed", null);
+            switch (speed)
+            {
+                case "fast": return PrKit.Ff6.SnesSwdTechRules.Gauge.EveryFrame;
+                case "faster": return PrKit.Ff6.SnesSwdTechRules.Gauge.TwoEveryFrame;
+                case "fastest": return PrKit.Ff6.SnesSwdTechRules.Gauge.FourEveryFrame;
+                default: return PrKit.Ff6.SnesSwdTechRules.Gauge.Vanilla;
+            }
+        }
+
+        internal static bool UmaroEquipmentUnlocked => Plugin.BcMode && (HasFlag("u") || HasFlag("q"));
         internal static bool InformTest;     // self-test: informative misses on whatever the seed says
+        internal static bool MagicTest;      // self-test: the MP number tint outside a BC game
 
         // a flag or code in the active seed's flag string (BC's own words: "suplexwrecks", "b", "cap_type:chaos")
         internal static bool HasFlag(string name)
@@ -35,6 +55,9 @@ namespace BeyondChaos.PR
 
         public static void Patch(Harmony h)
         {
+            // `u` and `q`: Umaro wears weapons and armor, and the airship takes them off him too (the kit's UmaroEquipment)
+            UmaroEquipment.Apply(h, () => UmaroEquipmentUnlocked);
+            Kit.Info($"[bc] Umaro's equipment: {UmaroEquipment.State}");
             BcEncounters.Patch(h);
             // `l`: BC's Blitz inputs (C4/7A40, read at seed time) asked for and shown by the PR's Blitz
             SnesBlitzInputs.Tag = "[bc]";
@@ -46,7 +69,10 @@ namespace BeyondChaos.PR
             BcMpParty.Patch(h);
             BcPlaysItself.Patch(h);
             BcMementoMori.Patch(h);
-            BcMagicNumbers.Patch(h);
+            BcEquipAnything.Patch(h);
+            // MP damage violet, MP healing light blue in every BC game (the kit's SnesMpNumbers; was the `magicnumbers`
+            // code's, SilentEnigma's C2/63A8; on for all mods since 2026-11-28)
+            SnesMpNumbers.Apply(h, new SnesMpNumbersMod { Name = "Beyond Chaos", Enabled = () => MagicTest || Plugin.BcMode });
             // `informativemiss`: Null / Fail in place of Miss (the kit's copy of Bropedio's patch, as BNW's)
             SnesInformativeMiss.Apply(h, new SnesInformativeMissMod
             {
@@ -89,7 +115,8 @@ namespace BeyondChaos.PR
     // counter on the PR's steps, as Worlds Collide and Brave New World) with the rules tools/bc_battle.py read
     // from BC's output ROM (tools/port_encounter_rates.py: rate tables C0/C29F and C0/C2BF, zone and map codes,
     // the battle roll, the party odds). `dearestmolulu` is those tables (BC: no battles without an encounter
-    // relic; the relics' rows raise them), so it needs nothing more here.
+    // relic; the relics' rows raise them, the Moogle Charm's to a battle on every step). Which relics halve or stop
+    // battles is the seed's (`i` moves the effects), worn by anyone in the party or innate: BcItemEffects.
     static class BcEncounters
     {
         static int stamp = -1;
@@ -121,6 +148,8 @@ namespace BeyondChaos.PR
             public override SnesEncounterRules Rules => BcEncounters.Rules ?? SnesEncounterRules.Vanilla;
             public override bool Active => Plugin.BcMode && BcSeeds.Active != null && BcEncounters.Rules != null;
             public override string Tag => "bc";
+            public override bool? HalfRate() => BcItemEffects.PartyHas(BcItemEffects.HalfEncounters);
+            public override bool NoEncounters() => BcItemEffects.PartyHas(BcItemEffects.NoEncounters);
         }
 
         internal static void Patch(Harmony h) => SnesEncounters.Patch(h, new Bc());
@@ -130,8 +159,12 @@ namespace BeyondChaos.PR
     // his cap (SNES C2/6070 -> F0/30A3 in battle, the join levelling and the raise-to-average events) and keeps
     // gaining EXP. The PR levels a character in StatusUpProvider.Execution (battles; Current.CorrectLevel sets
     // the EXP of a join's level and calls it too), reading the level from ExpUtility.GetExpLevel: while it runs
-    // for a capped character the level answers no higher than the cap. Not carried: capped members not
-    // counting in the EXP split, the Status screen's "next level" for a capped character.
+    // for a capped character the level answers no higher than the cap. The EXP split (C2/5DEA -> F0/30E2):
+    // the battle's EXP is divided by the living members under their cap (at least 1), capped ones still paid
+    // that share; the PR's BattleResultProvider.Genelate divides expValue by its targets, so expValue becomes
+    // (total / uncapped) x targets (BcBattleRules.SplitExpValue). The Status screen (C3/60A3's CMP #99 -> the
+    // cap): a capped character shows no next level, as at 99 (OwnedCharacterData.GetNextExp answers 0; the
+    // status details and the battle result read it).
     static class BcLevelCap
     {
         static int stamp = -1, capNow;
@@ -162,7 +195,42 @@ namespace BeyondChaos.PR
             int n = 0;
             if (Hooks.Patch(h, typeof(Last.Systems.StatusUpProvider), "Execution", typeof(BcLevelCap), prefix: nameof(Execution_Prefix), postfix: nameof(Execution_Postfix))) n++;
             if (Hooks.Patch(h, typeof(Last.Systems.ExpUtility), "GetExpLevel", typeof(BcLevelCap), postfix: nameof(GetExpLevel_Postfix))) n++;
-            Kit.Info($"[bc] levelcap: {n} of 2 hooks");
+            if (SnesBattleRewards.Apply(h, new BattleRewardMod { Prepare = SplitExp })) n++;
+            if (Hooks.Patch(h, typeof(Last.Data.User.OwnedCharacterData), "GetNextExp", typeof(BcLevelCap), postfix: nameof(GetNextExp_Postfix))) n++;
+            Kit.Info($"[bc] levelcap: {n} of 4 hooks");
+        }
+
+        internal static bool AtCap(Last.Data.User.OwnedCharacterData c)
+        {
+            if (c?.Parameter == null) return false;
+            return BcBattleRules.AtCap(c.Parameter.BaseLevel, CapOf(c.characterStatusId));
+        }
+
+        internal static string LastSplit = "";
+
+        // the battle's EXP divided between the uncapped sharers only (the kit's SnesBattleRewards runs it before the game
+        // shares the total out)
+        static Action<Last.Data.BattleResultData> SplitExp(BattleRewardContext reward)
+        {
+            if (!Plugin.BcMode || BcSeeds.Active == null || reward.Experience <= 0) return null;
+            var sharers = reward.Targets?.TryCast<Il2CppSystem.Collections.Generic.List<Last.Data.User.OwnedCharacterData>>();
+            if (sharers == null) return null;
+            int uncapped = 0;
+            foreach (var c in sharers) if (c != null && !AtCap(c)) uncapped++;
+            if (uncapped >= sharers.Count) return null;
+            int was = reward.Experience;
+            reward.Experience = BcBattleRules.SplitExpValue(was, sharers.Count, uncapped);
+            LastSplit = $"EXP {was} between {uncapped} of {sharers.Count} (the others at their cap): {reward.Experience} to the game's split";
+            Kit.Info($"[bc] levelcap: {LastSplit}");
+            return null;
+        }
+
+        // a capped character's next level: none, as at 99
+        public static void GetNextExp_Postfix(Last.Data.User.OwnedCharacterData __instance, ref int __result)
+        {
+            if (__result <= 0 || !Plugin.BcMode || BcSeeds.Active == null) return;
+            try { if (AtCap(__instance)) __result = 0; }
+            catch (Exception e) { Hooks.WarnOnce("bc-levelcap-next", e); }
         }
 
         public static void Execution_Prefix(Last.Data.User.OwnedCharacterData target)
@@ -370,7 +438,7 @@ namespace BeyondChaos.PR
             {
                 // bc-selftest-2 and -4: "no popup made" was read a second after: by then the popup had played out and
                 // Unity's == null said so (a destroyed object). Made / taken are noted when it's made; the colour is read
-                // while it lives (the tint runs per frame, BcMagicNumbers.Update)
+                // while it lives (the tint runs per frame, SnesMpNumbers.Update)
                 ViewDamageEntity view = null;
                 float t0 = 0;
                 bool made = false;
@@ -386,21 +454,19 @@ namespace BeyondChaos.PR
                         }
                         catch (Exception) { }
                     if (UnityEngine.Time.realtimeSinceStartup - t0 < 1) return null;
-                    BcMagicNumbers.TestOn = false;
+                    BcCodes.MagicTest = false;
                     if (!made) return "FAILED: BattleUtility.CreateDamageView made no popup";
-                    int taken = BcMagicNumbers.Tinted - tinted0;
+                    int taken = SnesMpNumbers.Tinted - tinted0;
                     string colour = violet < 0 ? "its images not read (gone before the first poll)" : $"{violet} of {images} images violet";
                     return taken > 0 ? $"ok: the MP damage popup taken ({taken}); {colour}" : $"FAILED: the popup wasn't taken for tinting ({colour})";
                 }, () =>
                 {
                     t0 = UnityEngine.Time.realtimeSinceStartup;
-                    tinted0 = BcMagicNumbers.Tinted;
+                    tinted0 = SnesMpNumbers.Tinted;
                     violet = -1;
-                    BcMagicNumbers.TestOn = true;
+                    BcCodes.MagicTest = true;
                     var target = BcSelfTests.LivingEnemies().FirstOrDefault();
-                    BcMagicNumbers.Basic_Prefix(Last.Systems.HitType.MPHit);
-                    try { view = BattleUtility.CreateDamageView(target, 123, false, false); }
-                    finally { BcMagicNumbers.Basic_Postfix(); }
+                    view = DamagePopups.MakeProbePopup(target, 123, false);   // an MP damage popup, as the game makes one
                     made = !ReferenceEquals(view, null) && view.Pointer != IntPtr.Zero;
                 }, timeout: 10);
             }
@@ -420,6 +486,9 @@ namespace BeyondChaos.PR
                 int read = Last.Systems.ExpUtility.GetExpLevel(1, 15000000);
                 BcLevelCap.Execution_Postfix();
                 if (read != lv) return $"FAILED: level read {read} at the cap {lv}";
+                // the Status screen's next level (C3/60A3): none at the cap, as at 99
+                int next = who.GetNextExp();
+                if (lv < 99 && next != 0) return $"FAILED: next level {next} shown at the cap {lv}";
                 string real = "not run";
                 var provider = Last.Management.StatusUpProviderInstanceManager.Instance()?.GetCurrentProvider()?.TryCast<Last.Systems.StatusUpProvider>();
                 if (provider != null)
@@ -430,7 +499,7 @@ namespace BeyondChaos.PR
                     finally { who.AdditionalExp = exp; }
                     if (prm.BaseLevel != lv) return $"FAILED: {who.Name} went from {lv} to {prm.BaseLevel} past the cap";
                 }
-                return $"ok: {who.Name} capped at {lv} (reads {read}; {real})";
+                return $"ok: {who.Name} capped at {lv} (reads {read}, next level {next}; {real})";
             }
             finally { BcLevelCap.TestCaps.Remove(id); }
         }
@@ -630,27 +699,33 @@ namespace BeyondChaos.PR
     // stats (Strength, Speed, Stamina, Magic, Defense, Magic Defense, Evade, MBlock, max HP/MP), worn statuses
     // (its wear_condition group), status protections (resistance_condition), element responses
     // (resistance_attribute) and equip abilities (wear functions 62: HP/MP +%, Offering, Genji, Gauntlet...).
-    // Not carried: relic effects the PR keys on an equipped item's id (Sprint Shoes, Moogle Charm, ...), command
-    // changers (BC never picks them for this), spells it teaches, the Status screen's line.
+    // Effects the PR keys on a worn item's id (Sprint Shoes, Moogle Charm ...) and the spell it teaches count it too
+    // (BcItemEffects, through ContentsOf), and the Status screen names it (BcMementoLine). Command changers are the
+    // one kind that wouldn't work: BC never picks them for this.
     static class BcMementoMori
     {
+        const int ArmorContents = 196;     // content.csv: an armor row's content id is its own id + 196
         static int stamp = -1;
         static readonly Dictionary<int, int> relics = new Dictionary<int, int>();     // character status id -> armor id
+        static readonly Dictionary<int, int[]> contents = new Dictionary<int, int[]>();   // armor id -> { content id }
         internal static readonly Dictionary<int, int> TestRelics = new Dictionary<int, int>();
         internal static int Applied;
 
-        internal static Last.Data.Master.Armor RelicOf(PlayerCharacterParameter p)
+        // the armor id of a character's innate relic, 0 without one (a self-test's 0 too)
+        static int ArmorOf(OwnedCharacterData who)
         {
-            var who = p?.parent;
-            if (who == null) return null;
+            if (who == null) return 0;
             int id = who.characterStatusId;
-            if (TestRelics.TryGetValue(id, out int armor))
+            if (TestRelics.TryGetValue(id, out int armor)) return armor;
+            return Any && relics.TryGetValue(id, out armor) ? armor : 0;
+        }
+
+        // whether the seed has innate relics
+        internal static bool Any
+        {
+            get
             {
-                if (armor <= 0) return null;     // the self-test's "no relic"
-            }
-            else
-            {
-                if (!Plugin.BcMode || BcSeeds.Active == null) return null;
+                if (!Plugin.BcMode || BcSeeds.Active == null) return false;
                 BcBattleData.Refresh();
                 if (stamp != BcBattleData.Stamp)
                 {
@@ -662,9 +737,23 @@ namespace BeyondChaos.PR
                             if (int.TryParse(x.Name, out int c)) relics[c] = x.Value.Int("armor", 0);
                     if (relics.Count > 0) Kit.Info($"[bc] mementomori: {string.Join(", ", relics.Select(kv => $"{kv.Key}: armor {kv.Value}"))}");
                 }
-                if (!relics.TryGetValue(id, out armor)) return null;
+                return relics.Count > 0;
             }
-            return Last.Data.Master.MasterManager.Instance?.GetData<Last.Data.Master.Armor>(armor);
+        }
+
+        internal static Last.Data.Master.Armor RelicOf(PlayerCharacterParameter p)
+        {
+            int armor = ArmorOf(p?.parent);
+            return armor > 0 ? Last.Data.Master.MasterManager.Instance?.GetData<Last.Data.Master.Armor>(armor) : null;
+        }
+
+        // the innate relic as an item: its content id, as an array for the kit's "worn though no slot holds it"
+        internal static int[] ContentsOf(OwnedCharacterData who)
+        {
+            int armor = ArmorOf(who);
+            if (armor <= 0) return Array.Empty<int>();
+            if (!contents.TryGetValue(armor, out var ids)) contents[armor] = ids = new[] { armor + ArmorContents };
+            return ids;
         }
 
         internal static void Patch(Harmony h)
@@ -678,10 +767,12 @@ namespace BeyondChaos.PR
                 ("ConfirmedDefense", nameof(Defense_Postfix)), ("ConfirmedAbilityDefense", nameof(AbilityDefense_Postfix)),
                 ("ConfirmedEvasionRate", nameof(Evasion_Postfix)), ("ConfirmedAbilityEvasionRate", nameof(AbilityEvasion_Postfix)),
                 ("ConfirmedResistanceCondtionList", nameof(Protect_Postfix)), ("GetEquipmentConfirmedConditionList", nameof(Worn_Postfix)),
+                ("ConfirmedResistanceAttributeList", nameof(Element_Postfix)),
             })
                 if (Hooks.Patch(h, p, getter, typeof(BcMementoMori), postfix: post)) n++;
             if (Hooks.Patch(h, typeof(Last.Data.User.OwnedCharacterData), "UpdateParameter", typeof(BcMementoMori), postfix: nameof(UpdateParameter_Postfix))) n++;
-            Kit.Info($"[bc] mementomori: {n} of 11 hooks");
+            Kit.Info($"[bc] mementomori: {n} of 12 hooks");
+            BcMementoLine.Patch(h);
         }
 
         static void Add(PlayerCharacterParameter p, ref int result, Func<Last.Data.Master.Armor, int> of, int max = 255)
@@ -752,6 +843,25 @@ namespace BeyondChaos.PR
             catch (Exception e) { Hooks.WarnOnce("bc-mementomori-worn", e); }
         }
 
+        // the relic's answers to the elements (attribute_group rows: element, ResistanceAttributeType)
+        public static void Element_Postfix(PlayerCharacterParameter __instance, ref Il2CppSystem.Collections.Generic.Dictionary<int, int> __result)
+        {
+            try
+            {
+                var a = RelicOf(__instance);
+                if (a == null || a.ResistanceAttribute == 0) return;
+                var list = Last.Data.Master.MasterManager.Instance?.GetList<Last.Data.Master.AttributeGroup>();
+                if (list == null) return;
+                var dst = new Il2CppSystem.Collections.Generic.Dictionary<int, int>();
+                if (__result != null) foreach (var kv in __result) dst[kv.Key] = kv.Value;
+                foreach (var r in list.Values)
+                    if (r != null && r.GroupId == a.ResistanceAttribute)
+                        dst[r.AttributeId] = BcBattleRules.ElementAnswer(dst.TryGetValue(r.AttributeId, out int was) ? was : 0, r.TypeId);
+                __result = dst;
+            }
+            catch (Exception e) { Hooks.WarnOnce("bc-mementomori-elements", e); }
+        }
+
         // equip abilities (wear function 62's ability ids) join the character's list after the game rebuilds it
         public static void UpdateParameter_Postfix(Last.Data.User.OwnedCharacterData __instance)
         {
@@ -769,85 +879,16 @@ namespace BeyondChaos.PR
         }
     }
 
-    // `magicnumbers` (BC: SilentEnigma's "Decoupled Color-Coded MP Digits", C2/63A8: MP damage and MP healing in
-    // colours of their own). The PR shows MP like HP (BattleBasicFunction.CreateDamageView: hit type 5 MPHit as
-    // damage, 6 MPRecovery as healing, then BattleUtility.CreateDamageView(unit, value, isRecovery, isMiss)); the
-    // hit type is caught there and the popup the game then makes is tinted for its first seconds: MP damage
-    // violet, MP healing light blue (alpha left to the popup's own animation).
-    static class BcMagicNumbers
-    {
-        static readonly UnityEngine.Color MpDamage = new UnityEngine.Color(0.78f, 0.6f, 1f), MpHeal = new UnityEngine.Color(0.5f, 0.85f, 1f);
-        const float Seconds = 2.5f;
-        static int stamp = -1, hitType = -1;
-        static bool on;
-        internal static bool TestOn;
-        internal static int Tinted;
-        static readonly List<(ViewDamageEntity View, UnityEngine.Color Color, float Until)> views = new List<(ViewDamageEntity, UnityEngine.Color, float)>();
-
-        static bool On
-        {
-            get
-            {
-                if (TestOn) return true;
-                if (!Plugin.BcMode || BcSeeds.Active == null) return false;
-                BcBattleData.Refresh();
-                if (stamp != BcBattleData.Stamp) { stamp = BcBattleData.Stamp; on = BcCodes.On("magicnumbers"); }
-                return on;
-            }
-        }
-
-        internal static void Patch(Harmony h)
-        {
-            int n = 0;
-            if (Hooks.Patch(h, typeof(Last.Battle.Function.BattleBasicFunction), "CreateDamageView", typeof(BcMagicNumbers),
-                            prefix: nameof(Basic_Prefix), postfix: nameof(Basic_Postfix))) n++;
-            var m = AccessTools.Method(typeof(BattleUtility), "CreateDamageView", new[] { typeof(BattleUnitData), typeof(int), typeof(bool), typeof(bool) });
-            if (m != null) { h.Patch(m, postfix: new HarmonyMethod(typeof(BcMagicNumbers), nameof(View_Postfix))); n++; }
-            Kit.Info($"[bc] magicnumbers: {n} of 2 hooks");
-        }
-
-        public static void Basic_Prefix(Last.Systems.HitType hitType) => BcMagicNumbers.hitType = (int)hitType;
-        public static void Basic_Postfix() => hitType = -1;
-
-        public static void View_Postfix(ViewDamageEntity __result)
-        {
-            try
-            {
-                if (__result == null || (hitType != 5 && hitType != 6) || !On) return;
-                views.Add((__result, hitType == 5 ? MpDamage : MpHeal, UnityEngine.Time.realtimeSinceStartup + Seconds));
-                Tinted++;
-            }
-            catch (Exception e) { Hooks.WarnOnce("bc-magicnumbers", e); }
-        }
-
-        // the popup's images take the colour each frame (its digits are made over its first frames)
-        internal static void Update()
-        {
-            if (views.Count == 0) return;
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            for (int i = views.Count - 1; i >= 0; i--)
-            {
-                var (v, col, until) = views[i];
-                try
-                {
-                    if (v == null || v.WasCollected || now > until) { views.RemoveAt(i); continue; }
-                    foreach (var g in v.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
-                        if (g != null) g.color = new UnityEngine.Color(col.r, col.g, col.b, g.color.a);
-                    foreach (var r in v.GetComponentsInChildren<UnityEngine.SpriteRenderer>(true))
-                        if (r != null) r.color = new UnityEngine.Color(col.r, col.g, col.b, r.color.a);
-                }
-                catch (Exception e) { views.RemoveAt(i); Hooks.WarnOnce("bc-magicnumbers-tint", e); }
-            }
-        }
-    }
-
     // `equipanything` (BC: C3/9B8B and C3/9B99 skip the hand slots' "weapon or shield" and "can this character equip
     // it" tests). The PR decides an item's slots by its parts group (EquipUtility.IsEquipSlot / GetCanEquipSlots on
     // parts_group's equip1..6_possible) and already wears armor in a hand (shields: parts group 2, slots 1-2). In a
     // BC game with the code the head, body and relic groups (3, 4, 5) also allow slots 1-2, set on the game's live
-    // PartsGroup rows (and put back otherwise). Not carried: consumables in a hand (the PR's equip lists hold
-    // weapons and armor only), the "anyone may hold it" part (each item's own equip group still decides), and the
-    // SNES reading a held item as a weapon (the PR treats armor in a hand as it treats a shield).
+    // PartsGroup rows (and put back otherwise), and the hand lists (ItemFilters.GetEquipItems, the Optimum's too, as
+    // C3/9B59 is on the SNES) skip the equip group: anyone may hold anything.
+    // Not carried: consumables, Tools and scrolls in a hand. A slot of the PR's holds a weapon or an armor row (Attack,
+    // Defense, element and effects are read from one or the other), an `item` row has none of those columns, and what
+    // the SNES makes of one is its record read as a weapon's (a Potion's 50 HP is 50 Attack). For the same reason armor
+    // in a hand gives its defense, as a shield does, not an attack.
     static class BcEquipAnything
     {
         static readonly int[] Groups = { 3, 4, 5 };
@@ -855,9 +896,44 @@ namespace BeyondChaos.PR
         internal static bool TestOn;
         internal static string LastNote = "";
 
+        static bool Wanted => TestOn || (Plugin.BcMode && BcSeeds.Active != null && BcCodes.On("equipanything"));
+
+        internal static void Patch(Harmony h) =>
+            Hooks.Patch(h, typeof(Last.Management.ItemFilters), "GetEquipItems", typeof(BcEquipAnything), postfix: nameof(Hand_Postfix));
+
+        // a hand's list: what the bag holds a spare of and the slot takes, whoever may wear it, in the game's order
+        public static void Hand_Postfix(Il2CppSystem.Collections.Generic.IEnumerable<OwnedItemData> sourceList, Last.Defaine.EquipSlotType slot,
+                                        OwnedCharacterData target, ref Il2CppSystem.Collections.Generic.IEnumerable<OwnedItemData> __result)
+        {
+            if ((slot != Last.Defaine.EquipSlotType.Slot1 && slot != Last.Defaine.EquipSlotType.Slot2) || !applied || !Wanted) return;
+            try
+            {
+                if (sourceList == null || target == null || __result == null) return;
+                var all = new Il2CppSystem.Collections.Generic.List<OwnedItemData>(__result);
+                var have = new HashSet<IntPtr>();
+                foreach (var it in all) if (it != null) have.Add(it.Pointer);
+                bool twoSwords = target.HasTwoSwordStyle;
+                var arm = target.GetDominantArm();
+                int added = 0;
+                foreach (var it in new Il2CppSystem.Collections.Generic.List<OwnedItemData>(sourceList))
+                {
+                    if (it == null || have.Contains(it.Pointer) || it.Count <= it.EquipCount || (it.Weapon == null && it.Armor == null)) continue;
+                    if (it.PartsGroup == null || !Last.Systems.EquipUtility.IsEquipSlot(it.PartsGroup, slot, arm, twoSwords)) continue;
+                    all.Add(it);
+                    added++;
+                }
+                if (added == 0) return;
+                __result = all.Cast<Il2CppSystem.Collections.Generic.IEnumerable<OwnedItemData>>();
+                Added = added;
+            }
+            catch (Exception e) { Hooks.WarnOnce("bc-equipanything-list", e); }
+        }
+
+        internal static int Added;     // tests: how many the last hand list gained
+
         internal static void Update()
         {
-            bool want = TestOn || (Plugin.BcMode && BcSeeds.Active != null && BcCodes.On("equipanything"));
+            bool want = Wanted;
             if (want == applied) return;
             try
             {

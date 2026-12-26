@@ -33,9 +33,9 @@ EVENTS_JSON = "bc_events.json"     # in the seed folder, for BcEvents.cs
 KEY = "BC_EV_{}_{:02d}"            # the seed's lines (system_en): BC_EV_<flag>_<n>
 
 # the flags this module ports (BC option names), in the order apply() runs them
-# (thescenarionottaken: its own work, bc-13 "Divergent paths"; morefanatical: with `d`, bc-12)
-FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "j", "k", "regionofdoom", "airship",
-         "worringtriad", "r", "mimetime", "notawaiter", "alasdraco", "christmas", "halloween"]
+# (thescenarionottaken: its own work, bc-13 "Divergent paths"; the rest of `d`, and morefanatical: bc_tower.py)
+FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
+         "worringtriad", "r", "mimetime", "notawaiter", "strangejourney", "alasdraco", "christmas", "halloween"]
 
 # ---------------------------------------------------------------------------------------------------------
 # the PR files any flag may change: every one is in the baseline as vanilla's (same list for every seed)
@@ -51,6 +51,7 @@ NEW_SCRIPTS = {}
 NEW_LAYERS = {}
 
 MAP_REL = "{group}/Assets/GameAssets/Serial/Res/Map/{folder}/{sub}/{file}"
+BATTLE_REL = "battle_script/Assets/GameAssets/Serial/Res/Battle/BattleScript/{}.json"
 ZOZO_ARRIVAL = "sc_e_0735_1"
 
 
@@ -58,7 +59,7 @@ def script_rel(name):
     if name == ZOZO_ARRIVAL:
         # sc_e_0735 warps to map 475 (Map_30690). Map_30680 has a different script of the same name.
         return MAP_REL.format(group="map_30690", folder="Map_30690", sub="Map_30690", file=name + ".json")
-    return S.rel(name)
+    return BATTLE_REL.format(name) if name.startswith("sc_b_") else S.rel(name)
 
 
 def new_rel(name):
@@ -105,6 +106,11 @@ def write_baseline(out, add):
         else:
             shutil.copyfile(os.path.join(P.VANILLA, *rel.split("/")), dest)
         add(rel)
+    write_packages(out, add)
+
+
+def write_packages(out, add):
+    """The package.json files that list our own scripts and entity layers. add(rel) for each."""
     by_map = {}
     for name, (group, folder, sub) in NEW_SCRIPTS.items():
         by_map.setdefault((group, folder, sub), []).append(name)
@@ -112,7 +118,7 @@ def write_baseline(out, add):
         S.list_in_map(out, group, folder, sub, sorted(names))
         add(f"{group}/Assets/GameAssets/Serial/Res/Map/{folder}/package.json")
     for rel, (group, folder, sub, layer) in sorted(NEW_LAYERS.items()):
-        list_layer(out, group, folder, sub, layer)
+        S.list_in_map(out, group, folder, sub, entities=[layer])
         add(f"{group}/Assets/GameAssets/Serial/Res/Map/{folder}/package.json")
 
 
@@ -121,22 +127,6 @@ def empty_layer(name, objects=()):
     return {"id": 20, "name": name, "opacity": 1, "type": "group", "visible": True, "x": 0, "y": 0, "width": 0, "height": 0,
             "layers": [{"draworder": "topdown", "id": 21, "name": "GroundObject", "objects": list(objects), "opacity": 1,
                         "type": "objectgroup", "visible": True, "x": 0, "y": 0}]}
-
-
-def list_layer(out_root, group, folder, sub, name):
-    """An entity layer in its map's package.json "entity" list (the port's copy if there, else vanilla's)."""
-    tail = (group, "Assets", "GameAssets", "Serial", "Res", "Map", folder, "package.json")
-    path = os.path.join(out_root, *tail)
-    src = path if os.path.exists(path) else os.path.join(P.VANILLA, *tail)
-    with open(src, encoding="utf-8") as f:
-        doc = json.load(f)
-    entry = next(m for m in doc["map"] if m["name"] == sub)
-    asset = f"{sub}/{name}"
-    if not any(x["asset"] == asset for x in entry["entity"]):
-        entry["entity"].append({"name": name, "asset": asset})
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -149,23 +139,6 @@ def bc_rom(data):
     r.path, r.name, r.data, r.dialect, r.tables, r.size = "bc", "bc", bytes(data), E.US_DIALECT, E.Tables(), len(data)
     r.dialog_choices = None   # no dialogue read (ROM-free: BC's output has the dialogue bank only where BC wrote it);
     return r                  # the routines read here show no menus
-
-
-def _merge_messages(out, name, lines):
-    """{key: text} merged into the seed's message file `name` (other steps may write it too)."""
-    import seed_live as L
-    path = os.path.join(out, *L.MESSAGE_PATH.split("/"), name + ".txt")
-    have = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f.read().splitlines():
-                if "\t" in line:
-                    k, v = line.split("\t", 1)
-                    have[k] = v
-    have.update(lines)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(f"{k}\t{v}\r\n" for k, v in have.items()))
 
 
 class Ctx:
@@ -242,6 +215,7 @@ class Ctx:
     def finish(self):
         """Write everything; returns (seed-folder files (rels), bc_events.json's dict)."""
         import seed_live as L
+        S.require_continuations(self.out, self.scripts.values(), registrations=NEW_SCRIPTS)
         written = []
         for name, (rel, sc) in sorted(self.scripts.items()):
             dest = os.path.join(self.out, "files", *rel.split("/"))
@@ -267,7 +241,7 @@ class Ctx:
                     f.write(f"{k}\t{t}\r\n")
         for name, lines in ((STORY, self.story), (SPEAKERS, self.speakers if SPEAKERS_LIVE else {})):
             if lines:
-                _merge_messages(self.out, name, lines)
+                L.merge_messages(self.out, name, lines)
         self.data["lines"] = len(self.lines)
         self.data["story"] = sorted(self.story)
         self.data["speakers"] = len(self.speakers)
@@ -298,6 +272,38 @@ def lessfanatical(ctx):
 def shadowstays(ctx):
     """BC: Shadow never leaves after a random battle (C2/4885). The PR's draw is the SysCall シャドウ離脱抽選
     (Current.LotSecedeShadow) in the battle scripts: BcEvents.cs takes its "stays" path in such a seed."""
+    return True
+
+
+# --- d: Narshe's townspeople ------------------------------------------------------------------------------
+# BC (randomizer.manage_tower) takes the school's rooms for its Kefka's Tower. The guard before the school's door
+# (World of Balance) no longer lets anyone in: he has the airship healer's event and picture instead, so Narshe has a
+# free rest. Three old men lose a place: the treasure house's is gone from it and tells his story where the elder's
+# follower stood, who stands where "Magic's real" did. (BC's third becomes a dog on a rock no one can walk to: not
+# here.) Not carried over: in the World of Ruin BC's school still opens, on a room without a way out.
+SCHOOL_GUARD, HEALER = "sc_e_0019", "sc_e_0346"
+HEALER_FILE = "map_20171/Assets/GameAssets/Serial/Res/Map/Map_20171/Map_20171_5/{}.json"
+NARSHE_PEOPLE, NARSHE_GUARD = [MAP_REL.format(group="map_20010", folder="Map_20010", sub="Map_20010", file=f"{f}.json")
+                               for f in ("ev_e_0018", "ev_e_0019")]
+TREASURE_HOUSE_MAN, ELDERS_MAN, MAGIC_MAN = 282, 459, 469       # their objects in ev_e_0018
+SCRIPTS["d"] = [SCHOOL_GUARD]
+READS = [HEALER_FILE.format(HEALER)]         # the game's files our flags read and no seed changes (bc_bundle.py)
+MAP_FILES["d"] = [("map_20010", "Map_20010", "Map_20010", f) for f in ("ev_e_0018.json", "ev_e_0019.json")]
+
+
+def d(ctx):
+    from port_chests import script_name
+    with open(os.path.join(P.VANILLA, *HEALER_FILE.format(HEALER).split("/")), encoding="utf-8") as f:
+        ctx.set_script(SCHOOL_GUARD, dict(json.load(f), Name=SCHOOL_GUARD))
+    with open(os.path.join(P.VANILLA, *HEALER_FILE.format("entity_default").split("/")), encoding="utf-8") as f:
+        look = next(p["asset_id"] for _, _, p in _objects(json.load(f)) if script_name(p.get("script_id")) == HEALER)
+    guard, = [o for _, o, p in _objects(ctx.map_file(NARSHE_GUARD)) if script_name(p.get("script_id")) == SCHOOL_GUARD]
+    _set_prop(guard, "asset_id", look)
+    people = {o["id"]: (layer, o) for layer, o, _ in _objects(ctx.map_file(NARSHE_PEOPLE))}
+    (_, a), (_, b), (layer, c) = (people[i] for i in (TREASURE_HOUSE_MAN, ELDERS_MAN, MAGIC_MAN))
+    a["x"], a["y"], b["x"], b["y"] = b["x"], b["y"], c["x"], c["y"]
+    layer["objects"].remove(c)
+    ctx.log("d: Narshe's school guard is the healer, the treasure house's man where the elder's was")
     return True
 
 
@@ -348,6 +354,28 @@ def _drop_prop(o, name):
     o["properties"] = [p for p in o.get("properties", []) if p["name"] != name]
 
 
+# Divergent Paths (thescenarionottaken) turns the forest around before BC shuffles it: the party comes in from the east,
+# so 132's door is on the west side and 134's way out and way back change places. The doors keep their order and their
+# part, so each is one of the usual forest's: {SNES map: {its tile there: the usual tile}}. The PR's rooms stay as the
+# game has them until Divergent Paths itself is ported (audit gap 13), so BC's links go on those doors.
+FOREST_TURNED = {132: {(6, 7): (28, 7)}, 134: {(3, 12): (11, 7), (11, 7): (12, 12)}}
+
+
+def _forest_arrival(m, tile):
+    """Where BC puts the party in front of a door (locationrandomizer.map_entrance_to_exit)."""
+    x, y = tile
+    return m, x, y + 1 if y < 10 else y - 1
+
+
+def forest_unturned(links):
+    """forest_links of a Divergent Paths game on the usual forest's doors; any other game's as they are."""
+    if (6, 7) not in [tile for tile, _ in links[132]]:
+        return links
+    arrivals = {_forest_arrival(m, a): _forest_arrival(m, b) for m, doors in FOREST_TURNED.items() for a, b in doors.items()}
+    return {m: [(FOREST_TURNED.get(m, {}).get(tile, tile), arrivals.get(dest, dest)) for tile, dest in ls]
+            for m, ls in links.items()}
+
+
 def forest_links(rom):
     """BC's forest: {SNES map: [(exit tile, ("train",) | (dest map, dest x, dest y))]} for 132-134 (132's west edge,
     the way back to the world map, left out: BC keeps it)."""
@@ -366,7 +394,7 @@ def forest_links(rom):
 
 
 def j(ctx):
-    links = forest_links(ctx.rom)
+    links = forest_unturned(forest_links(ctx.rom))
     docs = {m: ctx.map_file(MAP_REL.format(group=FOREST_GROUP, folder="Map_30421", sub=FOREST[m][0],
                                            file="entity_default.json")) for m in FOREST if m != 135}
     vanilla_train = None
@@ -912,6 +940,9 @@ def wor_start(rom):
     for c in out["party"] + ([out["free"]] if out["free"] is not None else []):
         out["levels"][c] = level[c]
     out["airship"] = out["airship"] or any(i.name == "bit_set" and _bit(i) == 0x1B9 for i in ins)
+    # dragonhunt (manage_wor_skip's `dragon`): Edgar's and Setzer's World of Ruin stories done (the bits "recruited"),
+    # and in place of the map the Falcon's rise (CA/477B)
+    out["falcon"] = {0xC6, 0xCA} <= {_bit(i) for i in ins if i.name == "bit_set"}
     # the Lores known from the start (ED/F564, 24 bits: BC adds some at random with worringtriad), as PR abilities
     # (Lore 140 + n, Worlds Collide's mapping, wc_seed start_skills)
     from ff6snes import starting_lore_slots
@@ -927,6 +958,19 @@ def wor_start(rom):
 WOR_GUIDE = ("map_10020", "Map_10020", "Map_10020")
 WOR_GUIDE_REL = MAP_REL.format(group=WOR_GUIDE[0], folder=WOR_GUIDE[1], sub=WOR_GUIDE[2], file="sc_bc_guide.json")
 NEW_SCRIPTS["sc_bc_guide"] = WOR_GUIDE
+
+
+# dragonhunt's start (BC: wor.manage_wor_skip, `if dragon`): the thieves of Nikeah, Figaro's cave and castle, Setzer and
+# Daryl's tomb are done (its bits 0A7-0AC, 0C6, 0C7, 0CA, 0CB, 3B1-3B8...), Celes, Edgar and Setzer are the party, and the
+# game goes on from the Falcon's rise, whose deck scene then sends the party after the dragons. PR: the flags the PR's own
+# scenes of that story set (sc_e_0652 to sc_e_0673_2, sc_e_0681_2, sc_e_0682 to sc_e_0688, sc_e_0699_1;
+# tests/test_bc_events.py plays them), then its scene of the rise, sc_e_0703_8, which goes on by itself to the Falcon in
+# the air. Left to the player as in BC: the epitaphs in Daryl's tomb, everything the friends still to be found do.
+FALCON_RISE = (2, 1, "sc_e_0703_8")
+FALCON_STORY = ([("ScenarioFlag2", i) for i in list(range(65, 71)) + list(range(72, 81)) + [83, 84, 85, 86, 87, 88, 96]] +
+                [("ScenarioFlag4", 133), ("ScenarioFlag4", 136)])
+FALCON_STORY_OFF = [("ScenarioFlag4", 206)]
+FALCON_LINE = ("E0703_05_268_a_07", "But first we need to kill the dragons!")    # SNES 0x9AF, Setzer's
 
 
 def place_wor_guide(ctx):
@@ -963,15 +1007,22 @@ def worringtriad(ctx):
     if start["gil"]:
         ops.append(S.op("SysCall", s=[f"BC:gil {start['gil']}"]))
     ops.append(S.op("ChangeGpsData", i=[2]))
-    if ctx.on("airship") or start["airship"]:
-        ops.append(S.op("SetVehicle", i=[FALCON, WOR_ARRIVAL[0], WOR_START[0], WOR_START[1], 0, 0]))
-    ops += [S.op("ChangeMap", i=[WOR_ARRIVAL[0], WOR_ARRIVAL[1], 0, 0, 1, 0]), S.op("Exit")]
+    if start["falcon"]:
+        ops += [_flag(*f) for f in FALCON_STORY] + [_reset(*f) for f in FALCON_STORY_OFF]
+        ops.append(S.op("ChangeMap", i=[FALCON_RISE[0], FALCON_RISE[1], 0, 0, 1, 0], s=[FALCON_RISE[2]]))
+        ctx.story[FALCON_LINE[0]] = FALCON_LINE[1]
+    else:
+        if ctx.on("airship") or start["airship"]:
+            ops.append(S.op("SetVehicle", i=[FALCON, WOR_ARRIVAL[0], WOR_START[0], WOR_START[1], 0, 0]))
+        ops.append(S.op("ChangeMap", i=[WOR_ARRIVAL[0], WOR_ARRIVAL[1], 0, 0, 1, 0]))
+    ops.append(S.op("Exit"))
     S.hook(sc, 2, "bc_worringtriad", ops)
     ctx.log(f"worringtriad: party {start['party']} free {start['free']} levels {start['levels']}, {len(start['items'])} items "
             f"({len(missing)} without a PR item), {len(espers)} espers, {start['gil']} GP, {len(wor_flags())} story flags")
     return {"party": [c + 1 for c in start["party"]], "free": None if start["free"] is None else start["free"] + 1,
             "levels": {str(c + 1): lv for c, lv in start["levels"].items()}, "items": sum(counts.values()),
-            "espers": len(espers), "gil": start["gil"], "flags": len(wor_flags()), "lores": start["lores"]}
+            "espers": len(espers), "gil": start["gil"], "flags": len(wor_flags()), "lores": start["lores"],
+            "falcon": start["falcon"]}
 
 
 # --- airship: the airship from the start ------------------------------------------------------------------------------
@@ -1309,6 +1360,23 @@ def gogo_script(name, disguise):
     return sc
 
 
+def place_npc(ctx, room, layer, name, script_id, tile, asset, entity, direction=4):
+    """A person of our own in `room` (group, folder, map): alone in the entity layer `layer` (an empty one is in the
+    baseline: NEW_LAYERS), who runs our script `name` (script table row `script_id`) when talked to. The map's own script
+    must SetEntities the layer."""
+    group, folder, sub = room
+    with open(os.path.join(P.VANILLA, *GOGO_TEMPLATE.split("/")), encoding="utf-8") as f:
+        npc = copy.deepcopy(next(o for _, o, pr in _objects(json.load(f)) if pr.get("asset_id") == 132))
+    npc["id"] = entity
+    npc["x"] = tile[0] * 16
+    npc["y"] = (tile[1] + 1) * 16 if "gid" in npc else tile[1] * 16          # a tile object's y is its bottom edge
+    for k, v in (("asset_id", asset), ("script_id", script_id), ("entity_id", entity), ("direction", direction)):
+        _set_prop(npc, k, v)
+    _set_prop(npc, "message_key", "", "string")
+    ctx.files[MAP_REL.format(group=group, folder=folder, sub=sub, file=layer + ".json")] = empty_layer(layer, [npc])
+    ctx.table("script").rows[script_id] = {"id": str(script_id), "script_name": name}
+
+
 def mimetime(ctx):
     # the Zone Eater holds Gau instead (BC's _setup_alternate_zone_eater, when it auto-recruits Gau: o, w or t); with r
     # the site is BC's shuffled one ("ZoneEater" in r's capture: recast there)
@@ -1323,26 +1391,14 @@ def mimetime(ctx):
     disguise = spot["sprite"] + 1                               # SNES character id -> PR status id
     name = f"sc_bc_gogo_{spot['map']:x}"
     ctx.set_script(name, gogo_script(name, disguise))
-    with open(os.path.join(P.VANILLA, *GOGO_TEMPLATE.split("/")), encoding="utf-8") as f:
-        tpl = next(o for _, o, pr in _objects(json.load(f)) if pr.get("asset_id") == 132)
-    npc = copy.deepcopy(tpl)
-    npc["id"] = GOGO_ENTITY
-    npc["x"] = x * 16
-    npc["y"] = (y + 1) * 16 if "gid" in npc else y * 16          # a tile object's y is its bottom edge
-    for k, v in (("asset_id", 119 + disguise), ("script_id", GOGO_IDS[spot["map"]]), ("entity_id", GOGO_ENTITY),
-                 ("direction", {0: 1, 1: 2, 2: 4, 3: 8}.get(spot["direction"], 4))):
-        _set_prop(npc, k, v)
-    _set_prop(npc, "message_key", "", "string")
-    rel = MAP_REL.format(group=group, folder=folder, sub=sub, file=GOGO_LAYER + ".json")
-    ctx.files[rel] = empty_layer(GOGO_LAYER, [npc])
+    place_npc(ctx, (group, folder, sub), GOGO_LAYER, name, GOGO_IDS[spot["map"]], (x, y), 119 + disguise, GOGO_ENTITY,
+              {0: 1, 1: 2, 2: 4, 3: 8}.get(spot["direction"], 4))
     room = ctx.script(map_script)
     S.hook(room, 1, "bc_gogo", [
         _if("ScenarioFlag2", 41, 0, "@vanilla"),
         _if(BC_FLAGS, GOGO_FOUND, 1, "@vanilla"),
         S.op("SetEntities", s=[GOGO_LAYER]),
     ])
-    t = ctx.table("script")
-    t.rows[GOGO_IDS[spot["map"]]] = {"id": str(GOGO_IDS[spot["map"]]), "script_name": name}
     ctx.log(f"mimetime: Gogo in {sub} ({x},{y}) as status {disguise} (BC: SNES map {spot['map']:#x} {spot['x']},{spot['y']})"
             f"{'; the Zone Eater holds Gau' if zone else ''}")
     return {"room": sub, "tile": [x, y], "disguise": disguise, "zone_eater": zone}
@@ -1467,9 +1523,9 @@ def opera_lines(story, vars_, flags):
 
 # alasdraco's prop: BC's object on the rafters in Ultros's place of the 4-ton weight (its opera log "Opera Rafters"),
 # the weight's object in the opera's three event layers (Map_20161_5: asset 157) given the PR asset the kit learned
-# for BC's SNES sprite (event_translate.sprite_assets). BC's book and rat have no PR asset learned: the weight stays.
-# The balcony's bouquet has no object in the PR's maps to re-skin (its words carry BC's item: {operaItem}).
-RAFTER_ASSETS = {"letter": 94, "mini statue": 103, "baby": 9, "4 ton weight": 157, "fire": 24}
+# for BC's SNES sprite (event_translate.sprite_assets), or found by its picture (the book, the rat).
+# The balcony's bouquet is no map object but a picture of the opera's scenes: bc_sprites.opera draws BC's thing there.
+RAFTER_ASSETS = {"letter": 94, "mini statue": 103, "baby": 9, "4 ton weight": 157, "fire": 24, "book": 93, "rat": 209}
 RAFTER_LAYERS = [("map_20161", "Map_20161", "Map_20161_5", f) for f in ("ev_e_0330.json", "ev_e_0341.json", "ev_e_0344.json")]
 MAP_FILES["alasdraco"] = list(RAFTER_LAYERS)
 
@@ -1599,33 +1655,121 @@ LETE_RIVER = "sc_e_0063_3"            # the raft ride (map 30380): CB/0486.. in 
 NARSHE_WON = "sc_e_0259_1"            # after Kefka at Narshe: [2] the battle's result, [3] lost -> 30, [4] won on
 SCRIPTS["mode:katn"] = [OPENING, LETE_RIVER, NARSHE_WON]
 
-# The race modes' end (katn: Kefka at Narshe; dragonhunt: the 8th dragon). BC rolls its credits (event command BB);
-# the PR's staff roll is built on the real ending's scenes, so ours is an end screen (the lead's choice, 2026-11-21;
-# the real ending is an audit gap item): the race-over line (its text set live by the plugin's BC:raceover: the time
-# played, the seed and its flags), then the title (BC:totitle: the game's own GotoTitle; a save loads from there, so
-# nothing traps the player).
-DRAGONS = {"sc_e_0734_1": 108, "sc_e_0779_1": 138, "sc_e_0809_1": 148, "sc_e_0879_1": 166, "sc_e_0889_1": 175,
-           "sc_e_0893_3": 178, "sc_e_0974_1": 220, "sc_e_0981_1": 225}      # each dragon's win sets its ScenarioFlag2
-SCRIPTS["mode:dragonhunt"] = sorted(DRAGONS)
+# The race modes' end (katn: Kefka at Narshe; dragonhunt: the 8th dragon). BC (the_end_comes_beyond_katn / _crusader):
+# `F6 F1 00 00` the music stops, then event command BB, the game's last screen (E5/F400): THE END on a black sky, for good.
+# No staff roll: that is command BF, which BC doesn't call. (Run in the SNES core from BC's own bytes, 2026-12-24.)
+# PR: that screen is the last part of sc_e_1032_18, in the dark room Map_40012 (its entity 230, "THE END's letters", in the
+# layer ev_e_1032). Ours is a script of that room: the music stopped, the race-over line first (the time played, the seed
+# and its flags: the plugin's BC:raceover), then the letters until a key, then GoToTitle, as the game's own ends. The
+# game's save offer isn't ours: BC's screen never lets go, so no run is saved past its end.
+THE_END = "sc_bc_the_end"
+THE_END_MAP = 584
+THE_END_LAYER, THE_END_LETTERS = "ev_e_1032", 230
+NEW_SCRIPTS[THE_END] = ("map_40012", "Map_40012", "Map_40012")
+PLAYER = -1001
+
+
+def _shown(name, op, *entities):
+    """A Call-able block that shows or hides entities at once (vanilla's puppet_0002 / _0003 in sc_e_1032_18)."""
+    out = [S.label(name)] + [S.op("SetPuppet", i=[n, e, f"@{name}_00"], kind=2) for n, e in enumerate(entities)]
+    return out + [S.op("ExecPuppet", kind=2), S.op("Return", kind=2), S.label(f"{name}_00", kind=2), S.op(op, kind=2),
+                  S.op("Exit", kind=2)]
 
 
 def race_end(ctx, mode):
-    keys = ctx.data.setdefault("race_end", {})
-    key = keys.get(mode) or keys.setdefault(mode, ctx.line(mode, "The race is over!"))
-    return [S.op("SysCall", s=[f"BC:raceover {key} {mode}"]), S.op("Msg", i=[0, 2], s=[key]),
-            S.op("SysCall", s=["BC:totitle"]), S.op("Exit")]
+    """The ops that end the race: to the room of THE END, whose script is made once per seed."""
+    if "race_end" not in ctx.data:
+        key = ctx.line(mode, "The race is over!")
+        ctx.data["race_end"] = {mode: key}
+        black = [0, 0, 0, 255]
+        ops = [S.label("Main"), S.op("SetEventSkipMode"), S.op("SetEntities", s=[THE_END_LAYER]), S.op("Call", i=["@hide"]),
+               S.op("ColorFade", i=black), S.op("FadeIn", i=black, r=[0.7]),
+               S.op("SysCall", s=[f"BC:raceover {key} {mode}"]), S.op("Msg", i=[0, 2], s=[key]),
+               S.op("FadeOut", i=black, r=[0.7]), S.op("Call", i=["@letters"]), S.op("ColorFade"),
+               S.op("FadeIn", i=black, r=[0.7]), S.op("Wait", r=[0.7]), S.op("SysCall", s=["キー入力待ち"]),
+               S.op("FadeOut", i=black, r=[0.7]), S.op("GoToTitle"), S.op("Exit")]
+        ops += _shown("hide", "Hide", PLAYER, THE_END_LETTERS) + _shown("letters", "Show", THE_END_LETTERS)
+        S._resolve(ops, 0)
+        sc = empty_script(THE_END, "Beyond Chaos: a race is over")
+        sc["Mnemonics"] = ops
+        sc["Segments"] = [{"Label": "Main", "EntryPoint": 0, "Count": len(ops)}]
+        ctx.set_script(THE_END, sc)
+    return [S.op("StopBGM", r=[0.7]), S.op("FadeOut", i=[0, 0, 0, 255], r=[0.7]),
+            S.op("ChangeMap", i=[THE_END_MAP, 1, 0, 0, 1], s=[THE_END]), S.op("Exit")]
+
+
+# dragonhunt: the World of Ruin start on the Falcon (worringtriad, above), the race's end at the 8th dragon, and the two
+# dragons of Kefka's Tower where a small party can reach them too (wor.set_alternate_dragon_locations): the gold one in
+# the Zone Eater (SNES 0x114, in place of its first person), the skull one before the emperor's portrait at Owzer's (0xD1;
+# the portrait and its letter are gone, and the step before it starts the fight: CB/4B62). The tower keeps its own two, and
+# whichever is beaten first counts for both places. PR: the same tiles, the tower's own fights (party, sprite, flag).
+DRAGONS = {"sc_e_0734_1": 108, "sc_e_0779_1": 138, "sc_e_0809_1": 148, "sc_e_0879_1": 166, "sc_e_0889_1": 175,
+           "sc_e_0893_3": 178, "sc_e_0974_1": 220, "sc_e_0981_1": 225}      # each dragon's win sets its ScenarioFlag2
+DRAGON_ROAR = 186                      # the tower dragons' sound (sc_e_0974, sc_e_0981)
+DRAGON_ENTITY = 61
+DRAGON_LAYER = "ev_bc_dragon"
+# our talk script -> (its win's script in the tower, BC's room and NPC, room, tile, map script, sprite, party, script row)
+DRAGON_SPOTS = {
+    "sc_bc_dragon_gold": ("sc_e_0981_1", (0x114, 0, 0xCC18F3), ("map_30791", "Map_30791", "Map_30791_2"), (38, 30),
+                          "sc_map_30791_2", 63, 370, 9214),
+    "sc_bc_dragon_skull": ("sc_e_0974_1", (0xD1, 4, 0xCA5EB3), ("map_30631", "Map_30631", "Map_30631_1"), (99, 21),
+                           "sc_map_30631_1", 65, 371, 9215),
+}
+PORTRAIT = "sc_e_1062"                 # looking at the emperor's portrait (its letter the second time)
+for _n, _spot in DRAGON_SPOTS.items():
+    NEW_SCRIPTS[_n] = NEW_SCRIPTS[_n + "_1"] = _spot[2]
+    NEW_LAYERS[MAP_REL.format(group=_spot[2][0], folder=_spot[2][1], sub=_spot[2][2], file=DRAGON_LAYER + ".json")] = \
+        (*_spot[2], DRAGON_LAYER)
+SCRIPTS["mode:dragonhunt"] = sorted(DRAGONS) + [PORTRAIT] + sorted(spot[4] for spot in DRAGON_SPOTS.values())
+
+
+def snes_npc(rom, room, n):
+    """A room's nth person in BC's output (C4/1A10): (event address, x, y)."""
+    at = 0x41A10 + int.from_bytes(rom[0x41A10 + 2 * room:0x41A12 + 2 * room], "little") + 9 * n
+    b = rom[at:at + 9]
+    return 0xCA0000 + (b[0] | b[1] << 8 | (b[2] & 3) << 16), b[4] & 0x7F, b[5] & 0x3F
+
+
+def dragon_spots(ctx):
+    placed = []
+    for name, (win, (room, n, event), pr_room, tile, map_script, sprite, party, row) in DRAGON_SPOTS.items():
+        found = snes_npc(ctx.rom, room, n)
+        if found != (event, *tile):
+            ctx.log(f"dragonhunt: BC has no dragon at {room:#x} {tile} ({found}): only the tower's")
+            continue
+        beaten = DRAGONS[win]
+        fight = [S.op("LoadSE", i=[DRAGON_ROAR, 1]), S.op("PlaySE", i=[DRAGON_ROAR, 1]), S.op("Wait", r=[0.7]),
+                 S.op("EncountBoss", i=[party, *tile], s=[name + "_1"]), S.op("Exit")]
+        talk = empty_script(name, "Beyond Chaos: a dragon of Kefka's Tower")
+        talk["Mnemonics"] = [S.label("Main")] + copy.deepcopy(fight)
+        talk["Segments"] = [{"Label": "Main", "EntryPoint": 0, "Count": len(talk["Mnemonics"])}]
+        ctx.set_script(name, talk)
+        won = copy.deepcopy(ctx.script(win))
+        won["Name"] = name + "_1"
+        for o in won["Mnemonics"]:                       # the tower's scene after the fight hides its dragon: ours here
+            if o["mnemonic"] == "SetPuppet" and o["operands"]["iValues"][1] == 1:
+                o["operands"]["iValues"][1] = DRAGON_ENTITY
+        ctx.set_script(name + "_1", won)
+        place_npc(ctx, pr_room, DRAGON_LAYER, name, row, tile, sprite, DRAGON_ENTITY)
+        S.hook(ctx.script(map_script), 1, "bc_dragon", [_if("ScenarioFlag2", beaten, 1, "@vanilla"),
+                                                       S.op("SetEntities", s=[DRAGON_LAYER])])
+        if map_script == "sc_map_30631_1":
+            S.hook(ctx.script(PORTRAIT), 1, "bc_dragon", [_if("ScenarioFlag2", beaten, 1, "@vanilla")] + fight)
+        placed.append(name)
+    return placed
 
 
 def dragonhunt(ctx):
-    for name, flag in sorted(DRAGONS.items()):
+    placed = dragon_spots(ctx)
+    for name, flag in sorted(DRAGONS.items()) + sorted((n + "_1", DRAGONS[DRAGON_SPOTS[n][0]]) for n in placed):
         sc = ctx.script(name)
         ms = sc["Mnemonics"]
         at = next(k for k, o in enumerate(ms) if o["mnemonic"] == "SetFlag" and o["operands"]["iValues"][0] == flag
                   and o["operands"]["sValues"][0] == "ScenarioFlag2")
         S.hook(sc, at + 1, "bc_dragonhunt_end", [_if("ScenarioFlag2", f, 0, "@vanilla") for f in sorted(DRAGONS.values())]
                + race_end(ctx, "dragonhunt"))
-    ctx.log("dragonhunt: the 8th dragon ends the race (our end screen, then the title)")
-    return {"dragons": len(DRAGONS)}
+    ctx.log(f"dragonhunt: the 8th dragon ends the race (THE END, then the title); {len(placed)} of the tower's dragons elsewhere too")
+    return {"dragons": len(DRAGONS), "elsewhere": placed}
 
 
 def katn_espers(rom):
@@ -1890,7 +2034,7 @@ def seedinfo(ctx):
 def story_keys():
     """Every story_mes_en line a seed's events may reword (the baseline keeps them as the game has them)."""
     h = _holiday()
-    return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) |
+    return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) | {FALCON_LINE[0]} |
                   {k for b in h["spooky"] for k in b["keys"]})
 
 
@@ -2012,11 +2156,58 @@ def notawaiter(ctx):
     return {"scripts": len(names), "cut": cut, "banon": gifts, "letters": LETTERS_PRICE}
 
 
-HANDLERS = {"lessfanatical": lessfanatical, "shadowstays": shadowstays, "j": j, "k": k, "regionofdoom": regionofdoom,
+# --- strangejourney: a party that comes out of turn -------------------------------------------------------------------
+# The shuffled doors are bc_entrances'. BC also changes a few scenes (tables/skipevents.txt, "Strange"), and here:
+#   A7C47         the cafe in South Figaro: whoever is in the party sees Shadow there, not Edgar, Terra and Locke
+#   A6A2F, B0AD4  Shadow at Gau's father's house joins no party of four
+#   C5173         the Fanatics' Tower's hidden door is open and the tower doesn't hold a party to Magic
+#   C583B, C72DC  Tzen and the Magitek factory don't shake while something happens there: it would go on behind any door
+# and these need nothing here: B0A70, BA39B (the PR's scenes move the party's leader, whoever that is), A6A2C (Gerad
+# isn't in the PR's scene), C50EE (no boxes in the PR's cellar in Mobliz), C72DC's other half (the doors
+# lead to the factory as it is before it closes). The flags BC sets as one enters a map are the doors' (bc_entrances.enters).
+CAFE, CAST = "sc_e_0041", {-5: -1001, -1: -1002, -2: -1003}          # Edgar, Terra, Locke: the party's places, BC's order
+SHADOW_JOINS = "sc_e_0097"
+HIDDEN_DOOR = "sc_map_30710"
+SHAKES = {"sc_map_20330": 12, "sc_map_30521_11": 1}
+SCRIPTS["strangejourney"] = [CAFE, SHADOW_JOINS, HIDDEN_DOOR, *SHAKES]
+
+
+def strangejourney(ctx):
+    ms = ctx.script(CAFE)["Mnemonics"]
+    assert [ms[k]["operands"]["iValues"][:2] for k in (155, 158, 160)] == [[0, -1001], [3, -5], [5, 1]], "the cafe changed"
+    for o in ms:
+        if o["mnemonic"] == "SetPuppet" and o["operands"]["iValues"][1] in CAST:
+            o["operands"]["iValues"][1] = CAST[o["operands"]["iValues"][1]]
+    for k in (158, 159):                      # at the end all but the leader leave: Edgar's exit goes, the rest move up
+        ms[k]["operands"]["iValues"][1:3] = ms[k + 1]["operands"]["iValues"][1:3]
+    ms[160] = S.op("Nop")
+
+    sc = ctx.script(SHADOW_JOINS)
+    ms = sc["Mnemonics"]
+    assert [ms[k]["mnemonic"] for k in (47, 48, 49)] == ["SysCall", "RecoveryHP", "RecoveryMP"], "Shadow's scene changed"
+    S.hook(sc, 47, "bc_full", [S.op("BranchByNumOfMember", i=[0, 4, 49], s=[EQ])])
+
+    ms = ctx.script(HIDDEN_DOOR)["Mnemonics"]
+    assert ms[1]["mnemonic"] == "Branch" and ms[1]["operands"]["iValues"][:3] == [165, 1, 6], "the hidden door changed"
+    ms[1] = S.op("Jump", i=[6])
+    for name, k in SHAKES.items():
+        ms = ctx.script(name)["Mnemonics"]
+        assert ms[k]["mnemonic"] == "Shake", f"{name} changed"
+        ms[k] = S.op("Nop")
+    if not ctx.on("lessfanatical"):
+        lessfanatical(ctx)
+    ctx.log("strangejourney: the cafe and Shadow's scene take any party, the Fanatics' Tower's hidden door is open")
+    return {"scenes": [CAFE, SHADOW_JOINS]}
+
+
+HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney,
+            "shadowstays": shadowstays, "d": d, "j": j, "k": k, "regionofdoom": regionofdoom,
             "airship": airship, "worringtriad": worringtriad, "notawaiter": notawaiter, "r": r, "mimetime": mimetime,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,
             "seedinfo": seedinfo}
+import bc_cave_story  # noqa: E402  (the cave modes' start and end: a module of their own)
+bc_cave_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, HANDLERS)
 
 
 def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=print, mode="normal"):
@@ -2030,6 +2221,9 @@ def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=
         steps.append("gau")
     steps += [f"mode:{ctx.mode}"] if f"mode:{ctx.mode}" in HANDLERS else []
     steps.append("seedinfo")
+    if ctx.on("ancientcave"):         # none of the game's story is left to change: BC does none of the rest there either
+        steps = [f"mode:{ctx.mode}"]
+        ctx.data["flags"] = [f for f in ctx.data["flags"] if f == "h"] + [ctx.mode]
     for flag in steps:
         if flag in HANDLERS:
             keep = (copy.deepcopy(ctx.scripts), copy.deepcopy(ctx.files), len(ctx.lines), copy.deepcopy(ctx.tables),

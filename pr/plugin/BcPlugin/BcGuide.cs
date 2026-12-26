@@ -14,7 +14,7 @@ namespace BeyondChaos.PR
     // interpreter's script and the field help.
     static class BcGuide
     {
-        internal const string Opening = "sc_e_0001_5", Script = "sc_bc_guide";
+        internal const string Opening = "sc_e_0001_5", Script = "sc_bc_guide", DeckScript = "sc_bc_guide_deck";
         internal const int OpeningMap = 3;     // Map_20010, where the guide's script is listed (bc_live.write_baseline)
         const float NoHelpAfter = 3f;          // the scene ended and no help opened: the guide anyway
 
@@ -41,7 +41,7 @@ namespace BeyondChaos.PR
             try
             {
                 if (step == Step.Ready && Wanted && MapScripts.MapId == OpeningMap) return false;
-                bool guideRunning = MapScripts.Current == Script && MapScripts.Busy;
+                bool guideRunning = MapScripts.Current is Script or DeckScript && MapScripts.Busy;
                 if (guideRunning) Hooks.NoteOnce("bc-guide-movement", () => "[bc] guide: field movement blocked during the guide");
                 return !guideRunning;
             }
@@ -56,14 +56,16 @@ namespace BeyondChaos.PR
 
         // worringtriad skips the opening (its controls tutorial never plays): the guide shows the first time the
         // player has control in the World of Ruin's map (game map 2, where bc_events lists a copy of the script),
-        // once per game (our ScenarioFlag4 3, saved with the game; bc_events.GUIDE_WOR_SHOWN)
-        const int WorMap = 2, WorShownFlag = 3;
+        // once per game (our ScenarioFlag4 3, saved with the game; bc_events.GUIDE_WOR_SHOWN). A cave game starts on the
+        // Falcon's deck (game map 268, with a copy of its own)
+        const int WorMap = 2, DeckMap = 268, WorShownFlag = 3;
         static float worIdle = -1;
         const float WorSettle = 1f;            // no script for this long on the map: the player has control
 
         static void UpdateWor()
         {
-            if (!Wanted || !BcEvents.On("worringtriad") || MapScripts.MapId != WorMap || MapScripts.Busy || HelpOpen())
+            bool deck = MapScripts.MapId == DeckMap && BcCaves.On;
+            if (!Wanted || !(deck || MapScripts.MapId == WorMap && BcEvents.On("worringtriad")) || MapScripts.Busy || HelpOpen())
             {
                 worIdle = -1;
                 return;
@@ -73,9 +75,11 @@ namespace BeyondChaos.PR
             if (worIdle < 0) { worIdle = Time.realtimeSinceStartup; return; }
             if (Time.realtimeSinceStartup - worIdle < WorSettle) return;
             worIdle = -1;
+            // dragonhunt starts aboard the Falcon: a message box there would hold the flight. It waits for the ground
+            if (UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController?.IsBirdView == true) return;
             ds.Set(global::Last.Interpreter.DataStorage.Category.kScenarioFlag4, WorShownFlag, 1);
-            Note("worringtriad: the World of Ruin's first moment of control");
-            Start();
+            Note(deck ? "a cave game's first moment on the deck" : "worringtriad: the World of Ruin's first moment of control");
+            Start(deck ? DeckScript : Script);
         }
 
         internal static void Update()
@@ -113,9 +117,9 @@ namespace BeyondChaos.PR
         }
 
         // runs the guide's script now (the harness's bcguide; the opening's flow above)
-        internal static string Start()
+        internal static string Start(string script = Script)
         {
-            var why = MapScripts.Start(Script);
+            var why = MapScripts.Start(script);
             if (why != null) { Note("not shown: " + why); return "error: " + why; }
             Started++;
             Note($"shown ({BcSeeds.Active?.GuideMessages} messages)");

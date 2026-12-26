@@ -21,15 +21,24 @@ namespace BeyondChaos.PR
         // Crisis Arm: x(current HP mod 10) / 4
         public static double CrisisArm(int hp) => (Math.Max(0, hp) % 10) / 4.0;
 
-        // Atma Force: x1.5 x the side's HP / its expected HP (here the side's max HP)
+        // Atma Force: x1.5 x the side's HP / its expected HP
         public static double AtmaForce(long hp, long maxHp) => maxHp <= 0 ? 1 : 1.5 * Math.Max(0, hp) / maxHp;
+
+        // the max HP a character of this level has from its levels alone: 35 + the level-up table (from level 1 to 2 on)
+        public static int ExpectedHp(int level, IReadOnlyList<int> growth)
+        {
+            int hp = 35;
+            for (int i = 0; i < level - 1 && i < growth.Count; i++) hp += growth[i];
+            return hp;
+        }
 
         // Vorpal: the game's defense step (x(255 - Def)/256 + 1) and Protect's x170/256 undone
         public static double Vorpal(int def, bool protect) =>
             256.0 / Math.Max(1, 255 - Math.Min(Math.Max(def, 0), 254)) * (protect ? 256.0 / 170 : 1);
 
-        // Reflect Boost: x1.25 for each holder past the first among the caster and the reflectors
-        public static double ReflectBoost(int holders) => Math.Pow(1.25, Math.Max(0, holders - 1));
+        // Reflect Boost: a bounced spell does half; one holder among the caster and the reflectors: all of it, each
+        // further one x1.25
+        public static double ReflectBoost(int holders) => holders <= 0 ? 0.5 : Math.Pow(1.25, holders - 1);
 
         // Repel <element> / Repel Nuke: the SNES element bit (0-7) whose Repel bounces the spell off the target, 8 for
         // Repel Nuke (a non-elemental spell with power), -1: it lands. Never a physical attack or a self-cast.
@@ -55,14 +64,14 @@ namespace BeyondChaos.PR
 
         // --- levels (Juggernaut, Burst, Discordant) ------------------------------------------------------------
 
-        public const int MaxLevel = 99;      // BC caps Burst at 127; the PR's levels stop at 99
+        public const int MaxLevel = 127;     // BC's cap for Burst; the PR works a battle level out past 99 as well
 
         public static int JuggernautStart(int level) => Math.Max(1, (level + 1) / 2);
-        public static int BurstStart(int level) => Math.Min(MaxLevel, Math.Min(127, level + (level + 1) / 2));
+        public static int BurstStart(int level) => Math.Min(MaxLevel, level + (level + 1) / 2);
 
         // a status step's drift (after the step's 50% roll): `roll(n)` = a random 0..n-1
         public static int JuggernautStep(int level, int baseLevel, Func<int, int> roll) =>
-            level <= baseLevel || roll(level - baseLevel + 1) == 0 ? Math.Min(MaxLevel, level + 1) : level;
+            level <= baseLevel || roll(level - baseLevel + 1) == 0 ? Math.Min(99, level + 1) : level;
         public static int BurstStep(int level, int baseLevel, Func<int, int> roll) =>
             level >= baseLevel || roll(baseLevel - level + 2) == 0 ? Math.Max(1, level - 1) : level;
 
@@ -84,6 +93,26 @@ namespace BeyondChaos.PR
             for (int i = 0; i > net; i--) v = v / 2 + v / 4;
             return (int)Math.Min(255, v / 32);
         }
+
+        // Leech: a fighter without Regen loses HP on the table's Regen/Sap steps while a foe has Leech, as Sap takes it
+        // (the PR's: max HP x Vitality, or a monster's level, / 1000, +-10%, half, 1-127); roll(n) = a random 0..n-1
+        // Caller: the next esper in the seed's order from the one worn (0: none, the stop after the last), Right +1 or
+        // Left -1, past those it can't have; the same one when there is no other
+        public static int NextEsper(IReadOnlyList<int> order, int worn, int step, Func<int, bool> usable)
+        {
+            int stops = order.Count + 1, at = order.Count;
+            for (int i = 0; i < order.Count; i++) if (order[i] == worn) { at = i; break; }
+            for (int n = 1; n < stops; n++)
+            {
+                int i = ((at + n * step) % stops + stops) % stops;
+                if (i == order.Count) return 0;
+                if (usable(order[i])) return order[i];
+            }
+            return worn;
+        }
+
+        public static int SapTick(int maxHp, int vitality, Func<int, int> roll) =>
+            (int)Math.Min(127, Math.Max(1, (long)maxHp * vitality * (90 + roll(21)) / 100 / 1000 / 2));
 
         // Miasma / Regenerator: the 8-step table slot a status step reads (0 Regen/Sap, 2 Poison): a Poisoned
         // fighter's step becomes a Poison step if any living Miasma holder's 25% roll hits; then a Regen holder's
@@ -128,6 +157,10 @@ namespace BeyondChaos.PR
         // Quickening: the next echo's cost (x1.5 rounded up, at least the spell's own, at most 255)
         public static int QuickeningCost(int last, int spellCost) => Math.Min(255, Math.Max((last * 3 + 1) / 2, spellCost));
 
+        // ... past 255 the caster pays with its strength: level, HP and MP (current and most) each to about 3/4
+        public static bool QuickeningPenalty(int last) => (last * 3 + 1) / 2 > 255;
+        public static int ThreeQuarters(int v) { int h = (Math.Max(0, v) + 1) >> 1; return h + (h >> 1); }
+
         // Death's Door: what a missed instant-death spell deals instead (a monster attacker: an eighth)
         public static int DeathsDoor(int attackerMaxHp, int attackerHp, bool monsterAttacker)
         {
@@ -161,6 +194,30 @@ namespace BeyondChaos.PR
             bool steal = coin == 0;
             int rare = steal ? stealRare : dropRare, common = steal ? stealCommon : dropCommon;
             return impHarvest || byteRoll < 32 ? rare : common;
+        }
+
+        // Add Steal, a monster's: 3 in 4, 20 gil a level, no more than the party has
+        public static int GilTaken(int level, int gil, int roll256) => roll256 >= 0xC0 ? 0 : Math.Max(0, Math.Min(20 * level, gil));
+
+        // Unlimited: the first desperation attack 17 in 32 (1/2, then the game's 1/16), later ones 1 in 4
+        public static bool Desperation(bool usedOne, Func<int, int> roll) => usedOne ? roll(4) == 0 : roll(2) == 0 || roll(16) == 0;
+
+        // --- Auto-Down / Auto-Revivify / Auto-Remedy -------------------------------------------------------------
+
+        // the item for the statuses just gained (bit masks): one that touches exactly those, else the one that touches
+        // most of them (ties: the first); 0: none does
+        public static int BestCure(int gained, IEnumerable<KeyValuePair<int, int>> items)
+        {
+            int best = 0, most = 0;
+            foreach (var item in items)
+            {
+                int shared = item.Value & gained;
+                if (shared == 0) continue;
+                if (item.Value == gained) return item.Key;
+                int n = System.Numerics.BitOperations.PopCount((uint)shared);
+                if (n > most) { most = n; best = item.Key; }
+            }
+            return best;
         }
 
         // Add Steal: the PR's steal odds (50 + level - target level) / 128

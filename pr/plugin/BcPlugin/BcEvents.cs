@@ -16,7 +16,8 @@ namespace BeyondChaos.PR
     // Beyond Chaos's light events (tools/bc_events.py: the seed's scripts, lines and tables, and bc_events.json
     // in the seed folder for this class). Our scripts call SysCall "BC:<name> [args]" where the plugin does a
     // seed's part; the game's SysCall instruction looks names up in its table, so a prefix takes ours and
-    // leaves every other call alone. Hooks: shadowstays (the PR's after-battle draw for Shadow leaving).
+    // leaves every other call alone. Hooks: shadowstays (the PR's after-battle draw for Shadow leaving; the cave modes'
+    // runaway too, whose calls are in BcCaves.cs).
     //   BC:log <text>       a line in the log (tests)
     //   BC:join S L         character S joins (the game's call), raised to level L
     //   BC:gil N / BC:pay N N gil more / take N if the party has it (map-local 0 = 1 paid, else 0)
@@ -62,8 +63,8 @@ namespace BeyondChaos.PR
         // the seed has this event flag (and BC's data is installed)
         internal static bool On(string flag) => Plugin.BcMode && Root != null && flags.Contains(flag);
 
-        internal static JsonElement? Part(string flag) =>
-            On(flag) && Root.Value.TryGetProperty(flag, out var p) ? p : (JsonElement?)null;
+        internal static JsonElement? Part(string flag, string name = null) =>
+            On(flag) && Root.Value.TryGetProperty(name ?? flag, out var p) ? p : (JsonElement?)null;
 
         internal static int Flag(DataStorage.Category c, int index) => DataStorage.Instance?.Get(c, index) ?? -1;
 
@@ -152,11 +153,8 @@ namespace BeyondChaos.PR
                         if (mc.IsFirstClock() && parts.Length > 1)
                             GameText.Set(parts[1], SeedInfoText());
                         break;
-                    case "totitle":   // BC:totitle: back to the title, the game's own way (MainGame GotoTitle)
-                        if (mc.IsFirstClock()) ToTitle();
-                        break;
-                    default:
-                        Plugin.L.LogWarning($"[bc] events: unknown call {name}");
+                    default:          // the cave modes' own (BcCaves.cs)
+                        if (!BcCaves.Call(parts, mc)) Plugin.L.LogWarning($"[bc] events: unknown call {name}");
                         break;
                 }
             }
@@ -164,8 +162,8 @@ namespace BeyondChaos.PR
             return false;
         }
 
-        // The race modes' end (bc_events.race_end): BC rolls its credits; ours says the race is over, the time played and
-        // what BC's credits identify a run by (the seed and its flags), in pages that fit the message window
+        // The race-over line before THE END (bc_events.race_end): the time played, and the seed and its flags, which is what
+        // a run is known by, in pages that fit the message window. BC's own screen shows the letters only.
         internal static string RaceOverText(string mode)
         {
             var nl = Environment.NewLine;
@@ -206,7 +204,8 @@ namespace BeyondChaos.PR
             const string consonants = "bcdfghjklm";
             var digits = new string((seed?.SeedText ?? "").Where(char.IsDigit).ToArray());
             var code = new string(digits.Select(d => consonants[d - '0']).ToArray()).ToUpperInvariant();
-            var flags = (seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            // manage_opening reads BC's active flags, which a mode can add to or cut
+            var flags = (seed?.ActiveFlags ?? seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var letters = new string(flags.Where(f => f.Length == 1 && char.IsLetter(f[0])).Select(f => f[0]).OrderBy(c => c).ToArray())
                 .ToUpperInvariant();
             Note($"seed display: {code}, flags {letters}");
@@ -214,56 +213,6 @@ namespace BeyondChaos.PR
                    "Based on Beyond Chaos by Abyssonym" + nl + "and Beyond Chaos EX by SubtractionSoup" + "<P>" + nl +
                    $"Flags: {letters}" + nl + (flags.Length > 0 ? "FLAGS ON" : "FLAGS OFF") + "<P>" + nl +
                    $"Seed: {code}" + nl + "ver. V";
-        }
-
-        // BC:totitle asks; Update does it once the script that asked has ended (the field's state change is ignored
-        // while an event runs: bc-race, 2026-11-21, the call logged and the field stayed), the kit harness's way: the
-        // screen faded out, MainGame.ChangeState(GotoTitle), and MainGame.GotoTitle() if no title 15 s later
-        static float titleAsked = -1, titleSent = -1;
-
-        internal static void ToTitle()
-        {
-            titleAsked = UnityEngine.Time.realtimeSinceStartup;
-            titleSent = -1;
-            Note("race over: back to the title (once the scene ends)");
-        }
-
-        internal static void Update()
-        {
-            if (titleAsked < 0) return;
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            if (UnityEngine.Object.FindObjectOfType<Last.UI.KeyInput.TitleWindowController>() != null)
-            {
-                titleAsked = titleSent = -1;
-                Note("race over: at the title");
-                return;
-            }
-            var mg = UnityEngine.Object.FindObjectOfType<MainGame>();
-            if (mg == null) return;
-            if (titleSent < 0)
-            {
-                if (MapScripts.Busy) return;                 // the scene that asked is still running
-                titleSent = now;
-                UnityEngine.Time.timeScale = 1f;
-                try { Il2CppSystem.Fade.FadeManager.Instance?.FadeOut(0.3f, new UnityEngine.Color(0, 0, 0, 1)); } catch (Exception) { }
-                var change = typeof(MainGame).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)
-                    .FirstOrDefault(m => m.Name == "ChangeState" && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType.IsEnum);
-                if (change != null)
-                {
-                    var ps = change.GetParameters();
-                    var args = new object[ps.Length];
-                    args[0] = Enum.Parse(ps[0].ParameterType, "GotoTitle");
-                    for (int i = 1; i < ps.Length; i++) args[i] = ps[i].HasDefaultValue ? ps[i].DefaultValue : null;
-                    try { change.Invoke(mg, args); } catch (Exception e) { Plugin.L.LogWarning($"[bc] events: back to the title: {e.InnerException?.Message ?? e.Message}"); }
-                }
-                return;
-            }
-            if (now - titleSent > 15f)
-            {
-                titleSent = now;                             // and every 15 s after, until the title is up
-                var go = typeof(MainGame).GetMethod("GotoTitle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, Type.EmptyTypes, null);
-                try { go?.Invoke(mg, null); } catch (Exception e) { Plugin.L.LogWarning($"[bc] events: GotoTitle: {e.InnerException?.Message ?? e.Message}"); }
-            }
         }
 
         // a character joins as the game's join calls do (JoinTina = JoinCharacter(1, -1, 1, true, false, false)), then is
@@ -374,6 +323,11 @@ namespace BeyondChaos.PR
         {
             try
             {
+                if (BcCaves.Draw())
+                {
+                    __result = 0;
+                    return false;
+                }
                 if (!On("shadowstays")) return true;
                 DataStorage.Instance?.Set(DataStorage.Category.kScriptLocalVariable, 3, 0);
                 __result = 0;
@@ -481,7 +435,7 @@ namespace BeyondChaos.PR
             string cell = "?";
             try
             {
-                var fc = UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController;
+                var fc = global::PrKit.FieldMaps.Controller;
                 if (fc?.player != null)
                 {
                     var c = fc.ConvertWorldPositionToCellPosition(fc.player.transform.position);

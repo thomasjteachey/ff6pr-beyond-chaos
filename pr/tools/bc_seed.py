@@ -122,8 +122,15 @@ class port_lock:
         return False
 
 
-def port_in_process(rom, name, log):
-    """port.py's main in this process, BC's output in memory (ff6snes.MEMORY)."""
+def weapon_animation(rom, slot):
+    """A weapon's 8 battle animation bytes in BC's ROM: vanilla's table, and BC's own for the slots past the weapons
+    (itemrandomizer.py write_stats: F0/4700)."""
+    at = 0x2CE408 + 8 * slot if slot < 93 else 0x304700 + 8 * (slot - 93)
+    return bytes(rom.data[at:at + 8]).ljust(8, b"\0")
+
+
+def port_in_process(rom, name, log, cave=False):
+    """port.py's main in this process, BC's output in memory (ff6snes.MEMORY). cave: a seed of one of the cave modes."""
     import contextlib
     cwd = os.getcwd()
     try:
@@ -133,16 +140,26 @@ def port_in_process(rom, name, log):
         prof = profiles.Profile()
         prof.rom, prof.mod_name = rom, name
         prof.rom_dialogue = False    # BC's text comes from its own tools, not the porter's ROM dialogue step
+        prof.native_bits = False     # and what it does to such event bits is bc_events' (the same with and without a ROM)
         prof.snes_ai = True          # monsters run BC's own SNES scripts in the plugin (the kit's SnesAiHost)
         prof.sprite_identity = "pointer"   # a monster's sprite by its graphics pointer (ROM-free: no graphics)
         prof.monster_names = True    # BC's monster and boss names (c with m, y) onto the PR's (port_names)
         prof.character_names = True  # BC's names for the 14 characters (c, makeover) onto MSG_CHAR_NAME_* (port_names)
         prof.guest_commands = True   # BC's `o` gives the guests (Ghosts, Moogles ...) commands too
+        prof.guest_gear = True       # and `q` starting equipment (manage_equipment's tempchars)
         prof.metamorph_monsters = True   # BC re-rolls each monster's metamorph set and odds (port_procs)
+        prof.rom_battle_bits = frozenset({"specials"})   # mutate_special keeps to vanilla's meanings (port_specials)
+        # an item BC put in a slot of another kind (m + t + q: a weapon or shield in the Rename Card's) gets a row of its
+        # own, looking like the vanilla item its battle pictures are of
+        prof.item_identity = "changed"
+        prof.weapon_animation = weapon_animation
         # the menus' help (audit gap #10): each Dance lists its steps and each Rage its two attacks (port_dances; no
         # words of BC's own: {} = every Rage described from its abilities), as BC's menus show them
         prof.dance_descriptions = True
         prof.rage_descriptions = lambda: {}
+        if cave:
+            prof.port_exp_table = True   # levels come faster there (bc_caves.py)
+            prof.start_level = 1         # and each of the cast starts at a level of his own (BcCaves.cs raises them)
         with contextlib.redirect_stdout(log):
             port.main(prof)
     except SystemExit as e:
@@ -152,7 +169,7 @@ def port_in_process(rom, name, log):
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(traceback.format_exc())
-        say(f"error: the port failed: {e}")
+        say(f"error: the port failed: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     finally:
         os.chdir(cwd)
@@ -183,6 +200,9 @@ def pack(port_dir, out, log, keep=False):
             for k, v in text.items():
                 f.write(f"{k}\t{v}\r\n")
         texts[m] = len(changed)
+    for m, lines in L.added_lines(port_dir).items():     # the porter's own lines (a scripted gil gift's), for its scripts
+        L.merge_messages(out, m, lines)
+        texts[m] = len(lines)
     managed = set(L.managed_files())
     files, unmanaged = [], []
     for r, _, fs in os.walk(port_dir):
@@ -231,6 +251,7 @@ def main():
     ap.add_argument("--mode", default="normal")
     ap.add_argument("--flags", default="")
     ap.add_argument("--preset", default="")
+    ap.add_argument("--bingo", default="", help='bingoboingo\'s cards: "aims,5,n,1" (bc_run.bingo_settings)')
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep-port", action="store_true",
                     help="keep the port's Magicite folder (pr/mods/BCSeed) for PR_MOD=BCSeed tests/test_mod.py")
@@ -266,14 +287,18 @@ def main():
         import bc_sprites      # bc-sprites: records BC's sprite choices as BC makes them (no draws of ours)
         import bc_events       # bc-events: records BC's Zozo clock shuffles as BC makes them (no draws of ours)
         import bc_data         # bc-seeds: records BC's event gifts as BC rerolls them (no draws of ours)
+        import bc_tower        # bc-tower: records the rooms and doors of BC's own tower (no draws of ours)
+        import bc_caves        # bc-caves: records the rooms and doors of BC's cave modes (no draws of ours)
+        import bc_looks        # bc-visuals: records how BC recolors each palette (no draws of ours)
         data, spoiler = bc_run.run(vanilla, seed, a.mode, flags, say=lambda line: bc_out.write(line + "\n"), capture=capture,
                                    prepare=lambda: (bc_sprites.prepare(capture), bc_events.prepare(capture),
-                                                    bc_data.prepare(capture)),
-                                   romfree=ROMFREE)
+                                                    bc_data.prepare(capture), bc_tower.prepare(capture),
+                                                    bc_caves.prepare(capture), bc_looks.prepare(capture)),
+                                   romfree=ROMFREE, bingo=a.bingo)
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(bc_out.getvalue() + traceback.format_exc())
-        say(f"error: Beyond Chaos stopped: {e}")
+        say(f"error: Beyond Chaos stopped: {str(e) or type(e).__name__}")
         raise SystemExit(1)
     log.write(bc_out.getvalue())
     # BC's effective flags (bc_run.effective_flags: the mode's forced ones, those BC turns on itself, minus the
@@ -285,13 +310,40 @@ def main():
             "seed_string": bc_run.seed_string(seed, a.mode, flags), "effective_flags": eff}
     say(f"randomized in {time.time() - t0:.1f} s")
 
+    # bc-tower: `d`'s rooms, planned before the port, which gives them BC's battles (tools/bc_tower.py)
+    tower = None
+    try:
+        tower = bc_tower.plan(capture, data, vanilla, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the game's own Kefka's Tower
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's Kefka's Tower wasn't planned: {e}")
+    # bc-doors: `strangejourney`'s shuffled doors, likewise (tools/bc_entrances.py). BC's shuffle undoes its tower
+    doors = None
+    try:
+        import bc_entrances
+        doors = bc_entrances.plan(eff, data, vanilla, a.mode, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the PR's doors
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's entrance shuffle wasn't planned: {e}")
+    # bc-caves: the rooms of ancientcave, speedcave and racecave, which are the whole game (tools/bc_caves.py): without
+    # them there is no seed to play
+    try:
+        cave = bc_caves.plan(capture, data, vanilla, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"error: BC's cave wasn't planned: {str(e) or type(e).__name__}")
+        raise SystemExit(1)
+
     say("porting to the Pixel Remaster")
     name = "BCSeed"
     os.environ.pop("WC_FLAGS", None)   # the porter's WC-only paths stay off
     os.environ["PR_SEED_LIVE"] = "1"   # applied in game: no new files (port_chests.live_seed)
     port_dir = os.path.join(P.ROOT, "mods", name)   # where the porter writes (profiles.Profile.out)
     with port_lock(port_dir):
-        port_in_process(rom, name, log)
+        port_in_process(rom, name, log, cave=cave is not None)
         import port_ai
         snes_ai = getattr(port_ai.port, "snes_ai", None)
 
@@ -335,11 +387,14 @@ def main():
         info.update(bc_data.apply(out, data, S.rom_bytes(P.VANILLA_ROM), eff, lambda m: log.write(m + "\n")))
         if capture.get("event_items"):
             info["event_items"] = capture["event_items"]   # BC's event gifts, before/after (bc_data.prepare; for bc_events)
+        if capture.get("opening_colors"):
+            info["opening_colors"] = capture["opening_colors"]      # the title's, for the plugin (bc_opening)
         # bingoboingo's cards (bc_run takes them from BC's run): beside the seed, shown by the guide (bc_guide)
         for n, card in enumerate(capture.get("bingo") or [], 1):
             with open(os.path.join(out, f"bingo_{n}.txt"), "w", encoding="utf-8", newline="") as f:
                 f.write(card.replace("\r\n", "\n").replace("\n", "\r\n"))
             info.setdefault("bingo", []).append(f"bingo_{n}.txt")
+            info["bingo_settings"] = ",".join(str(v) for v in bc_run.bingo_settings(a.bingo).values())
     except Exception as e:  # noqa: BLE001
         import traceback
         log.write(traceback.format_exc())
@@ -360,32 +415,77 @@ def main():
         ev_files, ev = bc_events.apply(out, eff, rom=data, vanilla_rom=P.VANILLA_ROM, spoiler=spoiler,
                                        capture=capture, log=lambda m: log.write(m + "\n"), mode=a.mode)
         files.extend(f for f in ev_files if f not in files)
-        info["events"] = {k: v for k, v in ev.items() if k in ("flags", "lines")}
+        info["events"] = {k: v for k, v in ev.items() if k in ("flags", "lines", "failed")}
+        if ev.get("failed"):       # each left as the game's own (the reason is in generate.log)
+            say(f"warning: BC's events weren't all made, the game's own stay for: {', '.join(ev['failed'])}")
     except Exception as e:  # noqa: BLE001 - the seed still plays, with vanilla's events
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's events weren't made: {e}")
-    # bc-strange: `strangejourney`'s shuffled short entrances on the PR's doors, after bc_events (its map files are the
-    # seed's copies): the doors' map files and new arrival points in files/, bc_doors.json (what wasn't rewired, the
-    # doors several story versions or both worlds share, for the plugin) (tools/bc_entrances.py)
+    if a.mode in bc_caves.MODES and ("events" not in info or f"mode:{a.mode}" in info["events"].get("failed", ())):
+        say("error: the cave's start and end weren't made")       # nothing of the story is left to play instead
+        raise SystemExit(1)
+    # bc-doors: the shuffled doors, after bc_events (the seed's copies of its map files are changed): files/, script and
+    # map rows, bc_doors.json (tools/bc_entrances.py)
     try:
-        import bc_entrances
-        door_files, doors = bc_entrances.apply(out, eff, data, vanilla, mode=a.mode, log=lambda m: log.write(m + "\n"))
+        door_files, made, moved = bc_entrances.apply(doors, out, rom, lambda m: log.write(m + "\n"))
         files.extend(f for f in door_files if f not in files)
-        if doors:
-            info["entrances"] = doors
+        if moved:
+            info["rooms"], info["entrances"] = made, moved
+            for t, n in moved["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"entrances: {moved['placed']} of {moved['moved']} moved")
+            if moved["problems"]:
+                say(f"warning: {len(moved['problems'])} of BC's entrances weren't made (generate.log)")
     except Exception as e:  # noqa: BLE001 - the seed still plays, with the PR's doors
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's entrance shuffle wasn't ported: {e}")
+    # bc-tower: the rooms of BC's Kefka's Tower and their doors, likewise after every step that changes map files:
+    # files/, map and map_script rows, bc_tower.json (tools/bc_tower.py)
+    try:
+        tower_files, rooms = bc_tower.apply(tower, out, rom, lambda m: log.write(m + "\n"))
+        files.extend(f for f in tower_files if f not in files)
+        if rooms:
+            info["rooms"], info["tower"] = rooms.pop("rooms"), rooms
+            for t, n in rooms["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"Kefka's Tower: {len(info['rooms'])} rooms made")
+            if rooms["problems"]:
+                say(f"warning: {len(rooms['problems'])} of BC's tower doors weren't made (generate.log)")
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the game's own Kefka's Tower
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's Kefka's Tower wasn't made: {e}")
+    # bc-caves: a cave's rooms, doors and the people in its rest stops, likewise (tools/bc_caves.py)
+    try:
+        cave_files, rooms = bc_caves.apply(cave, out, rom, lambda m: log.write(m + "\n"))
+        files.extend(f for f in cave_files if f not in files)
+        if rooms:
+            info["rooms"], info["cave"] = rooms.pop("rooms"), rooms
+            for t, n in rooms["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"{a.mode}: {len(info['rooms'])} rooms made")
+            if rooms["problems"]:
+                say(f"warning: {len(rooms['problems'])} of the cave's doors weren't made (generate.log)")
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"error: BC's cave wasn't made: {str(e) or type(e).__name__}")
+        raise SystemExit(1)
     # bc-seeds: BC's event gifts (`t` rerolls 28: Owzer's, the Sealed Gate's, Vector's...) in the PR's scripts
     # that give them, after bc_events (its cut scenes carry their own) (tools/bc_gifts.py)
     # and `y`'s esper shuffle: the espers those scripts give, the lines naming them, the Phoenix Cave, the sword
     import bc_gifts
     try:
         if capture.get("event_items"):
-            gift_files, info["event_gifts"] = bc_gifts.apply(out, capture["event_items"], eff,
-                                                             lambda m: log.write(m + "\n"))
+            import seed_info
+
+            def note(m):
+                log.write(m + "\n")
+            gift_files, info["event_gifts"] = bc_gifts.apply(
+                out, capture["event_items"], eff, note, boxes=lambda packs, maps: seed_info.box_parties(
+                    S.Rom(P.VANILLA_ROM), S.Rom(rom), packs, maps, out, note, make_missing=True))
             files.extend(f for f in gift_files if f not in files)
         esper_files, espers = bc_gifts.espers(out, data, S.rom_bytes(P.VANILLA_ROM), eff,
                                               lambda m: log.write(m + "\n"))
@@ -428,6 +528,16 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's monster pictures weren't made: {e}")
+    # bc-visuals: `c`'s rooms and battle backgrounds, `p`'s attacks and weapons, `g`'s dance scenes, slowerbg and
+    # removeflashing into bc_looks.json: which change each palette took (tools/bc_looks.py, BcLooks.cs)
+    try:
+        looks = bc_looks.build(out, capture, data, vanilla, eff, log=lambda m: log.write(m + "\n"))
+        if looks:
+            info["looks"] = looks
+    except Exception as e:  # noqa: BLE001 - the seed still plays in the game's own colors
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"warning: BC's colors weren't made: {e}")
     # bc-music: johnnydmad's songs (BC's output, its own tracklist) into music/ (a song pack + bc_music.json),
     # played in game by the kit's SNES player (tools/bc_music.py, BcMusic.cs)
     try:
@@ -461,6 +571,7 @@ def main():
         flags_json = FLAGS_JSON
         modes = json.load(open(flags_json, encoding="utf-8")).get("modes", []) if os.path.exists(flags_json) else []
         info["mode_label"] = next((m["label"] for m in modes if m["name"] == a.mode), a.mode)
+        info["original_names"] = bc_guide.original_names(out, lambda m: log.write(m + "\n"))
         info["guide"] = bc_guide.for_seed(out, eff, info, FLAGS_JSON,
                                           lambda m: log.write(m + "\n"))
         rel, info["guide_messages"] = bc_guide.write_in_game(out, info["guide"], info, info.get("mode_label", "Normal"),
@@ -471,10 +582,12 @@ def main():
         log.write(traceback.format_exc())
         say(f"warning: the guide wasn't made: {e}")
     # BC's spoiler log in the PR's names (tools/bc_spoiler.py, audit item 33): bc_log_pr.txt beside BC's bc_log.txt,
-    # after every step that names things (bc_items' "?" names included)
+    # after every step that names things (bc_items' "?" names included); and sorted for the seed screen (bc_contents)
     try:
         import bc_spoiler
-        bc_spoiler.write(out, data, spoiler, lambda m: log.write(m + "\n"))
+        import bc_contents
+        bc_spoiler.write(out, data, spoiler, lambda m: log.write(m + "\n"), info.get("commands"))
+        bc_contents.write(out, lambda m: log.write(m + "\n"))
     except Exception as e:  # noqa: BLE001 - BC's own log is there either way
         log.write(f"bc spoiler: {e}\n")
     if snes_ai:

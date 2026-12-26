@@ -55,6 +55,7 @@ namespace BeyondChaos.PR
             public bool HasElement(int snesBit) => Elements.Contains(ElementAttr[snesBit]);
             public void Scale(string key, double f) { Factor *= f; Fired.Add($"{key} x{f:0.###}"); }
             public bool Missed;
+            public bool Critical;                             // an effect made the strike a critical (Gunblade)
             public void ForceMiss(string key) { Missed = true; HitAfter = HitType.Miss; Fired.Add($"{key} miss"); }
             public bool Damaging => Hit == HitType.Hit || Hit == HitType.Critical;
         }
@@ -136,10 +137,11 @@ namespace BeyondChaos.PR
                     try { run(calc); }
                     catch (Exception e) { Hooks.WarnOnce("bc-junction-rule-" + name, e); }
                 }
+                foreach (var f in calc.Fired) BcJunction.Fired(f.Split(' ')[0]);
                 Last = calc;
                 BcJunctionActs.Current?.Calcs.Add(calc);
                 if (Logging) { Recent.Add(calc); if (Recent.Count > 300) Recent.RemoveRange(0, 100); }
-                bool scaled = (hit == HitType.Hit || hit == HitType.Critical || hit == HitType.Recovery) && value > 0;
+                bool scaled = value > 0 && hit is HitType.Hit or HitType.Critical or HitType.Recovery or HitType.MPHit or HitType.MPRecovery;
                 if (calc.Missed) calc.ValueAfter = 0;
                 else if (scaled && Math.Abs(calc.Factor - 1.0) > 1e-9)
                 {

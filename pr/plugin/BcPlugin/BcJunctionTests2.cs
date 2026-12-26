@@ -19,14 +19,14 @@ namespace BeyondChaos.PR
         const int Fire = 40, Cure = 32, AttackCmd = 1, MagicCmd = 7;
 
         static List<Calc> Calcs(float since) => BcJunctionDamage.Recent.Where(c => c.Time >= since).ToList();
-        static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
-        static string Tags(Calc c) => string.Join(" ", c.Fired);
+        internal static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
+        internal static string Tags(Calc c) => string.Join(" ", c.Fired);
 
         // the same fighter (the game hands out a new wrapper per lookup: compare the native objects)
-        static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
+        internal static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
 
         // the check's own spell (BcJunctionActs.QueueTest, as Act): its caster's MP topped up first (a monster's too)
-        static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
+        internal static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
         {
             if (who == null || at == null) return;
             if (Mp(who) < 999) SetMp(who, 999);
@@ -42,14 +42,17 @@ namespace BeyondChaos.PR
             return on.Count >= tries && on.Count > 0 && on.Last().Missed;
         }
 
-        static void Ready()
+        static int steals, stealRounds;
+        static BattleUnitData robbed;
+
+        internal static void Ready()
         {
             BcSelfTests.Sturdy();
             foreach (var p in BcJunction.Party()) { SetHp(p, 9999); SetMp(p, 999); }
         }
 
         // a test with acts queued at its start and a check once `n` of the logged calcs (by `who` at `at`) are in
-        static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
+        internal static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
                           Func<Calc, bool> which = null)
         {
             Add(name, began => { Ready(); start(began); }, began =>
@@ -64,6 +67,7 @@ namespace BeyondChaos.PR
             Register3();
             Register4();
             Register5();
+            BcJunctionTests3.Register();
             // element Boost, Font and Sink on one Fire: x1.5 x1.25 x0.75
             Calcs("elements", 1, b =>
             {
@@ -265,6 +269,30 @@ namespace BeyondChaos.PR
                 int dealt = l.Units.Where(x => x.Targeted).Sum(x => x.Damage);
                 return Hp(P(0)) > 1000 ? $"ok: dealt {dealt}, HP 1000 -> {Hp(P(0))}" : $"FAILED: dealt {dealt}, HP {Hp(P(0))}";
             });
+            // Add Steal: one item from a monster, then no more, and the game's own Steal finds it taken too
+            Add("add_steal", b =>
+            {
+                Ready();
+                BcJunction.Grant(P(0), "add_steal");
+                steals = BcJunctionProcs.Steals;
+                robbed = LivingEnemy();
+                stealRounds = 1;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+            }, b =>
+            {
+                var e = robbed.TryCast<BattleEnemyData>();
+                var m = e?.MonsterMaster;
+                if (m == null) return "FAILED: no monster data";
+                if (m.StealContentId1 <= 0 && m.StealContentId2 <= 0) return $"ok: skipped (monster {m.Id} has nothing to steal)";
+                int strikes = Mine(b, P(0), AttackAbility()).Count, got = BcJunctionProcs.Steals - steals;
+                if (got > 1) return $"FAILED: {got} items from one monster";
+                if (strikes < 12 * stealRounds) return null;
+                if (got == 1) return StealRecord.Taken(e, m) ? $"ok: one item in {strikes} strikes, the game's record says taken" : "FAILED: the game's record says not taken";
+                if (stealRounds == 3) return $"FAILED: nothing stolen in {strikes} strikes";
+                stealRounds++;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+                return null;
+            }, 150);
             // Gilgam Heart: gil for the HP lost
             Add("gilgam_heart", b => { Ready(); BcJunction.Grant(P(0), "gilgam_heart"); Act(LivingEnemy(), P(0), AttackAbility(), AttackCmd); gil = Gil(); }, b =>
             {
@@ -305,7 +333,7 @@ namespace BeyondChaos.PR
         static int gil, maxWas, kept, count0;
         static (int Offers, int Rolls, int Ready, int Effect) counter0;
 
-        static void Stock(string item, int n = 2)
+        internal static void Stock(string item, int n = 2)
         {
             int c = BcJunctionTriggers.Item(item);
             if (c > 0) new Last.Management.OwnedItemClient().AddOwnedItem(c, n);

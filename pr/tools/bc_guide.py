@@ -28,7 +28,8 @@ GUIDE_SCRIPT = "sc_bc_guide"
 GUIDE_GROUP, GUIDE_FOLDER, GUIDE_SUB = "map_20010", "Map_20010", "Map_20010"   # sc_e_0001_5's map (game map 3)
 GUIDE_REL = f"{GUIDE_GROUP}/Assets/GameAssets/Serial/Res/Map/{GUIDE_FOLDER}/{GUIDE_SUB}/{GUIDE_SCRIPT}.json"
 # the same script in another map's list (bc_events: worringtriad starts in the World of Ruin, game map 2)
-GUIDE_COPIES = [f"map_10020/Assets/GameAssets/Serial/Res/Map/Map_10020/Map_10020/{GUIDE_SCRIPT}.json"]
+GUIDE_COPIES = [f"map_10020/Assets/GameAssets/Serial/Res/Map/Map_10020/Map_10020/{GUIDE_SCRIPT}.json",
+                f"map_20390/Assets/GameAssets/Serial/Res/Map/Map_20390/Map_20390/{GUIDE_SCRIPT}_deck.json"]   # the caves' start
 GUIDE_KEY = "BC_GUIDE_{:02d}"     # its lines, in the seed's system_en (the game looks every message key up in one table)
 WINDOW = 200                      # characters a message page holds (the game's own lessons run to 250, wrapped)
 ROOM, SHORT = 250, 60             # ... at most, and a last page short enough to join the one before
@@ -290,6 +291,37 @@ def build(flag_string, info, flags_json, names, rates, replaced, mode_label="Nor
     return [{"title": t, "lines": lines} for t, lines in pages]
 
 
+def renamed(msg, vmsg):
+    """{character 1..14: (usual name, this seed's)}, those it renames (MSG_CHAR_NAME_nn, the porter's character_names)."""
+    out = {}
+    for i in range(1, 15):
+        k = f"MSG_CHAR_NAME_{i:02d}"
+        if k in vmsg and k in msg and msg[k].strip() != vmsg[k].strip():
+            out[i] = (vmsg[k].strip(), re.sub(r"<[^>]+>", "", msg[k]).strip())
+    return out
+
+
+MOG = 11
+
+
+def original_names(out, log=print):
+    """Who a renamed character is, on every menu that shows them (Myself086's PATCH_ORIGINAL_NAME: the SNES's party and
+    lineup screens write "TERRA" by Terra's new name): the PR writes a class over the name there ("Magitek Elite"), and in
+    a seed that renames them it is their usual name. Mog keeps "Moogle", which says as much and is his ten friends' too.
+    Returns {character: usual name}, all of them (the party gear page writes them beside the new ones)."""
+    import seed_live as L
+    import prdata as P
+    import bc_commands
+    _, msg = bc_commands._messages(out)
+    who = {i: usual for i, (usual, _) in renamed(msg, P.messages("system", "en")).items()}
+    if who:
+        with open(os.path.join(out, *L.MESSAGE_PATH.split("/"), "system_en.txt"), "a", encoding="utf-8", newline="") as f:
+            for i in sorted(who.keys() - {MOG}):
+                f.write(f"MSG_JOB_NAME_{i:02d}\t{who[i]}\r\n")
+    log(f"bc names: {len(who)} characters' usual names over their new ones")
+    return who
+
+
 def for_seed(out, flag_string, info, flags_json_path, log=print):
     """From a packed seed folder (its tables: ability names, random groups, the replaced commands)."""
     import json
@@ -311,11 +343,8 @@ def for_seed(out, flag_string, info, flags_json_path, log=print):
     replaced = {cid: re.sub(r"<[^>]+>", "", vmsg.get(vcmd.rows[cid]["mes_id_name"], "")).strip()
                 for cid in vcmd.rows if str(cid) in (info.get("commands") or {})}
     flags_json = json.load(open(flags_json_path, encoding="utf-8")) if os.path.exists(flags_json_path) else {}
-    # the characters' names in this seed (MSG_CHAR_NAME_01..14, set by the porter's character_names)
     info = dict(info)
-    info["character_names"] = {vmsg[k]: re.sub(r"<[^>]+>", "", msg[k]).strip()
-                               for k in (f"MSG_CHAR_NAME_{i:02d}" for i in range(1, 15))
-                               if k in vmsg and k in msg and msg[k].strip() != vmsg[k].strip()}
+    info["character_names"] = {usual: new for usual, new in renamed(msg, vmsg).values()}
     pages = build(flag_string, info, flags_json, names, rates, replaced, info.get("mode_label", "Normal"))
     pages += junction_pages(out)
     pages += bingo_pages(out)
@@ -325,22 +354,18 @@ def for_seed(out, flag_string, info, flags_json_path, log=print):
 
 def bingo_pages(out):
     """bingoboingo's cards (bc_seed writes them as bingo_<n>.txt in the seed folder, from BC's run): a page in the
-    game saying where they are, and each card itself on the Beyond Chaos screen (a 5x5 grid is too wide for the
-    game's text box)."""
+    game saying where they are (a grid is too wide for the game's text box); the seed's contents have them, a row of
+    the card an entry (tools/bc_contents.py)."""
     import glob
     cards = sorted(glob.glob(os.path.join(out, "bingo_*.txt")))
     if not cards:
         return []
     names = [os.path.basename(c) for c in cards]
     pages = [{"title": "Beyond Chaos Bingo",
-              "lines": [f"This seed comes with {len(cards)} bingo card{'s' if len(cards) > 1 else ''}: abilities, items,",
-                        "monsters and spells to use, find or beat, each worth points.",
-                        "The card is on the Beyond Chaos screen (title screen) and in",
-                        f"the seed's folder: {', '.join(names)}."]}]
-    for c in cards:
-        with open(c, encoding="utf-8", errors="replace") as f:
-            lines = [ln.rstrip() for ln in f.read().splitlines()]
-        pages.append({"title": f"Bingo card ({os.path.basename(c)})", "lines": lines, "screen": True})
+              "lines": [f"This seed comes with {len(cards)} bingo card{'s' if len(cards) > 1 else ''}: things to use, find",
+                        "or beat, each worth points. Read them on the Beyond Chaos screen",
+                        "(Everything in this seed, the last pages), or print them from the seed's folder:",
+                        f"{names[0]}{f' to {names[-1]}' if len(names) > 1 else ''}."]}]
     return pages
 
 
