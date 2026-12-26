@@ -216,7 +216,8 @@ namespace BeyondChaos.PR
 
         // a character joins as the game's join calls do (JoinTina = JoinCharacter(1, -1, 1, true, false, false)), then is
         // raised to `level` as the PR's own CorrectLevel raises a joiner (BNW's JoinLevels.Raise: the level's total exp, the
-        // stat-up provider, the owned-character client); BC sets levels with the SNES's char_props averaging
+        // stat-up provider, the owned-character client); BC sets levels with the SNES's char_props averaging, which ends with
+        // full HP and MP at the new level (C0/A13A-A155). The provider raises the maximums only.
         internal static void Join(int status, int level)
         {
             var udm = UserDataManager.Instance();
@@ -235,10 +236,17 @@ namespace BeyondChaos.PR
                     var current = StatusUpProviderInstanceManager.Instance()?.GetCurrentProvider();
                     var provider = current?.TryCast<global::Last.Systems.StatusUpProvider>();
                     var result = provider != null ? provider.Execution(owned, DateTime.Now.Millisecond, null) : current?.Execution(owned, DateTime.Now.Millisecond, null);
-                    if (result != null) new OwnedCharacterClient().SetOwnedCharacter(result);
+                    if (result != null) owned = result;
                 }
             }
-            Note($"join {status}: level {before} -> {level} (BC's)");
+            var p = owned?.Parameter;
+            if (p != null)
+            {
+                p.CurrentHP = p.ConfirmedMaxHp();
+                p.CurrentMP = p.ConfirmedMaxMp();
+                new OwnedCharacterClient().SetOwnedCharacter(owned);
+            }
+            Note($"join {status}: level {before} -> {level} (BC's), HP {p?.CurrentHP} MP {p?.CurrentMP}");
         }
 
         // h (BC: C3/AA25, the final battle's order menu closes on its first frame with the 12 slots shuffled): the PR's
