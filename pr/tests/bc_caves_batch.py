@@ -3,8 +3,9 @@ stops and the end of a racecave and a speedcave seed.
 
   pr/.venv/Scripts/python tests/bc_caves_batch.py OUT.json SEED_DIR...      SEED_DIR: seeds tools/bc_seed.py made with
                                                                             --mode racecave, speedcave or ancientcave
-Each seed is a run: the batch makes it in the game, starts New Game, takes the wheel, walks a party door by door from the
-first room to the last, has each kind of person in a rest stop do what he does, lets the runaway go and plays the end.
+Each seed is five short runs, so the machine's other lanes get their turns: the start (New Game, the wheel, a Warp out), a
+party's way door by door from the first room to the last, a rest stop with each kind of person in it, the fights (against
+the clock, in a copied room with the one who may run away after it, a chest), and the end. Each run makes the seed first.
 Cells, scripts and characters come from the seed's files, so make the batch again when a cave changes.
 """
 import json
@@ -17,12 +18,13 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "tools")]
 import kitpath  # noqa: E402,F401
 import prdata as P  # noqa: E402
 import room_clones as RC  # noqa: E402
-from bc_tower_batch import FAIL, FIRST_ROOM, LAST_ROOM, STARTS, STEP, Walk, onto, there  # noqa: E402
+from bc_tower_batch import FAIL, FIRST_ROOM, LAST_ROOM, PUZZLES, STARTS, STEP, Walk, onto, there  # noqa: E402
 from prkit import room_walk as W  # noqa: E402
 
 NAME = "bc-caves"
 DECK, SUMMIT = 268, 571
 RICH = 300000
+WON = " every 0.8 repeat press action"      # `there` after a fight: through the victory screen
 # what a person's script does, by a word only it has; the first that fits
 KINDS = [("save", "KIT:save_here"), ("shop", "KIT:shop"), ("friend", "BC:ally"), ("inn", "RecoveryHP"), ("parties", "KIT:party_menu"),
          ("coliseum", "コロシアム開始"), ("unequip", "全員の装備を外す"), ("rename", "名前入力"), ("fight", "SetTimer"), ("esper", "GetItem")]
@@ -57,7 +59,7 @@ class Cave(Walk):
             area = self.on_foot(room, (n, *W.cells(o)[0]))
             for (a, b), key in STEP.items():
                 if (n, at[0] + a, at[1] + b) in area:
-                    return p["object_id"], (at[0] + a, at[1] + b, key)
+                    return p["object_id"], (*room.in_game(at[0] + a, at[1] + b), key)
         raise ValueError(f"nobody can walk up to {at} in room {m}")
 
     def step_away(self, m, point):
@@ -75,12 +77,29 @@ class Cave(Walk):
         return "|".join(map(str, self.monsters([party])))
 
 
-def run(seed_dir):
+def strolls(c, m):
+    """Whether a room has the free cells for a walk back and forth."""
+    try:
+        return bool(c.stroll(m))
+    except SystemExit:
+        return False
+
+
+def runs(seed_dir):
     c = Cave(seed_dir)
     part, out, race = c.part, [], c.mode == "racecave"
     levels, starters = part["levels"], part["starters"]
     contents = P.Table("content")
     seed, flags = c.seed["seed"], c.seed["flags"]
+    parts = {}
+
+    def begin(name):
+        """The requests from here on are a run of their own."""
+        nonlocal out
+        out = parts[name] = []
+        request(f"{name}-make", "the seed is made and put in, its rooms with it",
+                ["boot", f"until seed {seed} made in 400 check bcevgen {seed} mode={c.mode} {flags}", "bccheck", "encounters cancel on"],
+                [f"seed {seed} made in", "cancel True"])
 
     def request(rid, about, steps, passes, fail=FAIL):
         out.append({"id": f"{NAME}-{c.mode}-{rid}", "from": about, "keep_going": True, "steps": steps, "pass": passes, "fail": fail})
@@ -88,12 +107,12 @@ def run(seed_dir):
     def here(who):
         return rf"here \[[^\]]*\b{who}:Lv{levels[str(who)]}:"
 
-    request("make", "the seed is made and put in, its rooms with it",
-            ["boot", f"until seed {seed} made in 400 check bcevgen {seed} mode={c.mode} {flags}", "bccheck", "encounters cancel on"],
-            [f"seed {seed} made in", "cancel True"])
+    # what a run needs of New Game: the cave's own start, up to the first moment on the deck
+    fresh = ["totitle", "newgamego", "skipmsg on", there(DECK, 180), "freefield"]
+    begin("start")
     owned = " ".join(map(str, sorted(starters)))
     request("start", "New Game: the Falcon's deck, the pilot alone, BC's starters at BC's levels, three espers, nothing else",
-            ["totitle", "newgamego", "skipmsg on", there(DECK, 180), "freefield", "sleep 2", "bcev", "bccave", "bcskills",
+            fresh + ["sleep 2", "bcev", "bccave", "bcskills",
              f"shot {NAME}-{c.mode}-deck.png 1280"],
             [rf"map {DECK} cell \(?\d+,\d+\)?; party {part['pilot']}:Lv{levels[str(part['pilot'])]}; owned \[{owned}\]",
              rf"cave: parties {part['pilot']} \|  \| , party 1 walks"] + [here(w) for w in starters])
@@ -109,19 +128,29 @@ def run(seed_dir):
              f"shot {NAME}-{c.mode}-first.png 1280"],
             ["party menu open; parties " + (r" \| ".join(map(str, lead)) if race else r"\d+"), "party menu closed",
              f"scene field; map {FIRST_ROOM};", f"cave: parties {parties}, party 1 walks"])
-    # a party's whole way, door by door
+    request("leave", "a Warp out of the tower: the deck again, the pilot at the wheel",
+            [f"warp {FIRST_ROOM}", there(FIRST_ROOM), "script sc_reset_rubble_tower", there(DECK, 60), "bccave"],
+            [f"scene field; map {DECK};", rf"cave: parties {part['pilot']} \|  \| , party 1 walks"])
+
+    # --- a party's whole way, door by door; each door starts at its room's own entrance, so that one that fails doesn't
+    # take the ones after it along
+    begin("route")
     start = min((s for s in STARTS if c.route(s, LAST_ROOM)), key=lambda s: len(c.route(s, LAST_ROOM)))
     route, seen = c.route(start, LAST_ROOM), set()
     point, _ = c.entry(FIRST_ROOM, start[1])
-    steps = [f"warp {FIRST_ROOM} {point}", there(FIRST_ROOM), f"fieldcell {start[2]} {start[3]}"]
-    for n, (_, hops, to) in enumerate(route):
-        steps += onto(hops) + [there(to)]
+    steps = fresh + [f"warp {FIRST_ROOM} {point}", there(FIRST_ROOM), "fieldcell {} {}".format(*c.world.room(FIRST_ROOM).in_game(*start[2:]))]
+    for n, (room, hops, to, _) in enumerate(route):
+        steps += [f"story flags {PUZZLES[room]}"] if room in PUZZLES else []
+        steps += [f"warp {room} {route[n - 1][3]}", there(room)] if n else []
+        steps += onto(hops) + [there(to), "bcev"]
         if to in c.made and to not in seen and n % 4 == 0:
             seen.add(to)
             steps += ["sleep 1", f"shot {NAME}-{c.mode}-{to}.png 960"]
-    request("route", f"a party's way through {len(route)} doors to the last room", steps, [f"scene field; map {to};" for _, _, to in route])
+    request("route", f"a party's way through {len(route)} doors to the last room", steps, [f"scene field; map {to};" for _, _, to, _ in route])
 
     # --- a rest stop: each of its people
+    begin("stops")
+    three = [f"storyparties 1 {spec}"]
     def visit(kind, about, steps, passes, pick=lambda people: people[0], more=()):
         if kind not in c.people:
             return
@@ -131,7 +160,13 @@ def run(seed_dir):
                 [f"warp {m} {point}", there(m), "bccave"] + [s.format(m=m, script=script) for s in steps(ops, p)],
                 [x.format(m=m, price=c.price(ops)) for x in passes(ops, p)])
 
-    request("rich", "gil for the rest stops", [f"bcgil {RICH}", "bcskipnaming on", "kitshops off"], [f"gil {RICH}\\D"])
+    request("rich", "gil for the rest stops", fresh + three + [f"bcgil {RICH}", "bcskipnaming on", "kitshops off"], [f"gil {RICH}\\D"])
+    if race:
+        request("rows", "the menu's Formation: a pick changes the row at once, and nobody changes places",
+                ["kitrows", "press menu", "sleep 2", "press down 6", "press down 6", "press down 6", "press down 6", f"shot {NAME}-{c.mode}-menu.png 1280",
+                 "press action 6", "sleep 1", "press action 6", "sleep 1", "press down 6", "press action 6", "sleep 1", f"shot {NAME}-{c.mode}-rows.png 1280",
+                 "press cancel 6", "sleep 1", "press cancel 6", "sleep 1", "kitrows"],
+                [r"(?s)rows only True; party \[(\d+):(\w+) (\d+):(\w+)[^\]]*\].*rows only True; party \[\1:(?!\2)\w+ \3:(?!\4)\w+"])
     m = c.people["inn"][0][0]
     esper = next(x for x in c.people["esper"] if x[0] == m)
     point, spot = c.up_to(m, esper[3]["at"])
@@ -166,14 +201,24 @@ def run(seed_dir):
           lambda o, p: [rf"cave: parties {teams[0][0]},{teams[0][1]},{ally(o)[0]} \|", rf"here \[[^\]]*\b{ally(o)[0]}:Lv{ally(o)[1]}:",
                         f"ScenarioFlag3:{p['gone'][1]} 1"],
           pick=lambda people: next(x for x in people if ally(x[2])[0] not in starters))
+    if "coliseum" in c.people:
+        m, script, _, _ = c.people["coliseum"][0]
+        request("stop-coliseum", f"room {m}: the arena's words, then its wagers",
+                fresh + [f"warp {m} {c.entry(m)[0]}", there(m), "bcanswer 2", f"script {script}", "sleep 1",
+                 there(m, 60), "bcanswer 0", f"script {script}", "sleep 4", "coliseumstate", f"shot {NAME}-{c.mode}-coliseum.png 1280"],
+                [f"scene field; map {m};"])
+
+    # --- fights
+    begin("fights")
+    out[0]["steps"] += fresh + three + [f"bcgil {RICH}"]
     foes = {x[1]: "|".join(map(str, c.monsters([o["iValues"][0] for k, o in x[2] if k == "Encount"]))) for x in c.people["fight"]}
 
     def seconds(x):
         return next(o["rValues"][0] for k, o in x[2] if k == "SetTimer")
     first, shortest = c.people["fight"][0], min(c.people["fight"], key=seconds)
     visit("fight", "room {m}: a fight against the clock, won",
-          lambda o, p: ["bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60", "sleep 2",
-                        f"shot {NAME}-{c.mode}-soldiers.png 1280", "endfight", there("{m}", 90), "bccave"],
+          lambda o, p: ["bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
+                        "until battle phase Play 60", f"shot {NAME}-{c.mode}-soldiers.png 1280", "endfight", there("{m}", 90) + WON, "bccave"],
           lambda o, p: [f"enemies \\[monster ({foes[first[1]]}) "])
     visit("fight", f"room {{m}}: a fight against the clock, {seconds(shortest):.0f} seconds: the time runs out and the fight ends",
           lambda o, p: ["bckeep on", "bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
@@ -188,16 +233,17 @@ def run(seed_dir):
     # --- a battle in a copied room, and the one who may run away after it
     who, slot = part["runaway"], next(int(n) for n, w in part["cast"].items() if w == part["runaway"])
     rows = c.rows("map")
-    m = next(r["map_id"] for r in c.report["rooms"] if rows[r["map_id"]]["monster_set_id"] not in ("", "0")
-             and r["map_id"] in {to for _, _, to in route})
+    m, (point, x, y, keys) = next((r["map_id"], c.stroll(r["map_id"])) for r in c.report["rooms"]
+                                  if rows[r["map_id"]]["monster_set_id"] not in ("", "0") and r["map_id"] in {to for _, _, to, _ in route}
+                                  and strolls(c, r["map_id"]))
     sets = c.rows("monster_set")[int(rows[m]["monster_set_id"])]
     pack = "|".join(map(str, c.monsters([int(v) for k, v in sets.items() if k[-1].isdigit() and k != "id" and int(v)])))
-    fight = ["encounters cancel off next on", "pace left right 24 20", "until scene battle 40", "until enemies \\[monster 60", "endfight",
-             "sleep 3", there(m, 90) + " repeat press action", "encounters cancel on next off", "bccave"]
+    fight = [f"fieldcell {x} {y}", "encounters cancel off next on", f"pace {keys} 24 30", "until scene battle 40", "until enemies \\[monster 60",
+             "until battle phase Play 60", "endfight", there(m, 90) + WON, "encounters cancel on next off", "bccave"]
     others = [w for w in starters if w != who][:3]
     request("runaway", f"a battle in copied room {m} with BC's formations; after it {who} runs away (twice: never after a back attack) "
             "and waits in the rest stops again",
-            [f"story flags ScenarioFlag3:{96 + slot}=1", f"storyparties 1 {who},{others[0]} {others[1]} {others[2]}", f"warp {m} {c.entry(m)[0]}", there(m),
+            [f"story flags ScenarioFlag3:{96 + slot}=1", f"storyparties 1 {who},{others[0]} {others[1]} {others[2]}", f"warp {m} {point}", there(m),
              "bccave draw 0"] + fight + fight + ["bccave draw -1", f"eventstate ScenarioFlag3:{96 + slot}", "log"],
             [f"enemies \\[monster ({pack}) ", rf"cave: {who} ran away", rf"cave: parties {others[0]} \|", rf"ScenarioFlag3:{96 + slot} 0"])
 
@@ -215,11 +261,10 @@ def run(seed_dir):
                     [there(m), f"eventstate {item}", f"warp {m} {point}", there(m), "sleep 1", f"shot {NAME}-{c.mode}-chest.png 960"],
                     [f"{item}\\D+[1-9]"])
             break
-    request("leave", "a Warp out of the tower: the deck again, the pilot at the wheel",
-            [f"warp {FIRST_ROOM}", there(FIRST_ROOM), "script sc_reset_rubble_tower", there(DECK, 60), "bccave"],
-            [f"scene field; map {DECK};", rf"cave: parties {part['pilot']} \|  \| , party 1 walks"])
 
     # --- the end
+    begin("end")
+    out[0]["steps"] += fresh
     enter = [f"storyparties 1 {spec}", f"warp {SUMMIT}", there(SUMMIT), "bckeep on", "bcanswer 0 0 0", "script sc_e_1002_1",
              "until party menu open 90 check partymenu", "sleep 2", f"shot {NAME}-{c.mode}-last.png 1280"]
     if race:
@@ -236,22 +281,16 @@ def run(seed_dir):
         request("end", "past the last room: nobody says a word, the lineup, and Kefka",
                 enter + ["partymenu close", "until scene battle 120", "until enemies \\[monster 90", "sleep 2",
                          f"shot {NAME}-{c.mode}-kefka.png 1280", "bckeep off"], ["party menu open", "enemies \\[monster "])
-    if "coliseum" in c.people:
-        m, script, _, _ = c.people["coliseum"][0]
-        request("stop-coliseum", f"room {m}: the arena's words, then its wagers",
-                ["totitle", "newgamego", "skipmsg on", there(DECK, 180), f"warp {m} {c.entry(m)[0]}", there(m), "bcanswer 2", f"script {script}", "sleep 1",
-                 there(m, 60), "bcanswer 0", f"script {script}", "sleep 4", "coliseumstate", f"shot {NAME}-{c.mode}-coliseum.png 1280"],
-                [f"scene field; map {m};"])
     request("undo", "no seed: the copied rooms go, New Game is the game's again",
             ["totitle", "bcapply none", "bccheck", "boot", f"warp {FIRST_ROOM}", there(FIRST_ROOM), "bccave"], ["cave: none"])
-    return {"name": f"{NAME}-{c.mode}", "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 40, "requests": out}, \
-        f"{c.mode} {seed} ({flags})"
+    return [{"name": f"{NAME}-{c.mode}-{n}", "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 15, "requests": r}
+            for n, r in parts.items()], f"{c.mode} {seed} ({flags})"
 
 
 def batch(dirs):
-    runs, about = zip(*[run(d) for d in dirs])
+    made, about = zip(*[runs(d) for d in dirs])
     return {"name": NAME, "mod": "bc", "about": f"Beyond Chaos's cave modes, seeds {'; '.join(about)}: made by the mod's pr/tests/bc_caves_batch.py",
-            "runs": list(runs)}
+            "runs": [r for some in made for r in some]}
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@ namespace BeyondChaos.PR
             FieldShops.Enable(h, () => On);
             FieldSaves.Enable(h, () => On);
             FieldParty.EnableMenu(h, () => On);
+            RowMenu.Enable(h, () => Data?.TryGetProperty("leaders", out _) == true);     // racecave (BC: C3/2473, C3/24B7)
             // who comes by a call of ours comes at our level; whoever comes otherwise keeps his
             SnesRecruitLevels.Apply(h, join => !On ? null : join.CharacterId == coming.Status ? coming.Level : 0);
         }

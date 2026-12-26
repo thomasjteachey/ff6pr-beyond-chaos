@@ -32,8 +32,8 @@ HIDDEN_CATEGORIES = {"cave"}       # set by the cave modes themselves
 # the modes the seed screen lets a player pick (the others show as "not yet in this port"): a mode joins once an
 # in-game run shows its seed starts and its end triggers. katn and dragonhunt (bc_events.py katn/dragonhunt/race_end):
 # build/batches/bc-race-3 2026-11-26, New Game -> the real fight (Kefka at Narshe, the 8th dragon) -> the race's end
-# -> the title.
-PORTED_MODES = {"normal", "katn", "dragonhunt"}
+# -> the title. The caves (bc_caves.py, bc_cave_story.py): build/batches/bc-caves, tests/bc_caves_batch.py.
+PORTED_MODES = {"normal", "katn", "dragonhunt", "ancientcave", "speedcave", "racecave"}
 
 # Labels in plain words and the Pixel Remaster's vocabulary (BC's descriptions are all-caps program
 # names such as "CHANGE SWDTECH SPEED MODE"); BC's code stays beside them on the screen

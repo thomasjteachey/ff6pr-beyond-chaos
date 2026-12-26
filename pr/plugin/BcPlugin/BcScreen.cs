@@ -5,9 +5,9 @@ using PrKit.Seeds;
 namespace BeyondChaos.PR
 {
     // The Beyond Chaos screen: the kit's options screen with BC's own rules. Seeds are numbers (BC keeps
-    // the last 10 digits), a seed has a mode (Normal first; the cave modes later), and the mode decides
-    // which flags may be on (BC's Mode.forced_flags / prohibited_flags). Every flag, ported or not, goes
-    // to BC's own randomizer, so a seed is the one BC's exe makes from the same seed, mode and flags.
+    // the last 10 digits), a seed has a mode, and the mode decides which flags may be on (BC's
+    // Mode.forced_flags / prohibited_flags). Every flag, ported or not, goes to BC's own randomizer,
+    // so a seed is the one BC's exe makes from the same seed, mode and flags.
     sealed class BcScreen : SeedScreen
     {
         public BcScreen()
