@@ -306,12 +306,19 @@ namespace BeyondChaos.PR
         }
 
         // tests (harness bcanswer): a script's menus answered from a queue, at once (nothing queued: the game's own menu)
+        // The game's command ends by closing the question's window and letting the field move again, unless another line
+        // follows (Select, RVA 0xB63E60): without that the script never ends and every menu after it stays shut.
         static readonly Queue<int> Answers = new Queue<int>();
         internal static readonly List<string> Selects = new List<string>();
 
         public static bool Select_Prefix(MainCore mc, ref int __result)
         {
             if (Answers.Count == 0) return true;
+            try
+            {
+                if (mc != null && mc.GetNextMnemonic() != "Msg" && (__result = global::Last.Interpreter.Instructions.Message.MsgClose(mc)) != 0) return false;
+            }
+            catch (Exception e) { Hooks.WarnOnce("bc-answer", e); }
             int a = Answers.Dequeue();
             DataStorage.Instance?.SetMessageSelection(a);
             try { Selects.Add(string.Join("/", (mc?.op?.sValues ?? new string[0]).Where(v => !string.IsNullOrEmpty(v))) + $" -> {a}"); } catch (Exception) { }
