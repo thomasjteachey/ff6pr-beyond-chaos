@@ -5,8 +5,9 @@
 The batch makes the same seed in the game, starts inside the tower (`warp`), and goes door by door along the shortest
 way of each party that has one: the party is put on the cell before a door (`fieldcell`), takes the one step onto it,
 and must stand in the room that BC's layout says. The next door starts with a `warp` to the same entrance, so a door
-that fails doesn't take the ones after it along. Then a battle in a copied room, the hidden room's chest, a monster
-box, Narshe's guard, and the game's own tower back without a seed. The cells come from the seed's files, so make the
+that fails doesn't take the ones after it along. Then the Fanatics' Tower from its first floor to the top, a treasure
+room of a floor BC adds, a battle in a copied room, the hidden room's chest, a monster box, Narshe's guard, and the
+game's own tower back without a seed. The cells come from the seed's files, so make the
 batch again when a layout changes.
 """
 import collections
@@ -23,18 +24,21 @@ from prkit import room_walk as W  # noqa: E402
 
 MASTER = "master/Assets/GameAssets/Serial/Data/Master"
 TOWER = ("Map_30870", "Map_30871")
+FANATICS = ("Map_3072", "Map_3073", "Map_3074")     # the Fanatics' Tower's floors and their treasure rooms
+FLOOR, TOP = 480, 486                               # its first floor and the room on top
 STARTS = [(542, 1, 14, 17), (542, 1, 41, 18), (542, 1, 56, 22)]     # where the airship sets the three parties down
 LAST_ROOM, FIRST_ROOM = 570, 542
 PUZZLES = {549: "ScenarioFlag2:227=1"}      # a room of the game's whose door opens when its own puzzle is solved: solved
 STEP = {(0, 1): "up", (0, -1): "down", (1, 0): "left", (-1, 0): "right"}   # from a cell beside: the key towards it
 FAIL = "Exception|\\[Error|error:"
+HURT, WELL = "HP (\\d+)/(?!\\1 )", "fixture: party (?!.*HP (\\d+)/(?!\\1 ))"      # `fixture`: someone short of full HP, nobody
 
 
 class Walk:
     def __init__(self, seed_dir):
         with open(os.path.join(seed_dir, "bc_tower.json"), encoding="utf-8") as f:
             self.report = json.load(f)
-        self.world = RC.world(os.path.join(seed_dir, "files"), self.report["rooms"], within=lambda n: n.startswith(TOWER))
+        self.world = RC.world(os.path.join(seed_dir, "files"), self.report["rooms"], within=lambda n: n.startswith(TOWER + FANATICS))
         self.made = {r["map_id"]: r for r in self.report["rooms"]}
         self.seed_dir = seed_dir
 
@@ -177,6 +181,28 @@ def batch(seed_dir):
         steps += ["story undo"] if any(room in PUZZLES for room, *_ in route) else []
         request(f"route-{i}", f"party {i}'s way through {len(route)} doors to the last room, copied rooms on it",
                 steps, [f"scene field; map {to};" for _, _, to, _ in route])
+    added = [m for m in w.made if w.made[m]["name"].startswith(FANATICS)]
+    if added:
+        climb = w.route((FLOOR, *w.world.point(FLOOR, 1)), TOP)
+        steps = [f"warp {FLOOR} 1", there(FLOOR)]
+        for i_door, (_, hops, to, at) in enumerate(climb):
+            steps += onto(hops) + [there(to), "bcev"] + ([f"shot bc-tower-{to}.png 960"] if to in added else [])
+            steps += [f"warp {to} {at}", there(to)] if i_door < len(climb) - 1 else []
+        request("fanatics", f"the Fanatics' Tower: {len(climb)} stairs from the first floor to the top, floors BC adds on the way",
+                steps, [f"scene field; map {to};" for _, _, to, _ in climb])
+        # a floor BC adds -> its treasure room, the chest there, and out by the door (BC lets it lead to another floor)
+        floor, hops, room, at = next((m, hops, p["map_id"], p["point_id"]) for m, _, _, _ in climb if m in added
+                                     for hops, _, p in w.ways(m, w.world.point(m, 1)).values() if p.get("map_id") in added
+                                     and p["map_id"] not in [c[0] for c in climb])
+        inside = w.ways(room, w.world.point(room, at)).values()
+        chest, prize = next((hops, p) for hops, _, p in inside if p["object_type"] == RC.CHEST)
+        out_by, away = next((hops, p["map_id"]) for hops, _, p in inside if p["object_type"] == W.GOTO_MAP)
+        item = f"item:{prize['content_id']}"
+        request("fanatics-room", f"a treasure room on a floor BC adds: its chest, and its door to map {away}",
+                [f"warp {floor} 1", there(floor)] + onto(hops) + [there(room), f"eventstate {item}"] +
+                onto(chest, ["press {} 4", "press action", "sleep 2", "press action"]) +
+                [there(room), "sleep 1", f"eventstate {item}", f"shot bc-tower-{room}.png 960"] + onto(out_by) + [there(away), "bcev"],
+                [f"{item}\\D+[1-9]", f"scene field; map {away};"])
     party = {int(m): {int(f): p for f, p in b.items()} for m, b in w.report["parties"].items() if b}
     rows = w.rows("map")
     m = next(iter(sorted(clones)))
@@ -207,8 +233,11 @@ def batch(seed_dir):
             request(rid, about, to + onto(steps, ["press {} 4", "press action"]) +
                     ["until scene battle 40 repeat press action", "until enemies \\[monster 60", "until battle phase Play 60", "endfight", there(room, 90) + " every 0.8 repeat press action"],
                     [f"enemies \\[monster ({foes}) "])
+    # he asks first (0: yes); a few levels leave the party's HP short of its new maximum
     request("narshe", "the school's guard is the healer: the party gets its HP back",
-            ["warp 3", there(3), "until busy False 60 check bcev", "script sc_e_0019", there(3, 60)], ["script sc_e_0019 started"])
+            ["warp 3", there(3), "until busy False 60 check bcev", "fixture level party 30", f"until {HURT} 5 check fixture",
+             "bcanswer 0", "script sc_e_0019", there(3, 60), "bcselects", f"until {WELL} 5 check fixture"],
+            ["script sc_e_0019 started", "menus: [^;]+; left 0", WELL])
     request("undo", "no seed: the copied rooms go, the tower is the game's again",
             ["totitle", "bcapply none", "bccheck", "boot", *seen, f"shot bc-tower-{FIRST_ROOM}-undone.png 960", "bccheck"], ["scene field; map 542;"])
     name = "bc-tower"

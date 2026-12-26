@@ -207,7 +207,7 @@ def batch(seed, output=None):
             ["story join 1 2 4 5", "story flags ScenarioFlag1:28=1",              # he has his name, so the scene doesn't ask for it
              f"warp {ids[FATHERS_HOUSE]}", there(ids[FATHERS_HOUSE]), "bcanswer 0",
              "until script sc_e_0097 20 every 2 repeat script sc_e_0097", there("\\d+", 90), "bcselects",
-             "eventstate", "story undo"], [r"menus: \S", r"party( \d+){4};"], FAIL + r"|party( \d+){5}")
+             "eventstate", "story undo"], [r"menus: [^;]*-> 0;", r"party( \d+){4};"], FAIL + r"|party( \d+){5}")
     key, pr, tests = picked["plain"][0]
     _, (point, x, y, step), (to, _), _ = tests[0]
     r = next(r for r in d.check.moved.rooms_with(d.sources[key]) if r["pr"] == pr)
