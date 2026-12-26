@@ -26,6 +26,8 @@ sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401  (the modding kit's tools, when it's this repository's kit/ submodule)
 import prdata as P  # noqa: E402
 import pr_script as S  # noqa: E402
+import snes_rooms as R  # noqa: E402
+from prkit import room_walk  # noqa: E402
 from pr_scene_cut import cut as condense, SHOW  # noqa: E402,F401  (the kit's scene cut: notawaiter)
 
 EQ = "＝"
@@ -1905,9 +1907,9 @@ def namingway(ctx):
     for name, (group, folder, sub, (x, y), sid) in sorted(NAMERS.items()):
         ctx.set_script(name, namer_script(name, ask, yes, no))
         doc = ctx.map_file(MAP_REL.format(group=group, folder=folder, sub=sub, file="entity_default.json"))
-        layer = next(l for l in doc["layers"] if l.get("type") == "objectgroup") if any(
-            l.get("type") == "objectgroup" for l in doc["layers"]) else next(
-            sl for l in doc["layers"] for sl in l.get("layers", []) if sl.get("type") == "objectgroup")
+        # the level the party walks on (its doors'): a person on another one is seen, but nobody can talk to them
+        level = R.object_layer(os.path.join(P.VANILLA, *MAP_REL.format(group=group, folder=folder, sub=sub, file="").split("/")))
+        layer = next(l for l in room_walk.object_layers(doc) if l.get("name") == level)
         objs = list(_objects(doc))
         npc = copy.deepcopy(tpl)
         npc["id"] = max([o["id"] for _, o, _ in objs] or [0]) + 1

@@ -594,8 +594,10 @@ class Flags(unittest.TestCase):
             for name, (group, folder, sub, (x, y), sid) in B.NAMERS.items():
                 self.assertEqual(rows[sid]["script_name"], name)
                 doc = seed.file(B.MAP_REL.format(group=group, folder=folder, sub=sub, file="entity_default.json"))
-                npcs = [o for _, o, pr in B._objects(doc) if pr.get("script_id") == sid]
+                npcs = [(lay["name"], o) for lay, o, pr in B._objects(doc) if pr.get("script_id") == sid]
                 self.assertEqual(len(npcs), 1, sub)
+                doors = {lay["name"] for lay, o, _ in B._objects(doc) if o["name"] == "PointIn"}
+                self.assertEqual(doors, {npcs[0][0]}, "on the level the party walks on")
                 ids = [o["id"] for _, o, _ in B._objects(doc)]
                 self.assertEqual(len(ids), len(set(ids)), "object ids stay unique")
                 sc = seed.file(B.new_rel(name))
