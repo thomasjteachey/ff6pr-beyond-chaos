@@ -29,8 +29,8 @@ FAIL = "Exception|\\[Error|error:"
 
 
 class Walk:
-    def __init__(self, seed_dir):
-        with open(os.path.join(seed_dir, "bc_tower.json"), encoding="utf-8") as f:
+    def __init__(self, seed_dir, report="bc_tower.json"):
+        with open(os.path.join(seed_dir, report), encoding="utf-8") as f:
             self.report = json.load(f)
         self.world = RC.world(os.path.join(seed_dir, "files"), self.report["rooms"], within=lambda n: n.startswith(TOWER))
         self.made = {r["map_id"]: r for r in self.report["rooms"]}
