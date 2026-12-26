@@ -36,7 +36,7 @@ namespace BeyondChaos.PR
         // The check's own strike or spell at `at` can miss (bc-17 on 0.1.0: auto_down's killing attack twice,
         // auto_potion and return_magic once): true when the last of its `tries` test acts on `at` is a recorded miss,
         // so the check acts again (Immortal's rule: only after a miss, never extra acts queued blind).
-        static bool MissedLast(float since, BattleUnitData at, int tries)
+        internal static bool MissedLast(float since, BattleUnitData at, int tries)
         {
             var on = Since(since).Where(l => l.Act.Test).Select(l => On(l, at)).Where(x => x != null && x.Targeted).ToList();
             return on.Count >= tries && on.Count > 0 && on.Last().Missed;
@@ -149,7 +149,7 @@ namespace BeyondChaos.PR
                     ? $"ok: {converted} recovery results hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter} ({hits})"
                     : $"FAILED: {converted} results, HP {t?.HpBefore} -> {t?.HpAfter}, MP {t?.MpBefore} -> {t?.MpAfter} ({hits})";
             });
-            // The same ability's normal full-restore mode bypasses the formula hooks.
+            // The same ability as the game has it: a full restore, by the fixed amount's own calculation.
             Add("reverse_full", b =>
             {
                 Ready();
@@ -162,8 +162,8 @@ namespace BeyondChaos.PR
                 var l = Mine(b, P(0), 765).FirstOrDefault();
                 if (l == null) return null;
                 var t = On(l, P(1));
-                return t != null && l.Act.Calcs.Count == 0 && t.HpAfter < t.HpBefore && t.MpAfter < t.MpBefore
-                    ? $"ok: full recovery hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter}"
+                return t != null && t.HpAfter < t.HpBefore && t.MpAfter < t.MpBefore
+                    ? $"ok: full recovery hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter} ({l.Act.Calcs.Count} calcs)"
                     : $"FAILED: full recovery ({l.Act.Calcs.Count} calcs), HP {t?.HpBefore} -> {t?.HpAfter}, MP {t?.MpBefore} -> {t?.MpAfter}";
             });
             // Astral: a strike hits MP, not HP

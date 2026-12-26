@@ -98,8 +98,24 @@ namespace BeyondChaos.PR
         static void Hold(bool on)
         {
             holding = on;
+            Quiet &= on;
             try { BattlePlugManager.Instance()?.BattleEndJugment?.SetEnabled(!on); }
             catch (Exception e) { Hooks.WarnOnce("bc-selftest-hold", e); }
+        }
+
+        // the tests' clock: the game's own time, so a slow machine gives an act as many frames as a fast one
+        internal static float Now => UnityEngine.Time.time;
+
+        // every gauge held at zero while a check's own acts run: with eight fighters' turns in between, an act came up
+        // to 15 s after it was queued (2026-12-26: 10 checks out of time in one run, others in the next). A check that
+        // needs the fighters' own turns leaves it off
+        internal static bool Quiet;
+
+        static void HoldGauges(BattlePlugManager bm)
+        {
+            var atb = bm.BattleProgress?.TryCast<BattleProgressATB>();
+            if (atb == null) return;
+            foreach (var u in BcJunction.Party().Concat(BcJunction.Enemies())) atb.ChangeATBGaugeByUnitData(u, 0f);
         }
 
         // per frame (BcHarness.Update): the hold kept (another hook may enable the judgment again)
@@ -112,6 +128,7 @@ namespace BeyondChaos.PR
                 if (bm == null || !bm.IsBattle()) { holding = false; return; }
                 var j = bm.BattleEndJugment;
                 if (j != null && j.GetEnabled()) j.SetEnabled(false);
+                if (Quiet) HoldGauges(bm);
             }
             catch (Exception e) { Hooks.WarnOnce("bc-selftest-hold-update", e); }
         }
@@ -171,7 +188,7 @@ namespace BeyondChaos.PR
                     Command = battleActData.Command?.Id ?? 0,
                     Abilities = battleActData.abilityList == null ? Array.Empty<int>() : battleActData.abilityList.ToArray().Where(a => a != null).Select(a => a.Id).ToArray(),
                     Targets = battleActData.TargetUnitDatas == null ? Array.Empty<BattleUnitData>() : battleActData.TargetUnitDatas.ToArray(),
-                    Time = UnityEngine.Time.realtimeSinceStartup,
+                    Time = Now,
                     Copied = battleActData.isCopiedAct, Counter = battleActData.isCounter,
                 });
                 if (Acts.Count > 2000) Acts.RemoveRange(0, 500);
@@ -183,7 +200,7 @@ namespace BeyondChaos.PR
         // reports, ending with "bcselftest done: ..." (the runner: until "bcselftest done" check bcselftest)
         static string SelfTest(string[] a)
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = Now;
             if (a.Length > 0 && a[0] == "start")
             {
                 var bm = BattlePlugManager.Instance();
@@ -217,6 +234,7 @@ namespace BeyondChaos.PR
                     if (ended != null) { Done(t, $"FAILED: the battle ended before it started ({ended})"); continue; }
                     if (t.Start != null && run.Any(o => o != t && o.Began >= 0 && o.Result == null && o.Start != null)) break;
                     t.Began = now;
+                    if (t.Start != null) Quiet = false;
                     try { t.Start?.Invoke(); }
                     catch (Exception e) { Done(t, $"FAILED: start: {e.GetType().Name}: {e.Message}"); Kit.Info($"[bc selftest] {t.Name}: {t.Result}"); continue; }
                 }
@@ -272,6 +290,7 @@ namespace BeyondChaos.PR
                 if (t.Start != null)
                 {
                     string bad = null;
+                    Quiet = false;
                     try { t.Start(); }
                     catch (Exception e) { bad = $"start: {e.GetType().Name}: {e.Message}"; }
                     if (bad != null) { ctx.Check(false, bad); yield break; }

@@ -37,6 +37,14 @@ namespace BeyondChaos.PR
             return null;
         }
 
+        // a spell that gives exactly this status
+        static Ability Giving(ConditionType c)
+        {
+            for (int id = FirstSpell; id <= LastSpell; id++)
+                if (Master.Get<Ability>(id) is { } a && PrKit.Ff6.BattleFunctions.Of(a) is { OnlyHitsAndStatuses: true, Inflicts.Count: 1 } fx && fx.Inflicts.Contains(c)) return a;
+            return null;
+        }
+
         static void Give(BattleUnitData u, ConditionType c) => BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(u, c);
 
         // Boost x Font x Sink on one act: the three keys of a family
@@ -161,14 +169,16 @@ namespace BeyondChaos.PR
             Calcs("brace", 1, b => { Give(P(1), ConditionType.Defend); BcJunction.Grant(P(1), "brace"); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); },
                 (cs, b) => $"{(Fired(cs[0], "brace") && Near(cs[0].Factor, 0.5) ? "ok" : "FAILED")}: {Tags(cs[0])}; {cs[0].Value} -> {cs[0].ValueAfter}",
                 c => Same(c.Target, P(1)) && c.Damaging);
-            // Gunblade: Attack turns into sure criticals now and then; none of the holder's strikes misses while it does
-            Add("gunblade", b => { Ready(); BcJunction.Grant(P(0), "gunblade", "boost_crit"); for (int i = 0; i < 12; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
+            // Gunblade: a strike with a Super Ball in the bag uses it up, is a sure critical, and Hyperdrive follows
+            const int Balls = 2;
+            Add("gunblade", b => { Ready(); Stock("superball", Balls); BcJunction.Grant(P(0), "gunblade", "boost_crit"); for (int i = 0; i < Balls; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
             {
-                if (Mine(b, P(0), AttackAbility()).Count < 12) return null;
-                var cs = BcJunctionDamage.Recent.Where(c => c.Time >= b && Same(c.Attacker, P(0)) && c.Critical).ToList();
-                return cs.Count > 0 && cs.All(c => Fired(c, "boost_crit")) ? $"ok: {cs.Count} of 12 strikes critical, each with Crit Boost: {Tags(cs[0])}"
-                    : $"FAILED: {cs.Count} criticals; {string.Join("; ", cs.Select(Tags))}";
-            }, 75);
+                int drives = Since(b, P(0)).Count(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("hyperdrive"));
+                if (drives < Balls && Now - b < 30) return null;
+                var cs = BcJunctionDamage.Recent.Where(c => c.Time >= b && Same(c.Attacker, P(0)) && c.Command == AttackCmd && c.Critical).ToList();
+                return drives == Balls && cs.Count == Balls && cs.All(c => Fired(c, "boost_crit")) ? $"ok: {cs.Count} of {Balls} strikes critical, each with Crit Boost and a Hyperdrive after it: {Tags(cs[0])}"
+                    : $"FAILED: {cs.Count} criticals of {Balls}, {drives} Hyperdrives; {string.Join("; ", cs.Select(Tags))}";
+            });
         }
 
         static BattleActData Use(string item, BattleUnitData at, string why)
@@ -189,12 +199,28 @@ namespace BeyondChaos.PR
                 var t = On(l, P(1));
                 return t != null && t.HpAfter < t.HpBefore ? $"ok: a Potion hurt: HP {t.HpBefore} -> {t.HpAfter}" : $"FAILED: HP {t?.HpBefore} -> {t?.HpAfter}";
             });
-            // Auto-Remedy: poisoned by a hit's status, the holder takes what cures it
-            Add("auto_remedy", b => { Ready(); Stock("antidote"); Stock("remedy"); BcJunction.Grant(P(1), "auto_remedy"); Give(P(1), ConditionType.Poison); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); }, b =>
+            // Auto-Remedy: an ailment an act gives the holder (the first of these its gear lets through), and the item for it
+            var ailment = ConditionType.Poison;
+            int casts = 0;
+            void Ail()
+            {
+                var p = P(1).BattleUnitDataInfo.Parameter;
+                foreach (var c in new[] { ConditionType.Poison, ConditionType.Blind, ConditionType.Silence })
+                {
+                    if (PrKit.Ff6.StatusChanges.Immune(p, c) || Giving(c) is not { } a) continue;
+                    ailment = c;
+                    casts++;
+                    Cast(LivingEnemy(), P(1), a.Id);
+                    return;
+                }
+                throw new InvalidOperationException("no ailment party member 1 can catch");
+            }
+            Add("auto_remedy", b => { Ready(); Stock("remedy"); BcJunction.Grant(P(1), "auto_remedy"); casts = 0; Ail(); }, b =>
             {
                 var l = Since(b, P(1)).FirstOrDefault(x => x.Act.Command?.Id == BcJunctionFormulas.ItemsCommand);
-                if (l == null) return Now - b < 20 ? null : "FAILED: no item used";
-                return !BcJunction.HasStatus(P(1), ConditionType.Poison) ? "ok: Poison cured with an item" : "FAILED: still poisoned";
+                if (l == null && casts < 5 && Mine(b, LivingEnemy()).Count >= casts && !BcJunction.HasStatus(P(1), ailment)) Ail();     // it missed
+                if (l == null) return Now - b < 30 ? null : $"FAILED: no item used ({casts} casts; {Seen(b, P(1))})";
+                return !BcJunction.HasStatus(P(1), ailment) ? $"ok: {ailment} cured with an item" : $"FAILED: still has {ailment}";
             });
             // Maintenance: Ogre Nix's break chances are off for the holder's strike and back for the next act
             bool during = false;
@@ -242,27 +268,33 @@ namespace BeyondChaos.PR
                 if (n == 0 && Now - b < 30) return null;
                 return n > 0 && Hp(P(0)) > 4000 ? $"ok: {n} ticks, the holder at {Hp(P(0))} HP" : $"FAILED: {n} ticks, HP {Hp(P(0))}";
             });
+            // MP Regen: the holder's Regen ticks give MP
             int gained = 0;
-            Add("mp_regen", b => { Ready(); gained = BcJunctionTicks.MpTicks; SetMp(P(0), 100); BcJunction.Grant(P(0), "mp_regen"); }, b =>
+            Add("mp_regen", b => { Ready(); gained = BcJunctionTicks.MpTicks; SetHp(P(0), 4000); SetMp(P(0), 100); BcJunction.Grant(P(0), "mp_regen"); Give(P(0), ConditionType.Regeneration); }, b =>
             {
                 int n = BcJunctionTicks.MpTicks - gained;
                 if (n == 0 && Now - b < 30) return null;
-                return n > 0 && Mp(P(0)) > 100 ? $"ok: {n} ticks, MP {Mp(P(0))}" : $"FAILED: {n} ticks, MP {Mp(P(0))}";
+                return n > 0 && Mp(P(0)) > 100 && Hp(P(0)) == 4000 ? $"ok: {n} ticks, MP {Mp(P(0))}, HP kept" : $"FAILED: {n} ticks, MP {Mp(P(0))}, HP {Hp(P(0))}";
             });
         }
 
         static void Fallen()
         {
             // Final Ripple: the holder is felled, rises, and its killer falls (a death-proof killer stands)
-            Add("final_ripple", b => { Ready(); BcJunction.Grant(P(1), "final_ripple"); SetHp(P(1), 1); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); }, b =>
+            int ripples = 0, strikes = 0;
+            void Fell() { strikes++; SetHp(P(1), 1); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); }
+            Add("final_ripple", b => { Ready(); ripples = BcJunctionLast.Ripples; strikes = 0; BcJunction.Grant(P(1), "final_ripple"); Fell(); }, b =>
             {
-                if (BcJunctionLast.Ripples == 0 && Now - b < 30) return null;
-                return BcJunctionLast.Ripples > 0 && BcJunction.Alive(P(1)) ? $"ok: {BcJunction.Who(P(1))} got up at {Hp(P(1))} HP" : $"FAILED: {BcJunctionLast.Ripples} ripples, HP {Hp(P(1))}; {Seen(b, P(1))}";
+                int n = BcJunctionLast.Ripples - ripples;
+                if (n == 0 && strikes < 4 && !BcJunctionLast.Standing(P(1)) && MissedLast(b, P(1), strikes)) Fell();
+                if (n == 0 && Now - b < 30) return null;
+                return n > 0 && BcJunction.Alive(P(1)) ? $"ok: {BcJunction.Who(P(1))} got up at {Hp(P(1))} HP" : $"FAILED: {n} ripples, HP {Hp(P(1))}; {Seen(b, P(1))}";
             });
-            // Final Fenix: the fallen holder's Phoenix raises the side
-            Add("final_fenix", b => { Ready(); BcJunction.Grant(P(1), "final_fenix"); SetHp(P(1), 1); Act(LivingEnemy(), P(1), AttackAbility(), AttackCmd); }, b =>
+            // Final Fenix: the holder's Reraise (it starts the battle with it) brings it back, and its Phoenix raises the side
+            Add("final_fenix", b => { Ready(); strikes = 0; BcJunction.Grant(P(1), "final_fenix"); Give(P(1), ConditionType.Reraise); Fell(); }, b =>
             {
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
+                if (!cast && strikes < 4 && BcJunction.HasStatus(P(1), ConditionType.Reraise) && MissedLast(b, P(1), strikes)) Fell();
                 if (!cast && Now - b < 30) return null;
                 return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: no Phoenix; {Seen(b, P(1))}";
             });

@@ -43,7 +43,7 @@ namespace BeyondChaos.PR
             public bool Physical => Kind == Kind.Fight || Kind == Kind.Throw;
             public bool Heal => Kind == Kind.Heal;
             public double Factor = 1;
-            public float Time = UnityEngine.Time.realtimeSinceStartup;
+            public float Time = BcSelfTests.Now;
             public readonly List<string> Fired = new List<string>();
             public int[] ResponsesBefore;                     // the target's responses before the effects (tests, the log)
             public Dictionary<int, int> Responses;            // the effects' element responses for the target (null: none)
