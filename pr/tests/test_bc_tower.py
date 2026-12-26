@@ -59,13 +59,16 @@ def is_tower(name):
 
 
 class Tower:
-    """One seed's tower: BC's recording, its rooms made in a folder, the world to walk."""
+    """One seed's tower: BC's recording, its rooms made in a folder, the world to walk. A cave (test_bc_caves) is one too."""
+
+    RECORDED, PLANNER = "tower", "bc_tower"          # what bc_run's capture calls it, the tool that plans its rooms
 
     def __init__(self, flags, capture, data):
+        import importlib
+
         import ff6snes as S
-        import bc_tower
         import room_clones as RC
-        self.flags, self.capture, self.data = set(flags.split()), capture["tower"], data
+        self.flags, self.capture, self.data = set(flags.split()), capture[self.RECORDED], data
         self.tmp, self.read = tempfile.TemporaryDirectory(), set()
         vanilla, base = S.rom_bytes(P.VANILLA_ROM), os.path.normcase(os.path.abspath(P.VANILLA)) + os.sep
 
@@ -79,7 +82,8 @@ class Tower:
         import port_chests as C
         C.match_flags(C.snes_chests(types.SimpleNamespace(data=vanilla)))
         with mock.patch("builtins.open", opened):
-            self.cloner = bc_tower.plan(capture, data, vanilla, log=lambda m: None)
+            self.cloner = importlib.import_module(self.PLANNER).plan(capture, data, vanilla, log=lambda m: None)
+            self.planned()
             self.files = self.cloner.write(self.tmp.name, {})
         self.world = RC.world(self.tmp.name, self.cloner.report()["rooms"], within=is_tower)
         self.reached, self.broken = [], []
@@ -87,6 +91,9 @@ class Tower:
             reached, broken = self.world.explore([start])
             self.reached.append(reached)
             self.broken += broken
+
+    def planned(self):
+        """What else the rooms need before they are written."""
 
     def places(self, at):
         """[(PR map id, the cells one stands on to be at it, its door objects)] of BC's entrance `at` (map, x, y)."""
@@ -97,12 +104,14 @@ class Tower:
             rooms = [(r.map_id, r.entry) for r in c.of[m]]
         else:
             rooms = [(c.ids[r["pr"]], r) for r in D.index()[m] if r["agree"] or r in D.own_rooms(m)]
-        out = []
+        source, out = c.copies.get(m, m), []
         for map_id, entry in rooms:
             room = self.world.room(map_id)
             cell = (x + entry["dx"], y + entry["dy"])
+            # the door the index has for it (the PR moved a few further than NEAR), else one that was added at the spot
+            its = {o for i, d in entry["doors"].items() if c._at(source, int(i)) == (x, y) for o in d.get("at", ())}
             near = [(n, o) for n, o, p in room.of_type(W.GOTO_MAP)
-                    if min(D._far(cell, k) for k in W.cells(o)) <= D.NEAR]
+                    if o["id"] in its or not its and min(D._far(cell, k) for k in W.cells(o)) <= D.NEAR]
             if near:
                 out.append((map_id, near))
         return out
@@ -122,6 +131,21 @@ class Tower:
                 if area and any(W.touches(area, n, door) for n, door in there[p["map_id"]]):
                     return True
         return False
+
+    def whole_routes(self):
+        """For each of BC's routes, the parties that reach every door it joins."""
+        from prkit import room_walk as W
+        out = []
+        for route in self.capture["routes"]:
+            doors = {d for pair in route["links"] + route["oneways"] for d in pair}
+            out.append({k for k, reached in enumerate(self.reached)
+                        if all(any(W.touches(reached.get(m, ()), n, o) for m, objs in self.places(d) for n, o in objs)
+                               for d in doors)})
+        return out
+
+    def at_the_end(self):
+        """For each party, whether it reaches the last room's switches."""
+        return [SWITCHES <= {c[1:] for c in reached.get(LAST_ROOM, ())} for reached in self.reached]
 
 
 @unittest.skipUnless(READY, "needs the vanilla ROM, Beyond Chaos's source and the game's extract")
@@ -161,18 +185,10 @@ class TowerTest(unittest.TestCase):
     def test_each_party_walks_a_whole_route_to_kefka(self, t):
         """A party for each of BC's routes: it reaches every door the route joins (so every checkpoint of BC's), and
         all three reach the last room's switches."""
-        from prkit import room_walk as W
-        whole = []
-        for route in t.capture["routes"]:
-            doors = {d for pair in route["links"] + route["oneways"] for d in pair}
-            whole.append({k for k, reached in enumerate(t.reached)
-                          if all(any(W.touches(reached.get(m, ()), n, o) for m, objs in t.places(d) for n, o in objs)
-                                 for d in doors)})
+        whole = t.whole_routes()
         self.assertEqual(len(set().union(*whole)), 3, whole)
         self.assertTrue(all(whole), whole)
-        for reached in t.reached:
-            cells = {c[1:] for c in reached.get(LAST_ROOM, ())}
-            self.assertLessEqual(SWITCHES, cells)
+        self.assertEqual(t.at_the_end(), [True] * 3)
 
     def test_everything_that_happens_in_the_tower_still_can(self):
         """The switches, bosses and scenes a party can walk to in the game's own tower, some party still can."""

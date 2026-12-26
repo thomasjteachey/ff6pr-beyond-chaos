@@ -26,23 +26,33 @@ _CAPTURE = {}
 
 def prepare(capture):
     """Before BC runs (bc_run.run's prepare): record what its tower step does, its draws unchanged."""
-    import locationrandomizer as LR
     import randomizer
     import towerrandomizer as TR
     global _CAPTURE
     _CAPTURE = capture
     if getattr(randomizer.randomize_tower, "_bc_tower", False):
         return                     # wrapped by an earlier run in this process: they write to _CAPTURE
-    copy, build = LR.Location.copy, TR.randomize_tower
+    randomize_tower = recorded(TR.randomize_tower, lambda: _CAPTURE, "tower",
+                               lambda args, kw: not (args or kw.get("ancient")))      # a cave's: bc_caves
+    randomize_tower._bc_tower = True
+    randomizer.randomize_tower = randomize_tower
+
+
+def recorded(build, capture, key, when=lambda args, kw: True):
+    """BC's dungeon builder (towerrandomizer.randomize_tower), putting what it did into capture()[key] for the calls `when`
+    is true of: {"copies": {map number: the map it is a copy of}, "own": the maps that are remade under their own number,
+    "groups": {map: the doors one can walk between}, "doors": {map: the doors that lead elsewhere now}, "routes"}."""
+    import locationrandomizer as LR
+    import towerrandomizer as TR
 
     def doors():
         return {loc.locid: {(e.x, e.y): (e.dest & 0x1FF, e.destx, e.desty) for e in reversed(loc.entrances)}
                 for loc in LR.get_locations()}
 
     def randomize_tower(*args, **kw):
-        if args or kw.get("ancient"):          # an ancient cave's own dungeon: not this flag
+        if not when(args, kw):
             return build(*args, **kw)
-        copies, before = [], doors()
+        copy, copies, before = LR.Location.copy, [], doors()
 
         def copied(self, other):
             copies.append((self, other.locid))
@@ -62,17 +72,19 @@ def prepare(capture):
                         of[e.location.locid].append((e.x, e.y))
                     for m, spots in of.items():
                         groups[m].append(spots)
-        # BC's own table of the joined doors, by route (what tests/test_bc_tower.py walks): both ways, and one way
+        # BC's own table of the joined doors, by route (what the tests walk): both ways, and one way
         joined = [{"links": [(at[id(a)], at[id(b)]) for s in route.segments for a, b in s.consolidated_links],
                    "oneways": [(at[id(a)], at[id(b)]) for s in route.segments for a, b in s.oneway_entrances]}
                   for route in routes]
-        _CAPTURE["tower"] = {
-            "copies": {a.locid: b for a, b in copies if a.locid != b}, "groups": dict(groups),
+        # one of the tower's own rooms is copied too, but BC keeps the room itself and gives it the copy's doors
+        there = {loc.locid: loc for loc in LR.get_locations()}
+        capture()[key] = {
+            "copies": {a.locid: b for a, b in copies if a.locid != b},
+            "own": sorted(a.locid for a, b in copies if a.locid == b and there.get(a.locid) is a), "groups": dict(groups),
             "doors": {m: {xy for xy in set(before.get(m, {})) | set(now) if before.get(m, {}).get(xy) != now.get(xy)}
                       for m, now in after.items()}, "routes": joined}
         return routes
-    randomize_tower._bc_tower = True
-    randomizer.randomize_tower = randomize_tower
+    return randomize_tower
 
 
 def game_files():

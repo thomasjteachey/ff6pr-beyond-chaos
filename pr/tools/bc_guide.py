@@ -28,7 +28,8 @@ GUIDE_SCRIPT = "sc_bc_guide"
 GUIDE_GROUP, GUIDE_FOLDER, GUIDE_SUB = "map_20010", "Map_20010", "Map_20010"   # sc_e_0001_5's map (game map 3)
 GUIDE_REL = f"{GUIDE_GROUP}/Assets/GameAssets/Serial/Res/Map/{GUIDE_FOLDER}/{GUIDE_SUB}/{GUIDE_SCRIPT}.json"
 # the same script in another map's list (bc_events: worringtriad starts in the World of Ruin, game map 2)
-GUIDE_COPIES = [f"map_10020/Assets/GameAssets/Serial/Res/Map/Map_10020/Map_10020/{GUIDE_SCRIPT}.json"]
+GUIDE_COPIES = [f"map_10020/Assets/GameAssets/Serial/Res/Map/Map_10020/Map_10020/{GUIDE_SCRIPT}.json",
+                f"map_20390/Assets/GameAssets/Serial/Res/Map/Map_20390/Map_20390/{GUIDE_SCRIPT}_deck.json"]   # the caves' start
 GUIDE_KEY = "BC_GUIDE_{:02d}"     # its lines, in the seed's system_en (the game looks every message key up in one table)
 WINDOW = 200                      # characters a message page holds (the game's own lessons run to 250, wrapped)
 ROOM, SHORT = 250, 60             # ... at most, and a last page short enough to join the one before

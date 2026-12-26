@@ -2205,6 +2205,8 @@ HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,
             "seedinfo": seedinfo}
+import bc_cave_story  # noqa: E402  (the cave modes' start and end: a module of their own)
+bc_cave_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, HANDLERS)
 
 
 def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=print, mode="normal"):
@@ -2218,6 +2220,9 @@ def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=
         steps.append("gau")
     steps += [f"mode:{ctx.mode}"] if f"mode:{ctx.mode}" in HANDLERS else []
     steps.append("seedinfo")
+    if ctx.on("ancientcave"):         # none of the game's story is left to change: BC does none of the rest there either
+        steps = [f"mode:{ctx.mode}"]
+        ctx.data["flags"] = [f for f in ctx.data["flags"] if f == "h"] + [ctx.mode]
     for flag in steps:
         if flag in HANDLERS:
             keep = (copy.deepcopy(ctx.scripts), copy.deepcopy(ctx.files), len(ctx.lines), copy.deepcopy(ctx.tables),

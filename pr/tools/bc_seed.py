@@ -129,8 +129,8 @@ def weapon_animation(rom, slot):
     return bytes(rom.data[at:at + 8]).ljust(8, b"\0")
 
 
-def port_in_process(rom, name, log):
-    """port.py's main in this process, BC's output in memory (ff6snes.MEMORY)."""
+def port_in_process(rom, name, log, cave=False):
+    """port.py's main in this process, BC's output in memory (ff6snes.MEMORY). cave: a seed of one of the cave modes."""
     import contextlib
     cwd = os.getcwd()
     try:
@@ -157,6 +157,9 @@ def port_in_process(rom, name, log):
         # words of BC's own: {} = every Rage described from its abilities), as BC's menus show them
         prof.dance_descriptions = True
         prof.rage_descriptions = lambda: {}
+        if cave:
+            prof.port_exp_table = True   # levels come faster there (bc_caves.py)
+            prof.start_level = 1         # and each of the cast starts at a level of his own (BcCaves.cs raises them)
         with contextlib.redirect_stdout(log):
             port.main(prof)
     except SystemExit as e:
@@ -285,11 +288,12 @@ def main():
         import bc_events       # bc-events: records BC's Zozo clock shuffles as BC makes them (no draws of ours)
         import bc_data         # bc-seeds: records BC's event gifts as BC rerolls them (no draws of ours)
         import bc_tower        # bc-tower: records the rooms and doors of BC's own tower (no draws of ours)
+        import bc_caves        # bc-caves: records the rooms and doors of BC's cave modes (no draws of ours)
         import bc_looks        # bc-visuals: records how BC recolors each palette (no draws of ours)
         data, spoiler = bc_run.run(vanilla, seed, a.mode, flags, say=lambda line: bc_out.write(line + "\n"), capture=capture,
                                    prepare=lambda: (bc_sprites.prepare(capture), bc_events.prepare(capture),
                                                     bc_data.prepare(capture), bc_tower.prepare(capture),
-                                                    bc_looks.prepare(capture)),
+                                                    bc_caves.prepare(capture), bc_looks.prepare(capture)),
                                    romfree=ROMFREE, bingo=a.bingo)
     except Exception as e:  # noqa: BLE001
         import traceback
@@ -323,6 +327,15 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's entrance shuffle wasn't planned: {e}")
+    # bc-caves: the rooms of ancientcave, speedcave and racecave, which are the whole game (tools/bc_caves.py): without
+    # them there is no seed to play
+    try:
+        cave = bc_caves.plan(capture, data, vanilla, log=lambda m: log.write(m + "\n"))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"error: BC's cave wasn't planned: {str(e) or type(e).__name__}")
+        raise SystemExit(1)
 
     say("porting to the Pixel Remaster")
     name = "BCSeed"
@@ -330,7 +343,7 @@ def main():
     os.environ["PR_SEED_LIVE"] = "1"   # applied in game: no new files (port_chests.live_seed)
     port_dir = os.path.join(P.ROOT, "mods", name)   # where the porter writes (profiles.Profile.out)
     with port_lock(port_dir):
-        port_in_process(rom, name, log)
+        port_in_process(rom, name, log, cave=cave is not None)
         import port_ai
         snes_ai = getattr(port_ai.port, "snes_ai", None)
 
@@ -409,6 +422,9 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's events weren't made: {e}")
+    if a.mode in bc_caves.MODES and f"mode:{a.mode}" in info.get("events", {}).get("failed", [f"mode:{a.mode}"]):
+        say("error: the cave's start and end weren't made")       # nothing of the story is left to play instead
+        raise SystemExit(1)
     # bc-doors: the shuffled doors, after bc_events (the seed's copies of its map files are changed): files/, script and
     # map rows, bc_doors.json (tools/bc_entrances.py)
     try:
@@ -441,6 +457,22 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's Kefka's Tower wasn't made: {e}")
+    # bc-caves: a cave's rooms, doors and the people in its rest stops, likewise (tools/bc_caves.py)
+    try:
+        cave_files, rooms = bc_caves.apply(cave, out, rom, lambda m: log.write(m + "\n"))
+        files.extend(f for f in cave_files if f not in files)
+        if rooms:
+            info["rooms"], info["cave"] = rooms.pop("rooms"), rooms
+            for t, n in rooms["rows"].items():
+                tables[t] = tables.get(t, 0) + n
+            say(f"{a.mode}: {len(info['rooms'])} rooms made")
+            if rooms["problems"]:
+                say(f"warning: {len(rooms['problems'])} of the cave's doors weren't made (generate.log)")
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        log.write(traceback.format_exc())
+        say(f"error: BC's cave wasn't made: {str(e) or type(e).__name__}")
+        raise SystemExit(1)
     # bc-seeds: BC's event gifts (`t` rerolls 28: Owzer's, the Sealed Gate's, Vector's...) in the PR's scripts
     # that give them, after bc_events (its cut scenes carry their own) (tools/bc_gifts.py)
     # and `y`'s esper shuffle: the espers those scripts give, the lines naming them, the Phoenix Cave, the sword
