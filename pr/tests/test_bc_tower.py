@@ -258,5 +258,26 @@ class TowerTest(unittest.TestCase):
         self.assertIsNone(bc_tower.plan(capture, data, S.rom_bytes(P.VANILLA_ROM), log=lambda m: None))
 
 
+class GameTestSteps(unittest.TestCase):
+    """tests/bc_tower_batch.py's cells, on a small made-up room: needs no game files."""
+
+    def test_a_door_is_stepped_on_from_its_arrival_point_in_the_games_own_cells(self):
+        import bc_tower_batch as T
+        from prkit import room_walk as W
+
+        def thing(i, kind, x, y, w=1, h=1, **p):
+            return {"id": i, "x": 16 * x, "y": 16 * (y + h), "width": 16 * w, "height": 16 * h, "gid": 1,
+                    "properties": [{"name": k, "value": v} for k, v in dict(p, object_type=kind).items()]}
+        rows = [[1, 1, 1, 1, 1, 1], [1, 1, 0, 0, 0, 1], [1, 1, 1, 0, 0, 1], [1, 1, 1, 1, 1, 1]]
+        ground = {"type": "tilelayer", "name": "GroundCollision", "width": 6, "height": 4, "data": sum(rows, [])}
+        objects = [thing(1, W.GOTO_MAP, 2, 2, map_id=9, point_id=1), thing(2, W.POINT_IN, 3, 2, object_id=1),
+                   thing(3, W.MAP_RANGE, 2, 1, 3, 2)]
+        room = W.Room({"layers": [ground]}, {"layers": [{"type": "objectgroup", "name": "GroundObject", "objects": objects}]})
+        walk = T.Walk.__new__(T.Walk)
+        walk.world = mock.Mock(room=lambda m: room)
+        (steps, _, _), = walk.ways(1, (1, 3, 2)).values()
+        self.assertEqual([(1, 1, "left")], steps)       # not from (2,1) above it; (3,2) is (1,1) in the part shown
+
+
 if __name__ == "__main__":
     unittest.main()

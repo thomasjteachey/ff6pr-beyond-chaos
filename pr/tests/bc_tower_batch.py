@@ -25,6 +25,7 @@ MASTER = "master/Assets/GameAssets/Serial/Data/Master"
 TOWER = ("Map_30870", "Map_30871")
 STARTS = [(542, 1, 14, 17), (542, 1, 41, 18), (542, 1, 56, 22)]     # where the airship sets the three parties down
 LAST_ROOM, FIRST_ROOM = 570, 542
+PUZZLES = {549: "ScenarioFlag2:227=1"}      # a room of the game's whose door opens when its own puzzle is solved: solved
 STEP = {(0, 1): "up", (0, -1): "down", (1, 0): "left", (-1, 0): "right"}   # from a cell beside: the key towards it
 FAIL = "Exception|\\[Error|error:"
 
@@ -51,14 +52,18 @@ class Walk:
             room.steps = steps
 
     @staticmethod
-    def beside(area, layer, obj):
-        """(x, y, key): where to stand, and the key that steps onto an object."""
-        spots = [(x + a, y + b, key, (layer, x, y) in area) for x, y in W.cells(obj) for (a, b), key in STEP.items()
-                 if (layer, x + a, y + b) in area]
-        return min(spots, key=lambda s: s[3])[:3] if spots else None      # from outside it where one can
+    def beside(room, area, layer, obj):
+        """(x, y, key): where to stand, and the key that steps onto an object. The best cell is the one a party arrives
+        on, since a door may take a step from one side only; then one with the object beyond it, then one with no wall in it."""
+        arrivals = {(n, *W.cells(o)[0]) for n, o, _ in room.of_type(W.POINT_IN)}
+        spots = [((layer, x + a, y + b) not in arrivals, (layer, x, y) in area, -len(room.free(layer, x + a, y + b)),
+                  (x + a, y + b, key))
+                 for x, y in W.cells(obj) for (a, b), key in STEP.items() if (layer, x + a, y + b) in area]
+        return min(spots, key=lambda s: s[:3])[3] if spots else None
 
     def ways(self, m, cell):
-        """{object id: ([(x, y, key), ...], object, properties)}: how to touch each door and chest of a room."""
+        """{object id: ([(x, y, key), ...], object, properties)}: how to touch each door and chest of a room, in the
+        game's own cells (Room.in_game)."""
         room, out, seen, todo = self.world.room(m), {}, set(), [(cell, [])]
         while todo:
             at, path = todo.pop(0)
@@ -68,14 +73,15 @@ class Walk:
             seen |= area
             for n, o, p in room.objects:
                 kind = p.get("object_type")
-                spot = self.beside(area, n, o) if kind in (W.GOTO_MAP, RC.CHEST, W.TO_LAYER) else None
+                spot = self.beside(room, area, n, o) if kind in (W.GOTO_MAP, RC.CHEST, W.TO_LAYER) else None
                 if not spot:
                     continue
+                step = (*room.in_game(*spot[:2]), spot[2])
                 if kind != W.TO_LAYER:
-                    out.setdefault(o["id"], (path + [spot], o, p))
+                    out.setdefault(o["id"], (path + [step], o, p))
                 elif p.get("layer") not in (None, n):
                     a, b = next(d for d, key in STEP.items() if key == spot[2])
-                    todo.append(((p["layer"], spot[0] - a, spot[1] - b), path + [spot]))
+                    todo.append(((p["layer"], spot[0] - a, spot[1] - b), path + [step]))
         return out
 
     def route(self, start, goal):
@@ -109,7 +115,7 @@ class Walk:
             for a, b, keys in ((1, 0, "left right"), (0, 1, "up down")):
                 for _, x, y in sorted(area):
                     if all((n, x + a * i, y + b * i) in area for i in range(length)):
-                        return p["object_id"], x + a * (length // 2), y + b * (length // 2), keys
+                        return p["object_id"], *room.in_game(x + a * (length // 2), y + b * (length // 2)), keys
         raise SystemExit(f"map {m}: no {length} free cells in a row")
 
     def monsters(self, parties):
@@ -150,14 +156,16 @@ def batch(seed_dir):
         point, _ = w.entry(FIRST_ROOM, start[1])
         seen = seen or [f"warp {FIRST_ROOM} {point}", there(FIRST_ROOM), f"fieldcell {route[0][1][-1][0]} {route[0][1][-1][1]}", "sleep 1"]
         steps = seen + [f"shot bc-tower-{FIRST_ROOM}.png 960"] if not clones else []
-        steps += [f"warp {FIRST_ROOM} {point}", there(FIRST_ROOM), f"fieldcell {start[2]} {start[3]}"]
-        for i_door, (_, hops, to, at) in enumerate(route):
+        steps += [f"warp {FIRST_ROOM} {point}", there(FIRST_ROOM), "fieldcell {} {}".format(*w.world.room(FIRST_ROOM).in_game(*start[2:]))]
+        for i_door, (room, hops, to, at) in enumerate(route):
+            steps += [f"story flags {PUZZLES[room]}"] if room in PUZZLES else []
             if i_door:
                 steps += [f"warp {route[i_door - 1][2]} {route[i_door - 1][3]}", there(route[i_door - 1][2])]
             steps += onto(hops) + [there(to), "bcev"]
             if to in w.made and to not in clones:
                 clones.add(to)
                 steps += ["sleep 1", f"shot bc-tower-{to}.png 960"]
+        steps += ["story undo"] if any(room in PUZZLES for room, *_ in route) else []
         request(f"route-{i}", f"party {i}'s way through {len(route)} doors to the last room, copied rooms on it",
                 steps, [f"scene field; map {to};" for _, _, to, _ in route])
     party = {int(m): {int(f): p for f, p in b.items()} for m, b in w.report["parties"].items() if b}

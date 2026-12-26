@@ -67,15 +67,17 @@ class Doors:
         return {k for k, v in out.items() if v} or {"plain"}
 
     def stand(self, pr, obj, layer):
-        """(PointIn id, x, y, key): where to start in a room and stand to step onto an object, or None."""
+        """(PointIn id, x, y, key): where to start in a room and stand (in the game's own cells) to step onto an object,
+        or None."""
         room = self.check.world.room(next(i for i, name in self.check.names.items() if name == pr))
         busy = {(n, *c) for n, o, p in room.objects if o is not obj and p.get("object_type") in (W.GOTO_MAP, D.EVENT)
                 for c in W.cells(o)}
         for n, o, p in room.of_type(W.POINT_IN):
             cell = (n, *W.cells(o)[0])
-            spot = Walk.beside(Walk.on_foot(room, cell) - busy, layer, obj) if n == layer and room.free(*cell) else None
+            area = Walk.on_foot(room, cell) - busy if n == layer and room.free(*cell) else ()
+            spot = Walk.beside(room, area, layer, obj)
             if spot:
-                return (p["object_id"], *spot)
+                return (p["object_id"], *room.in_game(*spot[:2]), spot[2])
         return None
 
     def tests(self, key, pr):
@@ -140,9 +142,10 @@ def flags(d, sign="="):
     return " ".join(f"{c}:{i}{sign}{v}" for (c, i), v in sorted(d.items()))
 
 
-def near(m, cell):
+def near(room, m, cell):
     """The cell the party comes to, or one beside it: some arrivals take a step."""
-    return f"map {m} cell (" + "|".join(f"{cell[1] + a},{cell[2] + b}" for a, b in [(0, 0), *STEP]) + r")\D"
+    x, y = room.in_game(*cell[1:])
+    return f"map {m} cell (" + "|".join(f"{x + a},{y + b}" for a, b in [(0, 0), *STEP]) + r")\D"
 
 
 def batch(seed, output=None):
@@ -167,7 +170,7 @@ def batch(seed, output=None):
                     passes.append(f"script {scene}\\D")
                 else:
                     steps += [there(to, 60), "bcev"]
-                    passes += [f"scene field; map {to};", near(to, cell)]
+                    passes += [f"scene field; map {to};", near(d.check.world.room(to), to, cell)]
                 if after and kind != "scene":
                     steps.append("eventstate " + " ".join(f"{c}:{i}" for c, i in after))
                     passes += [f"{c}:{i} {v}(;|$|\\s)" for (c, i), v in after.items()]
@@ -177,7 +180,7 @@ def batch(seed, output=None):
     for n, (c, (point, x, y, step), (to, cell)) in enumerate(d.made(), 1):
         request(f"made-{n}", f"the room the seed makes for SNES map {c.snes} ({c.name}): a door out of it",
                 [f"warp {c.map_id} {point}", there(c.map_id), "sleep 1", f"shot {NAME}-made-{n}.png 960", f"fieldcell {x} {y}",
-                 f"press {step} 20", there(to, 60), "bcev"], [f"scene field; map {to};", near(to, cell)])
+                 f"press {step} 20", there(to, 60), "bcev"], [f"scene field; map {to};", near(d.check.world.room(to), to, cell)])
     if version:
         held, (point, x, y, step), (to, _), after = next(t for t in version[2] if any(f in d.bits and v for f, v in t[3].items()))
         pr = next(p for _, p, ts in picked[version[0]] if ts is version[2])
