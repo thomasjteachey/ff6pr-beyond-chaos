@@ -305,13 +305,30 @@ namespace BeyondChaos.PR
                 return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: no Phoenix; {Seen(b, P(1))}";
             });
             // ... and so does a fall to a Sap tick, between acts (2026-12-26: it set nothing off)
-            int falls = 0;
-            Add("fall_to_sap", b => { Ready(); falls = BcJunctionTicks.Falls; BcJunction.Grant(P(1), "final_fenix", "-resonate"); Give(P(1), ConditionType.Reraise); Give(P(1), ConditionType.Slip); SetHp(P(1), 1); }, b =>
+            int falls = 0, again = 0;
+            string first = "";
+            void OnSap()
+            {
+                Ready();
+                BcJunction.Grant(P(1), "final_fenix", "-resonate");
+                Give(P(1), ConditionType.Reraise);
+                Give(P(1), ConditionType.Slip);
+                SetHp(P(1), 1);
+            }
+            Add("fall_to_sap", b => { falls = BcJunctionTicks.Falls; again = 0; first = ""; OnSap(); }, b =>
             {
                 int n = BcJunctionTicks.Falls - falls;
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
+                // the Phoenix of the test before can still be healing the side: once more, and say how it stood
+                if (n == 0 && again < 3 && Now - b > 8 * (again + 1))
+                {
+                    string stood = $"HP {Hp(P(1))}{(BcJunction.HasStatus(P(1), ConditionType.Slip) ? ", Sap" : ", no Sap")}" +
+                                   $"{(BcJunction.HasStatus(P(1), ConditionType.Regeneration) ? ", Regen" : "")}{(BcJunction.HasStatus(P(1), ConditionType.Reraise) ? ", Reraise" : ", no Reraise")}";
+                    first += $"; try {++again}: {stood}";
+                    OnSap();
+                }
                 if (!(cast && n > 0) && Now - b < 45) return null;
-                return cast && n > 0 ? $"ok: fell to a tick; Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: {n} falls, Phoenix {cast}; {Seen(b, P(1))}";
+                return (cast && n > 0 ? $"ok: fell to a tick; Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: {n} falls, Phoenix {cast}; {Seen(b, P(1))}") + first;
             }, 75);
         }
 
