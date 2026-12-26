@@ -87,17 +87,25 @@ class BcFlags(unittest.TestCase):
         a status changes by editing the audit's row and re-exporting (tools/bc_flags_export.py), never by an
         override in the exporter."""
         import bc_flags_export as E
-        if not os.path.exists(E.AUDIT):
-            self.skipTest("no docs/bc-audit.md (the public repo)")
         audit = E.audit_ports(set(self.doc["flags"]))
         self.assertGreaterEqual(len(audit), 110, "the audit's flag tables didn't parse")
         self.assertEqual(sorted(set(self.doc["flags"]) - set(audit)), [], "flags the audit has no row for")
         wrong = {k: (self.doc["flags"][k]["port"], audit[k]) for k in audit if self.doc["flags"][k]["port"] != audit[k]}
         self.assertEqual(wrong, {}, "bc_flags.json port vs the audit's: re-run tools/bc_flags_export.py")
         # the rows the 2026-11-21 audit had stale (an exporter override covered two of them until 2026-11-26)
-        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "partly"))
+        self.assertEqual((audit["dancingmaduin"], audit["supernatural"], audit["g"]), ("yes", "yes", "yes"))
         src = open(E.__file__, encoding="utf-8").read()
         self.assertNotRegex(src, r"port_of\.update\(", "a hard-coded port override in bc_flags_export.py")
+
+    def test_audit_figures_are_its_rows(self):
+        """The totals of docs/bc-audit.md and docs/bc.md are counted from the audit's rows, never typed."""
+        import bc_audit_doc as D
+        with open(D.DOC, encoding="utf-8") as f:
+            audit = f.read()
+        with open(D.STATUS, encoding="utf-8") as f:
+            status = f.read()
+        self.assertEqual(D.written(audit), audit, "run tools/bc_audit_doc.py --write")
+        self.assertEqual(D.status(status, audit), status, "run tools/bc_audit_doc.py --write")
 
     def test_screen_strings_read_by_bcs_parser(self):
         if not os.path.exists(CASES):
@@ -145,7 +153,7 @@ class BcParity(unittest.TestCase):
         import ff6snes as S
         h = hashlib.sha1(sys.version.encode())
         tools = os.path.dirname(os.path.abspath(bc_run.__file__))
-        for f in (bc_run.__file__, os.path.join(tools, "bc_remon.py"), S.__file__, P.__file__):
+        for f in (bc_run.__file__, os.path.join(tools, "bc_remon.py"), os.path.join(tools, "bc_opening.py"), S.__file__, P.__file__):
             if os.path.isfile(f):
                 h.update(f.encode() + open(f, "rb").read())
         rom = EXE_ROMS[0]
@@ -200,6 +208,47 @@ class BcParity(unittest.TestCase):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"fp": self.inputs_fp(), "when": time.strftime("%Y-%m-%d %H:%M")}, f)
         os.replace(tmp, self.CACHE)
+
+
+class Bundle(unittest.TestCase):
+    """What a player's zip carries (tools/bc_bundle.py)."""
+
+    def test_the_settings_file_names_no_folder_of_this_pc(self):
+        import bc_bundle
+        got = bc_bundle.bc_config("[Version]\ncore = CE-6.1.3\n\n[Settings]\ninput_path = C:\\Users\\someone\\a 100%.sfc\n")
+        self.assertIn("core = CE-6.1.3", got)
+        self.assertNotIn("someone", got)
+
+
+class BcOriginalNames(unittest.TestCase):
+    """bc_guide.original_names: a renamed character's usual name where the menus write the class (Myself086's patch)."""
+
+    def test_renamed_characters_carry_their_usual_names(self):
+        import bc_guide as G
+        import prdata as P
+        import seed_live as L
+        out = tempfile.mkdtemp()
+        try:
+            path = os.path.join(out, *L.MESSAGE_PATH.split("/"))
+            os.makedirs(path)
+            path = os.path.join(path, "system_en.txt")
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write("MSG_CHAR_NAME_01\tKei\r\nMSG_CHAR_NAME_02\tLocke\r\nMSG_CHAR_NAME_11\tToji\r\nMSG_CHAR_NAME_14\tBob\r\n")
+            self.assertEqual(G.original_names(out, lambda m: None), {1: "Terra", 11: "Mog", 14: "Umaro"})
+            with open(path, encoding="utf-8") as f:
+                lines = dict(x.split("\t", 1) for x in f.read().splitlines())
+            self.assertEqual({k: v for k, v in lines.items() if "JOB" in k}, {"MSG_JOB_NAME_01": "Terra", "MSG_JOB_NAME_14": "Umaro"})
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+        # the class each of the fourteen shows is that message, and only the moogles' is anyone else's
+        jobs, users = P.Table("job").rows, {}
+        for r in P.Table("character_status").rows.values():
+            row = jobs.get(int(r["job_id"]))
+            users.setdefault(row and row["mes_id_name"], set()).add(r["mes_id_name"])
+        for i in range(1, 15):
+            who = users[f"MSG_JOB_NAME_{i:02d}"]
+            self.assertEqual(who == {f"MSG_CHAR_NAME_{i:02d}"}, i not in (1, G.MOG), i)       # 1: "??????" (Terra)
+        self.assertEqual(users["MSG_JOB_NAME_01"], {"MSG_CHAR_NAME_17"})
 
 
 class BcGuideInGame(unittest.TestCase):
@@ -440,6 +489,66 @@ class BcDataSteps(unittest.TestCase):
         self.assertTrue(all(r["content_id"] == "497" for r in after.values() if r["value1"] in ("29", "31")))
         self.assertEqual(self.D.dance_backgrounds(self.out, bytes(vanilla), bytes(vanilla)), 0)   # nothing changed
 
+    def _tables(self, *names):
+        import prdata as P
+        for n in names:
+            t = P.Table(n)
+            path = os.path.join(self.out, *self.L.MASTER_PATH.split("/"), n + ".csv")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(t.to_csv(t.rows.keys()))
+
+    def _table(self, name):
+        import prdata as P
+        with open(os.path.join(self.out, *self.L.MASTER_PATH.split("/"), name + ".csv"), encoding="utf-8", newline="") as f:
+            return P.Table(name, f.read())
+
+    def test_blizzard_orb_casts_bcs_spell(self):
+        """u (audit gap #23): C2/1710's `LDA #spell` (BC's pick in place of Storm, $54) -> ability 199, Umaro's Blizzard
+        Orb act, takes that spell's row and name but stays Umaro's (type 622, no MP, nothing blocking it)."""
+        import bc_codes as C
+        import idmap as M
+        self._tables("ability", "content")
+        rom = bytearray(C.STORM_SPELL + 2)
+        rom[C.STORM_SPELL], rom[C.STORM_SPELL + 1] = 0xA9, 0x54
+        self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "u", log=lambda m: None))      # Storm: unchanged
+        rom[C.STORM_SPELL + 1] = 0x02                                                        # SNES Bolt
+        self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "b c", log=lambda m: None))    # no u: unchanged
+        before = self._table("ability")
+        res = C.blizzard_orb(self.out, bytes(rom), "b u", log=lambda m: None)
+        pr = M.spell(0x02)
+        self.assertEqual(res, {"spell": 2, "ability": pr})
+        ab, ct = self._table("ability"), self._table("content")
+        orb, src, old = ab[C.UMARO_STORM], before[pr], before[C.UMARO_STORM]
+        for k in ("standard_value", "attribute_id", "battle_function_group_id", "battle_effect_asset_id", "renge_id"):
+            self.assertEqual(orb[k], src[k], k)
+        for k in ("type_id", "use_value", "condition_group_id", "sort_id", "ability_wait"):
+            self.assertEqual(orb[k], old[k], k)
+        names = {r["type_value"]: r["mes_id_name"] for r in ct.rows.values() if r["type_id"] == "4"}
+        self.assertEqual(names[str(C.UMARO_STORM)], names[str(pr)])
+
+    def test_rage_order_is_alphabetical(self):
+        """#10: every seed's Rage list in the alphabetical order of the seed's names (BC's manage_reorder_rages),
+        the same sort_id values handed out again."""
+        import bc_codes as C
+        import seed_live
+        self._tables("ability", "content")
+        src = os.path.join(PR, "vanilla", *seed_live.MESSAGE_PATH.split("/"), "system_en.txt")
+        shutil.copy(src, os.path.join(self.msg, "system_en.txt"))
+        before = self._table("ability")
+        C.rage_order({"ability": before, "content": self._table("content")}, lambda m: None, self.out)
+        rages = [a for a, r in before.rows.items() if r["type_id"] == str(C.RAGE_ABILITY_TYPE)]
+        self.assertGreater(len(rages), 200)
+        import re
+        with open(src, encoding="utf-8") as f:
+            msg = dict(line.rstrip("\r\n").split("\t", 1) for line in f if "\t" in line)
+        name = {int(r["type_value"]): re.sub(r"<[^>]+>", "", msg.get(r["mes_id_name"], "")).strip().lower()
+                for r in self._table("content").rows.values() if r["type_id"] == "4"}
+        listed = sorted(rages, key=lambda a: int(before[a]["sort_id"]))
+        self.assertEqual([name.get(a, "") for a in listed], sorted(name.get(a, "") for a in rages))
+        self.assertEqual(sorted(int(before[a]["sort_id"]) for a in rages),
+                         sorted(int(self._table("ability")[a]["sort_id"]) for a in rages))
+
     def test_coral_name_title_cases_capitals(self):
         import ff6snes as S
         rom = bytearray(0x0F0000)
@@ -499,6 +608,54 @@ class BcSpoiler(unittest.TestCase):
             shutil.rmtree(out, ignore_errors=True)
 
 
+    def test_commands_elements_and_statuses_in_the_ports_words(self):
+        import bc_spoiler as B
+        pairs = {"fight": "Attack", "morph": "Trance", "r-ice": "Random Ice", "?-trito": "Chain Valigarmanda"}
+        text = ("Commands: fight, morph, r-ice\n?-Trito\n-------\n??? times\nFake Mustache:  morph  -> r-ice\nmorph is a word\n")
+        self.assertEqual(B.rename_commands(text, pairs),
+                         "Commands: Attack, Trance, Random Ice\nChain Valigarmanda\n-------\n??? times\n"
+                         "Fake Mustache:  Trance  -> Random Ice\nmorph is a word\n")
+        names = {"Ice": "Blizzard", "Doom": "Death"}
+        self.assertEqual(B.rename('WEAK: bolt, pearl\nSPECIAL "bio pearl": damage + mute\nSKILLS: Ice\n', names),
+                         'WEAK: lightning, holy\nSPECIAL "bio pearl": damage + silence\nSKILLS: Blizzard\n')
+        same = "        Lost Elemental Half-Damage: Ice\nAlvien     (Doom      ) -> FF2\\Ice.png.\n"
+        self.assertEqual(B.rename(same, names), same)            # the element, and a monster's picture
+
+    def test_contents_for_the_seed_screen(self):
+        """tools/bc_contents.py: BC's guide sorted into sections and entries (the kit's SeedContents)."""
+        import bc_contents as C
+        rule, dash = "=" * 60, "-" * 60
+        text = "Beyond Chaos's game guide\n\n-01- Characters\n-02- Slots\n\n" + "".join(
+            f"{rule}\n-{n:02d}- {t}\n{dash}\n{body}\n" for n, (t, body) in enumerate([
+                ("CHARACTERS", "\n01. Kei\nCommands: Attack, Magic\nMaximum level: 99\n\n02. Lisa\nMaximum level: 9\n"),
+                ("STATS", "\n01. TERRA\nHP:      33\nSTAMINA: 32\n"),
+                ("MAGITEK", "\nTerra Magitek skills:\n\nLauncher\nX-Fer\n"),
+                ("SLOTS", "Airships: 1000 Needles\nFail: Tiger\n"),
+                ("DANCES", "\nSand Step:\n  7/16 Raccoon    6/16 Silence         2/16 Apparition      1/16 White Wind\n"),
+                ("ITEM EFFECTS", "\nCOMMAND CHANGERS\n---------------------------\nDice:  Magic  -> Rage\n\nELEMENTAL PROPERTIES\n"
+                                 "---------------------------\nBeret?:\n        Gained Elemental Weakness: Ice\n"),
+                ("COLOSSEUM", "Air Knife   -> Cards         :  LV 03 Fidor\n"),
+                ("MONSTERS", "\n" + "~" * 40 + "\n1st Class (Level 11)\n/-----\\\n| HP: 180 | ATK:   13 |\n\\-----/\nWEAK: poison\n\n"),
+                ("MUSIC", "\n01. prelude       -> lu1_file\n              Departure\n"),
+                ("REMONSTERATE", "Accidal    (Slatter   ) -> Joke\\HanjukuHero\\chameleonman.png.\n"),
+                ("TREASURE CHESTS", "\nZOZO\n*Treasure 070: Dice\nEnemy 004: Pugs x3\n"),
+                ("ZOZO CLOCK", "12:50:20\n")], 1))
+        got = {s["title"]: s["entries"] for s in C.sections(text)}
+        self.assertEqual(got["Characters"][0], {"title": "Kei", "lines": ["Commands: Attack, Magic", "Maximum level: 99"]})
+        self.assertEqual(got["Stats"], [{"title": "TERRA", "lines": ["HP\t33", "STAMINA\t32"]}])
+        self.assertEqual(got["MagiTek"], [{"title": "Terra Magitek skills", "lines": ["Launcher", "X-Fer"]}])
+        self.assertEqual(got["Slots"][1], {"title": "Fail", "value": "Tiger"})
+        self.assertEqual(got["Dances"][0]["lines"], ["7/16 Raccoon", "6/16 Silence", "2/16 Apparition", "1/16 White Wind"])
+        self.assertEqual(got["Item Effects"], [{"title": "Command Changers", "lines": ["Dice\tMagic  -> Rage"]},
+                                               {"title": "Elemental Properties", "lines": ["Beret?:", "  Gained Elemental Weakness: Ice"]}])
+        self.assertEqual(got["Colosseum"], [{"title": "Air Knife", "value": "Cards, from Fidor (level 3)"}])
+        self.assertEqual(got["Monsters"], [{"title": "1st Class", "value": "Level 11", "lines": ["HP 180     ATK 13", "WEAK: poison"]}])
+        self.assertEqual(got["Music"], [{"title": "prelude", "value": "lu1_file", "lines": ["Departure"]}])
+        self.assertEqual(got["Monster pictures"], [{"title": "Accidal", "value": "chameleonman"}])
+        self.assertEqual(got["Treasure Chests"], [{"title": "ZOZO", "lines": ["Treasure 070 (shared with another area)\tDice", "Enemy 004\tPugs x3"]}])
+        self.assertEqual(got["Zozo Clock"], [{"title": "12:50:20"}])
+
+
 class BcGifts(unittest.TestCase):
     """tools/bc_gifts.py: BC's rerolled event gifts given by the PR's scripts, their lines naming them."""
 
@@ -547,6 +704,51 @@ class BcGifts(unittest.TestCase):
         tag = [m["operands"]["sValues"][:2] for m in self.script("sc_e_0769_1")["Mnemonics"] if m["mnemonic"] == "Tag"]
         self.assertEqual(tag, [["ITEM_N", self.G.name_key(207)]])
 
+    BOXES = {0xB30E5: "sc_e_0450", 0xB3103: "sc_e_0451", 0xB3121: "sc_e_0452", 0xB313F: "sc_e_0453",
+             0xB4A84: "sc_e_0767_1", 0xB4AC4: "sc_e_0768_1", 0xB4B03: "sc_e_0769_1", 0xB4B42: "sc_e_0770_1"}
+
+    def test_a_monster_in_a_gifts_box(self):
+        """BC's command 6F in the Sealed Gate's and Owzer's eight: the line, nothing given, the box marked opened as the
+        game's own gift marks it, then the battle, last."""
+        import pr_script as S
+        import script_machine as W
+        asked = {}
+
+        def boxes(packs, maps):
+            asked.update(packs=packs, maps=maps)
+            return {p: 1000 + n for n, p in enumerate(sorted(packs))}
+        items = [{"pointer": p, "after": {"type": 0x20, "contents": 40 + n}} for n, p in enumerate(self.BOXES)]
+        written, done = self.G.apply(self.out, items, "t", log=lambda m: None, boxes=boxes)
+        self.assertEqual((len(written), len(done)), (8, 8))
+        self.assertEqual(asked["packs"], {f"{p:05X}": 40 + n for n, p in enumerate(self.BOXES)})
+        for ptr, name in self.BOXES.items():
+            with self.subTest(name):
+                party = 1000 + sorted(asked["packs"]).index(f"{ptr:05X}")
+                self.assertEqual(asked["maps"][f"{ptr:05X}"], S.rel(name).split("/")[-2])
+                runs = []
+                for sc in (S.load(name), self.script(name)):
+                    run = W.Run(sc, W.State())
+                    self.assertEqual(run.end, ("Exit",))
+                    runs.append([(mn, list(iv), list(sv)) for _, mn, iv, sv in run.trace
+                                 if mn not in ("Nop", "Jump", "Call", "Return", "Exit")])
+                van, ours = runs
+                self.assertIn("GetItem", [d[0] for d in van])
+                self.assertNotIn("GetItem", [d[0] for d in ours])
+                self.assertEqual((ours[-1][0], ours[-1][1][:1]), ("EncountBoss", [party]))
+                self.assertEqual([d for d in ours if d[0] == "SetFlag"], [d for d in van if d[0] == "SetFlag"])
+                self.assertTrue([d for d in ours if d[0] == "SetFlag"])
+                said = [[d[2][0] for d in r if d[0] == "Msg"] for r in runs]
+                self.assertEqual(said[1], said[0][:-1] + [self.G.BOX_LINE])
+        import seed_live
+        self.assertIn("onster", seed_live.full_messages(name="story_mes_en")[0][self.G.BOX_LINE])
+
+    def test_a_monster_without_a_battle_keeps_the_games_gift(self):
+        said = []
+        items = [{"pointer": 0xB313F, "after": {"type": 0x20, "contents": 40}}]
+        for boxes in (None, lambda packs, maps: {}):
+            self.assertEqual(self.G.apply(self.out, items, "t", log=said.append, boxes=boxes), ([], {}))
+        self.assertEqual(len(said), 2)
+
     def test_another_steps_script_without_the_give_is_passed_by(self):
         import pr_script as S
         sc = S.load("sc_e_0238")
@@ -590,6 +792,19 @@ class BcGifts(unittest.TestCase):
         self.assertEqual(G.espers(self.out, bytes(rom), bytes(van), "t", log=lambda m: None), ([], {}))   # no y
 
 
+class BcBingoAnswers(unittest.TestCase):
+    """The seed screen's answers to bingoboingo's questions (BcPlugin's Bingo.cs) as BC's keywords."""
+
+    def test_answers(self):
+        import bc_run as R
+        self.assertEqual(R.bingo_settings(""), R.BINGO)
+        self.assertEqual(R.bingo_settings("aims,5,n,1"), R.BINGO)
+        self.assertEqual(R.bingo_settings("sa,7,h,12"), {"bingo_type": "as", "bingo_size": 7, "bingo_difficulty": "h", "bingo_cards": 12})
+        self.assertEqual(R.bingo_settings(",40,q,0"), {"bingo_type": "aims", "bingo_size": 7, "bingo_difficulty": "n", "bingo_cards": 1})
+        for bad in ("aims", "aims,x,n,1", "aims,5,n"):
+            self.assertEqual(R.bingo_settings(bad), R.BINGO)
+
+
 class BcBingo(unittest.TestCase):
     """bingoboingo (audit gap #2): BC's run with the exe's bingo defaults (bc_run.BINGO) makes its card instead of
     crashing on `size ** 2` with None, and bc_run hands the card over (capture["bingo"]), leaving no file behind."""
@@ -605,14 +820,20 @@ class BcBingo(unittest.TestCase):
         code = ("import sys, json; sys.path.insert(0, %r); import kitpath, bc_run, bc_trace, prdata as P, ff6snes as S\n"
                 "c = {}\n"
                 "d, _ = bc_run.run(S.rom_bytes(P.VANILLA_ROM), '9859608359', 'normal', "
-                "bc_trace.preset_flags('New Player') + ' bingoboingo', say=lambda m: None, capture=c)\n"
+                "bc_trace.preset_flags('New Player') + ' bingoboingo', say=lambda m: None, capture=c, bingo='is,3,e,2')\n"
                 "print(json.dumps({'rom': len(d), 'bingo': c.get('bingo') or []}))") % tools
         p = subprocess.run([sys.executable, "-W", "ignore", "-c", code], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         self.assertEqual(p.returncode, 0, p.stderr[-800:])
         res = json.loads(p.stdout.strip().splitlines()[-1])
         self.assertTrue(res["rom"])
-        self.assertEqual(len(res["bingo"]), 1)
+        self.assertEqual(len(res["bingo"]), 2)                                # the seed screen's answers: two 3x3 cards
+        import bc_contents
+        for card in res["bingo"]:
+            rows = bc_contents.bingo_card(card)
+            self.assertEqual([len(r["lines"]) for r in rows], [3, 3, 3])
+            for line in (x for r in rows for x in r["lines"]):
+                self.assertRegex(line, r"^[1-3][.] .+\t(Item|Spell), \d+ points$")
         self.assertIn("Beyond Chaos Bingo Card", res["bingo"][0])
         self.assertEqual([n for n in os.listdir(os.path.abspath(bc_run.HOME)) if n.startswith("bingo.")], [])
 
@@ -751,6 +972,76 @@ class BcRomFree(unittest.TestCase):
 
     def test_load_is_the_roms_size(self):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
+
+
+class BcOpeningColors(unittest.TestCase):
+    """The opening's colour changes (tools/bc_opening.py): what the seed keeps is all of what BC's own function does,
+    and BC's stand-in palette makes the change the ROM's makes."""
+    def setUp(self):
+        import bc_opening
+        import bc_romfree
+        if bc_run.SRC not in sys.path:
+            sys.path.insert(0, bc_run.SRC)
+        try:
+            import utils
+        except ImportError as e:
+            self.skipTest(f"no Beyond Chaos source ({e})")
+        self.B, self.R, self.U = bc_opening, bc_romfree, utils
+
+    def changes(self, seed, magitek):
+        """manage_opening's three calls, with BC's draws as in seed `seed`"""
+        from types import SimpleNamespace
+        r = SimpleNamespace(get_palette_transformer=self.U.get_palette_transformer)
+
+        def opening():
+            r.get_palette_transformer(always=True)
+            r.get_palette_transformer(always=True)
+            r.get_palette_transformer(use_luma=True, basepalette=bytes(magitek))
+        r.manage_opening = opening
+        self.U.random.seed(seed)
+        self.U.utran.seed(seed)
+        with self.B.watch(r) as made:
+            r.manage_opening()
+        self.assertIs(r.manage_opening, opening)
+        return made
+
+    def test_the_kept_change_is_bcs(self):
+        import random
+        rolls = random.Random(5)
+        for seed in range(12):
+            made = self.changes(seed, self.R.MAGITEK_BYTES)
+            kept = self.B.colors(made)
+            self.assertEqual(sorted(kept), ["magitek", "ruins", "title"])
+            self.assertNotEqual(kept["title"].split(":")[2][0], "0")     # always: some change
+            self.assertIn(len(kept["magitek"].split(":")[1]), (1, 94))   # by brightness, or one rule for all
+            for scene, change in zip(self.B.SCENES, made):
+                rgb = [tuple(rolls.randrange(32) for _ in range(3)) for _ in range(200)] + [(0, 0, 0), (31, 31, 31), (9, 9, 4)]
+                want = change([r | g << 5 | b << 10 for r, g, b in rgb])
+                got = [r | g << 5 | b << 10 for r, g, b in (self.B.describe(change).map5(*c) for c in rgb)]
+                self.assertEqual(got, want, (seed, scene))
+
+    def test_the_stand_in_palette_changes_as_the_roms(self):
+        import ff6snes as S
+        import prdata as P
+        if not os.path.exists(P.VANILLA_ROM):
+            self.skipTest("no vanilla ROM")
+        from randomizer import Decompressor
+        d = Decompressor(0x2686C, fakeaddress=0x5000, maxaddress=0x28A60)
+        d.read_data(io.BytesIO(S.rom_bytes(P.VANILLA_ROM)))
+        palette = bytes(d.get_bytestring(0x6470, 0x20))
+        self.assertNotEqual(palette, bytes(self.R.MAGITEK_BYTES))
+        for seed in range(40):
+            self.assertEqual(self.B.colors(self.changes(seed, palette)),
+                             self.B.colors(self.changes(seed, self.R.MAGITEK_BYTES)), seed)
+
+
+class BcRomFreeRegions(unittest.TestCase):
+    def test_the_natural_magic_compares_are_whole(self):
+        """The game's own check of who learns the natural-magic lists (C0/A182: CMP #0, BEQ, CMP #6, BEQ), which the
+        kit's natural_learners reads in BC's output: two bytes short, a seed whose options leave natural magic alone
+        took Celes's from her (found 2026-12-24)."""
+        import bc_basedata
+        self.assertTrue(any(s <= 0xA182 and e >= 0xA18A for s, e, _ in bc_basedata.load_regions()))
 
 
 @unittest.skipUnless(os.environ.get("BC_PARITY_TEST") == "1",

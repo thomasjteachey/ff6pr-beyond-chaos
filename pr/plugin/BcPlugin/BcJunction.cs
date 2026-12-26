@@ -38,6 +38,7 @@ namespace BeyondChaos.PR
             BcJunctionFormulas.Register();
             BcJunctionRewards.Register(h);
             BcJunctionStats.Register(h);
+            BcJunctionLast.Register();
             BcJunctionTriggers.Register(h);
             BcJunctionMore.Register(h);
             BcJunctionTicks.Register(h);
@@ -50,6 +51,8 @@ namespace BeyondChaos.PR
             Harness.Register("bcjunction", Report, "bcjunction: the junction effects each fighter has now (in a battle), or the seed's record");
             Harness.Register("bcjgen", Gen, "bcjgen [SEED]: make and apply a New Player seed with the six junction flags (espffect effectmas effectory effectster treaffect jejentojori)");
             Harness.Register("bcjgrant", GrantCommand, "bcjgrant <slot|e<slot>> <key|-key> ... | bcjgrant clear: give a fighter junction effects for a test (the seed's own are kept)");
+            Harness.Register("bcjfired", FiredCommand, "bcjfired [clear]: the seed's own junction effects that did something so far, with counts");
+            PrKit.Ff6.BattleEsperLine.RegisterHarness();
             BcJunctionTests.Register();
             Kit.Info($"{Tag} hooks in: acts, damage; {BcJunctionActs.Before.Count + BcJunctionActs.After.Count} act effects, " +
                      $"{BcJunctionDamage.Rules.Count + BcJunctionDamage.ResponseRules.Count} damage effects");
@@ -67,7 +70,7 @@ namespace BeyondChaos.PR
             foreach (var u in Party()) parts.Add($"p{i++} {Who(u)}: [{string.Join(" ", Effects(u).OrderBy(k => k))}]");
             i = 0;
             foreach (var u in Enemies()) parts.Add($"e{i++} {Who(u)}: [{string.Join(" ", Effects(u).OrderBy(k => k))}]");
-            return $"bcjunction: {string.Join("; ", parts)}; jams {Jams}";
+            return $"bcjunction: {string.Join("; ", parts)}; jams {Jams}; battle openings {BcJunctionStart.Starts} ({BcJunctionStart.Full} full gauges, {BcJunctionStart.Given} statuses given)";
         }
 
         internal const string TestFlags = "espffect effectmas effectory effectster treaffect mementomori:6 jejentojori";
@@ -105,6 +108,7 @@ namespace BeyondChaos.PR
                 var bm = BattlePlugManager.Instance();
                 if (bm == null || !bm.IsBattle()) return;
                 BcJunctionMore.Update();
+                BcJunctionLast.Update();
                 if (UnityEngine.Time.frameCount % 15 == 0) BcJunctionMore.SyncMages();
             }
             catch (Exception e) { Hooks.WarnOnce("bc-junction-update", e); }
@@ -117,6 +121,23 @@ namespace BeyondChaos.PR
             if (!int.TryParse(enemy ? s.Substring(1) : s, out int n)) return null;
             var arr = enemy ? Enemies().ToList() : Party().ToList();
             return n >= 0 && n < arr.Count ? arr[n] : null;
+        }
+
+        // which of the seed's own effects did something, for a test on a real seed: `bcjfired` (a self-test's or
+        // bcjgrant's effects don't count)
+        static readonly Dictionary<string, int> fired = new Dictionary<string, int>();
+
+        internal static void Fired(string what)
+        {
+            if (Testing || string.IsNullOrEmpty(what)) return;
+            fired.TryGetValue(what, out int n);
+            fired[what] = n + 1;
+        }
+
+        static string FiredCommand(string[] a)
+        {
+            if (a.Length > 0 && a[0] == "clear") { fired.Clear(); return "bcjfired: cleared"; }
+            return $"bcjfired: {fired.Count} kinds, {fired.Values.Sum()} times: {string.Join(", ", fired.OrderByDescending(f => f.Value).Select(f => $"{f.Key} {f.Value}"))}";
         }
 
         static string GrantCommand(string[] a)
@@ -389,23 +410,13 @@ namespace BeyondChaos.PR
         {
             var items = new List<int>();
             if (m == null || !(monsterSteal || monsterDrop)) return items;
-            if (monsterSteal && !Stolen(enemy))
+            if (monsterSteal && !StealRecord.Taken(enemy, m))
                 foreach (int c in new[] { m.StealContentId1, m.StealContentId2, m.StealContentId3, m.StealContentId4 })
                     if (c > 0) items.Add(c);
             if (monsterDrop)
                 foreach (int c in new[] { m.DropContentId1, m.DropContentId2, m.DropContentId3, m.DropContentId4, m.DropContentId5, m.DropContentId6, m.DropContentId7, m.DropContentId8 })
                     if (c > 0) items.Add(c);
             return items;
-        }
-
-        static bool Stolen(BattleEnemyData enemy)
-        {
-            try
-            {
-                var plug = BattlePlugManager.Instance()?.BattleStealItemPlug;
-                return enemy != null && plug != null && plug.StealCountMaxByMonster(enemy.UniqueId, 1);
-            }
-            catch { return false; }
         }
 
         // BC's jun-checker: the unit has the effect, and no Junction Jammer roll stops it

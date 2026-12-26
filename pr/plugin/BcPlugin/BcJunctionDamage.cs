@@ -50,11 +50,10 @@ namespace BeyondChaos.PR
             public int Value, ValueAfter;                     // the game's result, and after the effects
             public HitType Hit;                               // the game's hit type
             public HitType? HitAfter;                         // an effect's new hit type (a heal turned to damage...)
-            public int CapOver;                               // an effect's higher cap (Overheal); 0: the game's
-            public int CapFor() => Math.Max(Cap, CapOver);
             public bool HasElement(int snesBit) => Elements.Contains(ElementAttr[snesBit]);
             public void Scale(string key, double f) { Factor *= f; Fired.Add($"{key} x{f:0.###}"); }
             public bool Missed;
+            public bool Critical;                             // an effect made the strike a critical (Gunblade)
             public void ForceMiss(string key) { Missed = true; HitAfter = HitType.Miss; Fired.Add($"{key} miss"); }
             public bool Damaging => Hit == HitType.Hit || Hit == HitType.Critical;
         }
@@ -77,6 +76,9 @@ namespace BeyondChaos.PR
             Hooks.Patch(h, calc, "GetFightStatus", typeof(BcJunctionDamage), prefix: nameof(Fight_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetMagicStatus", typeof(BcJunctionDamage), prefix: nameof(Magic_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix));
+            // an item's own amount (Potion, Ether, Elixir; an ability like it): not one of the formulas above
+            Hooks.Patch(h, calc, "GetFixedRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix),
+                args: Type.EmptyTypes);
             Hooks.Patch(h, calc, "GetThrowStatus", typeof(BcJunctionDamage), prefix: nameof(Throw_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetFixedBaseValueMagicStatus", typeof(BcJunctionDamage), prefix: nameof(Magic_Prefix), postfix: nameof(Calc_Postfix));
             Hooks.Patch(h, calc, "GetFixedBaseValueRecoveryStatus", typeof(BcJunctionDamage), prefix: nameof(Heal_Prefix), postfix: nameof(Calc_Postfix));
@@ -136,14 +138,15 @@ namespace BeyondChaos.PR
                     try { run(calc); }
                     catch (Exception e) { Hooks.WarnOnce("bc-junction-rule-" + name, e); }
                 }
+                foreach (var f in calc.Fired) BcJunction.Fired(f.Split(' ')[0]);
                 Last = calc;
                 BcJunctionActs.Current?.Calcs.Add(calc);
                 if (Logging) { Recent.Add(calc); if (Recent.Count > 300) Recent.RemoveRange(0, 100); }
-                bool scaled = (hit == HitType.Hit || hit == HitType.Critical || hit == HitType.Recovery) && value > 0;
+                bool scaled = value > 0 && hit is HitType.Hit or HitType.Critical or HitType.Recovery or HitType.MPHit or HitType.MPRecovery;
                 if (calc.Missed) calc.ValueAfter = 0;
                 else if (scaled && Math.Abs(calc.Factor - 1.0) > 1e-9)
                 {
-                    int now = (int)Math.Min(calc.CapFor(), Math.Max(calc.Factor > 0 ? 1 : 0, Math.Floor(value * calc.Factor)));
+                    int now = (int)Math.Min(Cap, Math.Max(calc.Factor > 0 ? 1 : 0, Math.Floor(value * calc.Factor)));
                     if (now != value)
                     {
                         __result.SetValue(now);

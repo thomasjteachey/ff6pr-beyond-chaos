@@ -11,6 +11,7 @@
   "chestrandomizer",
   "config",
   "dialoguemanager",
+  "locationrandomizer",
   "monsterrandomizer",
   "music",
   "musicinterface",
@@ -19,31 +20,15 @@
   "randomtools",
   "remonsterate",
   "skillrandomizer",
+  "towerrandomizer",
   "utils"
  ],
  "known": [
   {
    "rule": "import",
-   "reason": "Borrows Worlds Collide's script machine, so these tests run only in the workshop. The kit's branch bc-base adds one for everyone (script_machine.py).",
-   "where": {
-    "pr/tests/test_bc_events.py -> test_wc": 13
-   }
-  },
-  {
-   "rule": "import",
    "reason": "Borrows another mod's reader or trace tool, so it runs only in the workshop. Next: the shared part goes into the kit.",
    "where": {
-    "pr/tools/bc_junction.py -> ted_battle": 1,
-    "pr/tools/bc_trace.py -> port_trace": 1
-   }
-  },
-  {
-   "rule": "copies-kit",
-   "reason": "The same function as the kit's. The file is being changed in open work; next: call the kit's.",
-   "where": {
-    "pr/plugin/BcPlugin/BcWeaponSpecials.cs -> pr/plugin/PrKit/Ff6/ItemTables.cs": 1,
-    "pr/tools/bc_entrances.py -> pr/tools/snes_maps.py": 1,
-    "pr/tools/bc_music.py -> pr/tools/snes_music.py": 1
+    "pr/tools/bc_junction.py -> ted_battle": 1
    }
   },
   {

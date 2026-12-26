@@ -152,9 +152,6 @@ namespace BeyondChaos.PR
                         if (mc.IsFirstClock() && parts.Length > 1)
                             GameText.Set(parts[1], SeedInfoText());
                         break;
-                    case "totitle":   // BC:totitle: back to the title, the game's own way (MainGame GotoTitle)
-                        if (mc.IsFirstClock()) ToTitle();
-                        break;
                     default:
                         Plugin.L.LogWarning($"[bc] events: unknown call {name}");
                         break;
@@ -164,8 +161,8 @@ namespace BeyondChaos.PR
             return false;
         }
 
-        // The race modes' end (bc_events.race_end): BC rolls its credits; ours says the race is over, the time played and
-        // what BC's credits identify a run by (the seed and its flags), in pages that fit the message window
+        // The race-over line before THE END (bc_events.race_end): the time played, and the seed and its flags, which is what
+        // a run is known by, in pages that fit the message window. BC's own screen shows the letters only.
         internal static string RaceOverText(string mode)
         {
             var nl = Environment.NewLine;
@@ -206,7 +203,8 @@ namespace BeyondChaos.PR
             const string consonants = "bcdfghjklm";
             var digits = new string((seed?.SeedText ?? "").Where(char.IsDigit).ToArray());
             var code = new string(digits.Select(d => consonants[d - '0']).ToArray()).ToUpperInvariant();
-            var flags = (seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            // manage_opening reads BC's active flags, which a mode can add to or cut
+            var flags = (seed?.ActiveFlags ?? seed?.Flags ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var letters = new string(flags.Where(f => f.Length == 1 && char.IsLetter(f[0])).Select(f => f[0]).OrderBy(c => c).ToArray())
                 .ToUpperInvariant();
             Note($"seed display: {code}, flags {letters}");
@@ -216,59 +214,10 @@ namespace BeyondChaos.PR
                    $"Seed: {code}" + nl + "ver. V";
         }
 
-        // BC:totitle asks; Update does it once the script that asked has ended (the field's state change is ignored
-        // while an event runs: bc-race, 2026-11-21, the call logged and the field stayed), the kit harness's way: the
-        // screen faded out, MainGame.ChangeState(GotoTitle), and MainGame.GotoTitle() if no title 15 s later
-        static float titleAsked = -1, titleSent = -1;
-
-        internal static void ToTitle()
-        {
-            titleAsked = UnityEngine.Time.realtimeSinceStartup;
-            titleSent = -1;
-            Note("race over: back to the title (once the scene ends)");
-        }
-
-        internal static void Update()
-        {
-            if (titleAsked < 0) return;
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            if (UnityEngine.Object.FindObjectOfType<Last.UI.KeyInput.TitleWindowController>() != null)
-            {
-                titleAsked = titleSent = -1;
-                Note("race over: at the title");
-                return;
-            }
-            var mg = UnityEngine.Object.FindObjectOfType<MainGame>();
-            if (mg == null) return;
-            if (titleSent < 0)
-            {
-                if (MapScripts.Busy) return;                 // the scene that asked is still running
-                titleSent = now;
-                UnityEngine.Time.timeScale = 1f;
-                try { Il2CppSystem.Fade.FadeManager.Instance?.FadeOut(0.3f, new UnityEngine.Color(0, 0, 0, 1)); } catch (Exception) { }
-                var change = typeof(MainGame).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)
-                    .FirstOrDefault(m => m.Name == "ChangeState" && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType.IsEnum);
-                if (change != null)
-                {
-                    var ps = change.GetParameters();
-                    var args = new object[ps.Length];
-                    args[0] = Enum.Parse(ps[0].ParameterType, "GotoTitle");
-                    for (int i = 1; i < ps.Length; i++) args[i] = ps[i].HasDefaultValue ? ps[i].DefaultValue : null;
-                    try { change.Invoke(mg, args); } catch (Exception e) { Plugin.L.LogWarning($"[bc] events: back to the title: {e.InnerException?.Message ?? e.Message}"); }
-                }
-                return;
-            }
-            if (now - titleSent > 15f)
-            {
-                titleSent = now;                             // and every 15 s after, until the title is up
-                var go = typeof(MainGame).GetMethod("GotoTitle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public, null, Type.EmptyTypes, null);
-                try { go?.Invoke(mg, null); } catch (Exception e) { Plugin.L.LogWarning($"[bc] events: GotoTitle: {e.InnerException?.Message ?? e.Message}"); }
-            }
-        }
-
         // a character joins as the game's join calls do (JoinTina = JoinCharacter(1, -1, 1, true, false, false)), then is
         // raised to `level` as the PR's own CorrectLevel raises a joiner (BNW's JoinLevels.Raise: the level's total exp, the
-        // stat-up provider, the owned-character client); BC sets levels with the SNES's char_props averaging
+        // stat-up provider, the owned-character client); BC sets levels with the SNES's char_props averaging, which ends with
+        // full HP and MP at the new level (C0/A13A-A155). The provider raises the maximums only.
         internal static void Join(int status, int level)
         {
             var udm = UserDataManager.Instance();
@@ -287,10 +236,17 @@ namespace BeyondChaos.PR
                     var current = StatusUpProviderInstanceManager.Instance()?.GetCurrentProvider();
                     var provider = current?.TryCast<global::Last.Systems.StatusUpProvider>();
                     var result = provider != null ? provider.Execution(owned, DateTime.Now.Millisecond, null) : current?.Execution(owned, DateTime.Now.Millisecond, null);
-                    if (result != null) new OwnedCharacterClient().SetOwnedCharacter(result);
+                    if (result != null) owned = result;
                 }
             }
-            Note($"join {status}: level {before} -> {level} (BC's)");
+            var p = owned?.Parameter;
+            if (p != null)
+            {
+                p.CurrentHP = p.ConfirmedMaxHp();
+                p.CurrentMP = p.ConfirmedMaxMp();
+                new OwnedCharacterClient().SetOwnedCharacter(owned);
+            }
+            Note($"join {status}: level {before} -> {level} (BC's), HP {p?.CurrentHP} MP {p?.CurrentMP}");
         }
 
         // h (BC: C3/AA25, the final battle's order menu closes on its first frame with the 12 slots shuffled): the PR's
@@ -481,7 +437,7 @@ namespace BeyondChaos.PR
             string cell = "?";
             try
             {
-                var fc = UnityEngine.Object.FindObjectOfType<global::FieldMap>()?.fieldController;
+                var fc = global::PrKit.FieldMaps.Controller;
                 if (fc?.player != null)
                 {
                     var c = fc.ConvertWorldPositionToCellPosition(fc.player.transform.position);

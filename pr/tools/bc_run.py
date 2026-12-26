@@ -73,13 +73,28 @@ def describe(sub):
     return {"kind": "unknown", "type": kind}
 
 
-def run(rom, seed, mode="normal", flags="", say=print, capture=None, prepare=None, romfree=False):
+def each_alone(work, jobs, at_once=2):
+    """[work(job) for every job], each in a process of its own: BC keeps its state in its modules, and takes ~400 MB.
+    A child looks for `work` on this process's path; BC's folder, there after a run here, has a `tests` module."""
+    from concurrent import futures
+    path, src = list(sys.path), os.path.abspath(SRC)
+    sys.path[:] = [p for p in path if os.path.abspath(p) != src]
+    try:
+        with futures.ProcessPoolExecutor(at_once, max_tasks_per_child=1) as pool:
+            return list(pool.map(work, jobs))
+    finally:
+        sys.path[:] = path
+
+
+def run(rom, seed, mode="normal", flags="", say=print, capture=None, prepare=None, romfree=False, bingo=""):
     """BC on `rom` (vanilla US 1.0 bytes, or the ROM-free base): (output bytes, spoiler log).
     capture: a dict that gets "commands": what each command BC replaced does (its SNES command id ->
     BC's name, targeting byte, and describe() of its subroutine), recorded where BC names it
-    (CommandBlock.newname, which draws nothing: the seed stays the exe's).
+    (CommandBlock.newname, which draws nothing: the seed stays the exe's); "flags" (those that count in the end);
+    "bingo" (its cards' texts); "opening_colors" (tools/bc_opening.py).
     romfree: BC's input is tools/bc_basedata.py's data (no ROM): tools/bc_romfree.py's stand-ins go in
-    first. prepare: called once BC's modules are loaded (tools/bc_trace.py's recording)."""
+    first. prepare: called once BC's modules are loaded (tools/bc_trace.py's recording).
+    bingo: the answers to bingoboingo's questions (bingo_settings)."""
     src, home = os.path.abspath(SRC), os.path.abspath(HOME)
     if not os.path.isfile(os.path.join(src, "randomizer.py")):
         raise SystemExit(f"no Beyond Chaos source at {src} (FF6_BC_SRC)")
@@ -126,12 +141,13 @@ def run(rom, seed, mode="normal", flags="", say=print, capture=None, prepare=Non
 
         if capture is not None:
             skillrandomizer.CommandBlock.newname = newname
+        import bc_opening
         out = io.StringIO()
         t = time.time()
         try:
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), bc_opening.watch(randomizer) as opening:
                 randomizer.randomize(application="web", infile_rom_buffer=inb, outfile_rom_buffer=outb,
-                                     seed=seed_string(seed, mode, flags), **BINGO)
+                                     seed=seed_string(seed, mode, flags), **bingo_settings(bingo))
         finally:
             skillrandomizer.CommandBlock.newname = original_newname
         # bingoboingo's cards (BC writes bingo.<seed>.<n>.txt in its working folder, after the ROM and log are
@@ -149,6 +165,7 @@ def run(rom, seed, mode="normal", flags="", say=print, capture=None, prepare=Non
             capture["commands"] = {cid: {"name": text, "targeting": tgt, **describe(sub)}
                                    for cid, (text, sub, tgt) in sorted(named.items()) if cid is not None}
             capture["flags"] = effective_flags(randomizer)
+            capture["opening_colors"] = bc_opening.colors(opening)
         text = out.getvalue()
         for line in text.splitlines():
             if line.startswith("{'ord'"):
@@ -208,9 +225,21 @@ def fast_music():
 # bingoboingo's card settings: BeyondChaos.exe asks for them (its GUI's BingoPrompts / console.py); web mode takes
 # them as randomize()'s keywords and has none of its own (bc_run passed none: `size ** 2` on None, audit gap #2).
 # These are the exe's defaults: every square type (the console's blank answer, "aims"), a 5x5 grid, Normal
-# difficulty (the GUI's preselected choice), one card. Read only by manage_bingo, after the ROM and log: no draws
+# difficulty (the GUI's preselected choice), one card; the seed screen asks the same (Bingo.cs). Read only by manage_bingo, after the ROM and log: no draws
 # of the seed change.
 BINGO = {"bingo_type": "aims", "bingo_size": 5, "bingo_difficulty": "n", "bingo_cards": 1}
+
+
+def bingo_settings(text=""):
+    """The seed screen's answers ("aims,5,n,1", BcPlugin's Bingo.cs) -> randomize()'s keywords, in the ranges the exe's
+    window allows: kinds of squares, 2-7 squares a side, e/n/h, 1-99 cards. "" or anything unreadable: the defaults."""
+    out = dict(BINGO)
+    part = (text or "").split(",")
+    if len(part) != 4 or not (part[1].isdigit() and part[3].isdigit()):
+        return out
+    kinds = "".join(k for k in "aims" if k in part[0])
+    return {"bingo_type": kinds or out["bingo_type"], "bingo_size": min(max(int(part[1]), 2), 7),
+            "bingo_difficulty": part[2] if part[2] in ("e", "n", "h") else "n", "bingo_cards": min(max(int(part[3]), 1), 99)}
 
 
 def tools_stamp(tools_dir):
