@@ -191,7 +191,7 @@ def batch(seed, output=None):
             "script sc_e_0041", there(ids[CAFE], 90), "bcev"], ["script sc_e_0041 started"])
     request("shadow", "Shadow at Gau's father's house joins no party of four",
             ["story join 1 2 4 5", f"warp {ids[FATHERS_HOUSE]}", there(ids[FATHERS_HOUSE]), "eventstate",
-             "script sc_e_0097", "sleep 2", "until scene field; map \\d+;(?!.*; script ) 90",
+             "script sc_e_0097", "sleep 2", there("\\d+", 90),
              "eventstate", "story undo"], [r"party( \d+){4};"], FAIL + r"|party( \d+){5}")
     key, pr, tests = picked["plain"][0]
     _, (point, x, y, step), (to, _), _ = tests[0]
@@ -199,7 +199,7 @@ def batch(seed, output=None):
     old = d.check.before(pr, d.check.doors_of(d.sources[key], r)[0][0])[0][0]
     request("undo", "no seed: the first plain door leads where the game's does again",
             ["totitle", "bcapply none", "bccheck", "boot", f"warp {ids[pr]} {point}", there(ids[pr]), f"fieldcell {x} {y}",
-             f"press {step} 20", "until scene field; map \\d+;(?!.*; script ) 30"], [f"scene field; map {old};"])
+             f"press {step} 20", there(old)], [f"scene field; map {old};"])
     return {"name": NAME, "mod": "bc", "about": f"Beyond Chaos strangejourney, seed {seed} ({d.flags}): made by the mod's "
             "pr/tests/bc_doors_batch.py", "runs": [{"name": NAME, "kind": "kit", "game": "ff6", "fresh": True, "graphics": True,
                                                     "minutes": 45, "requests": out}]}
