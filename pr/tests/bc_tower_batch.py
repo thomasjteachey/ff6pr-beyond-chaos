@@ -185,7 +185,7 @@ def batch(seed_dir):
     point, x, y, keys = w.stroll(m)
     request("battle", f"a random battle in copied room {m}: BC's formations for it",
             [f"warp {m} {point}", there(m), f"fieldcell {x} {y}", "encounters cancel off next on", f"pace {keys} 24 30",
-             "until scene battle 40", "until enemies \\[monster 60", "endfight", there(m, 90) + " every 0.8 repeat press action", "encounters cancel on next off"],
+             "until scene battle 40", "until enemies \\[monster 60", "until battle phase Play 60", "endfight", there(m, 90) + " every 0.8 repeat press action", "encounters cancel on next off"],
             [f"enemies \\[monster ({foes}) "])
     hidden = next(i for i in w.made if rows[i]["bgm_id"] == "43")
     for rid, about, room, flag in [("secret", "the hidden room's chest: the secret item", hidden, None)] + \
@@ -205,7 +205,7 @@ def batch(seed_dir):
         else:
             foes = "|".join(map(str, w.monsters([party[room][flag]])))
             request(rid, about, to + onto(steps, ["press {} 4", "press action"]) +
-                    ["until scene battle 40 repeat press action", "until enemies \\[monster 60", "endfight", there(room, 90) + " every 0.8 repeat press action"],
+                    ["until scene battle 40 repeat press action", "until enemies \\[monster 60", "until battle phase Play 60", "endfight", there(room, 90) + " every 0.8 repeat press action"],
                     [f"enemies \\[monster ({foes}) "])
     request("narshe", "the school's guard is the healer: the party gets its HP back",
             ["warp 3", there(3), "until busy False 60 check bcev", "script sc_e_0019", there(3, 60)], ["script sc_e_0019 started"])
