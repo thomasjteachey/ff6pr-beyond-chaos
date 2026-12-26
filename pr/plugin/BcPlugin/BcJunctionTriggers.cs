@@ -477,9 +477,8 @@ namespace BeyondChaos.PR
                 }
                 // death casts (not from a Decisive attacker)
                 if (l.Died && !decisive && !BcJunctionLast.Standing(t)) DeathCasts += Death(t, a);
-                // Final Fenix: its Reraise spent, Phoenix revives its side
-                if (l.Lost(ConditionType.Reraise) && BcJunction.Alive(t) && Has(t, "final_fenix") &&
-                    CastWide(t, Spell("phoenix"), true, "Final Fenix") != null) DeathCasts++;
+                // Final Fenix: felled with Reraise on; once that has raised it, Phoenix revives its side
+                if (l.Died && l.Before.Contains(ConditionType.Reraise) && Has(t, "final_fenix")) BcJunctionLast.WillRise(t);
                 // Firestarter: an ally frozen: Fire on the holder's whole side
                 if (l.Gained(ConditionType.Freeze))
                     foreach (var f in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).Where(u => u.Pointer != t.Pointer && CanAct(u)).ToList())
