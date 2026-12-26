@@ -16,7 +16,8 @@ namespace BeyondChaos.PR
     // Beyond Chaos's light events (tools/bc_events.py: the seed's scripts, lines and tables, and bc_events.json
     // in the seed folder for this class). Our scripts call SysCall "BC:<name> [args]" where the plugin does a
     // seed's part; the game's SysCall instruction looks names up in its table, so a prefix takes ours and
-    // leaves every other call alone. Hooks: shadowstays (the PR's after-battle draw for Shadow leaving).
+    // leaves every other call alone. Hooks: shadowstays (the PR's after-battle draw for Shadow leaving; the cave modes'
+    // runaway too, whose calls are in BcCaves.cs).
     //   BC:log <text>       a line in the log (tests)
     //   BC:join S L         character S joins (the game's call), raised to level L
     //   BC:gil N / BC:pay N N gil more / take N if the party has it (map-local 0 = 1 paid, else 0)
@@ -62,8 +63,8 @@ namespace BeyondChaos.PR
         // the seed has this event flag (and BC's data is installed)
         internal static bool On(string flag) => Plugin.BcMode && Root != null && flags.Contains(flag);
 
-        internal static JsonElement? Part(string flag) =>
-            On(flag) && Root.Value.TryGetProperty(flag, out var p) ? p : (JsonElement?)null;
+        internal static JsonElement? Part(string flag, string name = null) =>
+            On(flag) && Root.Value.TryGetProperty(name ?? flag, out var p) ? p : (JsonElement?)null;
 
         internal static int Flag(DataStorage.Category c, int index) => DataStorage.Instance?.Get(c, index) ?? -1;
 
@@ -152,8 +153,8 @@ namespace BeyondChaos.PR
                         if (mc.IsFirstClock() && parts.Length > 1)
                             GameText.Set(parts[1], SeedInfoText());
                         break;
-                    default:
-                        Plugin.L.LogWarning($"[bc] events: unknown call {name}");
+                    default:          // the cave modes' own (BcCaves.cs)
+                        if (!BcCaves.Call(parts, mc)) Plugin.L.LogWarning($"[bc] events: unknown call {name}");
                         break;
                 }
             }
@@ -322,6 +323,11 @@ namespace BeyondChaos.PR
         {
             try
             {
+                if (BcCaves.Draw())
+                {
+                    __result = 0;
+                    return false;
+                }
                 if (!On("shadowstays")) return true;
                 DataStorage.Instance?.Set(DataStorage.Category.kScriptLocalVariable, 3, 0);
                 __result = 0;

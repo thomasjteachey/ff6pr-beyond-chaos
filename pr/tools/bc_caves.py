@@ -85,6 +85,18 @@ def plan(capture, data, vanilla, log=print):
     return cloner
 
 
+def game_files():
+    """The game's files a cave may read (bc_bundle: the player's generator takes them from the player's game): any room
+    of the game may be in one, a rest stop or with other doors, and the scripts its start, stops and end begin from."""
+    import bc_cave_people as CP
+    import bc_cave_story as CS
+    import bc_events as B
+    import room_clones as RC
+    import room_doors as D
+    told = {n for mode in MODES for n in B.SCRIPTS[f"mode:{mode}"]} | {CS.CHANGE_PARTY, *CP.ARENA_AFTER}
+    return RC.game_files(rewired=D.index()) + sorted(map(B.script_rel, told))
+
+
 def title(cave, m):
     """The message key of what a room says when one enters it: its place on the way, as BC names it. The first rooms and
     the rest stops, none's place, say nothing."""
@@ -152,13 +164,7 @@ def know(cloner, out, rom, log=print):
     return CP.Know(cast={n: CP.pr_status(who) for n, who in CS.cast(cloner.mod).items()}, levels=CS.start(cloner.mod)["levels"],
                    shops=shops, parties=fights(cloner, out, rom, log),
                    espers={e: (M.esper_content(e), bc_gifts.content_name(M.esper_content(e))) for e in range(27)},
-                   arena={name: PS.load(name) for name in CP.ARENA_AFTER}, change_parties=change_parties)
-
-
-def change_parties(s):
-    """Instructions: the three parties' members anew, each with its own leader again after it."""
-    from pr_script import op
-    return [op("SysCall", s=["パーティ編成：３パーティ"]), op("SysCall", s=["BC:leaders"])]
+                   arena={name: PS.load(name) for name in CP.ARENA_AFTER}, change_parties=CS.change_parties(cloner.mod))
 
 
 def apply(cloner, out, rom, log=print):

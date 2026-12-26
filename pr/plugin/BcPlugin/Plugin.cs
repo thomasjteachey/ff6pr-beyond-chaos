@@ -131,6 +131,7 @@ namespace BeyondChaos.PR
             Defer("battle side", () => BcBattle.Patch(harmony));   // bc-battle: codes, item specials, junction effects
             Defer("junction", () => BcJunction.Patch(harmony));    // bc-junction: BC's junction effects (BcJunction*.cs)
             Defer("events", () => BcEvents.Patch(harmony));        // bc-events: BC's light events (SysCall "BC:...", shadowstays...)
+            Defer("caves", () => BcCaves.Patch(harmony));          // ancientcave, speedcave, racecave: parties, levels, the runaway
             Defer("guide movement", () => BcGuide.Patch(harmony)); // the guide's Msg/Select must not also move the player
             Defer("art", () => BcSprites.Patch(harmony));          // bc-sprites: the kit's ArtSwap serves the seed's sprites/
             Defer("title demo", () => PrKit.Ff6.TitleDemoColors.Install(harmony));

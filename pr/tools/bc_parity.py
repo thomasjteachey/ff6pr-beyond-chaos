@@ -1,7 +1,7 @@
 """The ROM-free Beyond Chaos generator against the real-ROM one (dev tool, needs the vanilla ROM): the same seed
 made both ways must give the same seed folder (as tools/wc_parity.py does for WC).
 
-  python tools/bc_parity.py [--keep DIR] [--draws] [--live] SEED PRESET_OR_- [FLAGS...]
+  python tools/bc_parity.py [--keep DIR] [--draws] [--live] [--mode MODE] SEED PRESET_OR_- [FLAGS...]
   python tools/bc_parity.py [--keep DIR] --codes SEED     every option no preset has, a handful to a seed
 
 PRESET is one of BC's presets ("New Player", "Intermediate Player", ...: tools/bc_trace.py preset_flags) or
@@ -10,7 +10,9 @@ PRESET is one of BC's presets ("New Player", "Intermediate Player", ...: tools/b
 game guide BC writes). --draws first compares BC's random draws stage by stage (tools/bc_trace.py, faster to
 read when something differs). --codes: the data a player's generator has (tools/bc_basedata.py) was traced on the
 presets, so an option outside them can read something it lacks. Both seeds are made from one snapshot of the tools
-and pr/data (other sessions edit them all day; --live: from the tools as they are). Exit 0 when they're the same.
+and pr/data (other sessions edit them all day; --live: from the tools as they are). The files of the game the ROM-free
+seed opens must all be in a player's generator too (bc_bundle: VANILLA_DIRS, vanilla_files). Exit 0 when the seeds are
+the same and nothing is missing.
 """
 import filecmp
 import json
@@ -27,6 +29,27 @@ sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401
 
 VOLATILE = ("created", "seconds")
+MODE = "normal"
+# bc_seed.py with a list of the game's files it opens: python -c WATCH LIST_FILE bc_seed.py ARGS...
+WATCH = """
+import os, runpy, sys
+to, script = sys.argv[1:3]
+sys.argv = sys.argv[2:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
+import kitpath, prdata
+root, seen = os.path.normcase(os.path.abspath(prdata.VANILLA)) + os.sep, set()
+def hook(event, args):
+    if event == "open" and isinstance(args[0], str):
+        path = os.path.normcase(os.path.abspath(args[0]))
+        if path.startswith(root):
+            seen.add(path[len(root):].replace(os.sep, "/"))
+sys.addaudithook(hook)
+try:
+    runpy.run_path(script, run_name="__main__")
+finally:
+    with open(to, "w", encoding="utf-8") as f:
+        f.write("\\n".join(sorted(seen)))
+"""
 
 
 def snapshot(tmp):
@@ -64,7 +87,8 @@ def make(seed, preset, flags, out, romfree):
     if SNAP:
         env.update(SNAP[1])
         tools, cwd = os.path.join(SNAP[0], "tools"), SNAP[0]
-    cmd = [sys.executable, os.path.join(tools, "bc_seed.py"), "--seed", seed, "--out", out]
+    cmd = [sys.executable] + (["-c", WATCH, out + ".reads"] if romfree else [])
+    cmd += [os.path.join(tools, "bc_seed.py"), "--seed", seed, "--mode", MODE, "--out", out]
     if preset and preset != "-":
         cmd += ["--preset", preset]
     if flags:
@@ -103,6 +127,15 @@ def compare(a, b):
             if fn != "generate.log" and not os.path.exists(os.path.join(a, rel)):
                 diffs.append(f"only in the ROM-free seed: {rel}")
     return diffs
+
+
+def missing(out):
+    """The game's files the ROM-free seed at `out` opened that a player's generator doesn't have."""
+    import bc_bundle
+    with open(out + ".reads", encoding="utf-8") as f:
+        read = f.read().split()
+    have = {f.lower() for f in bc_bundle.vanilla_files()}
+    return [f for f in read if f not in have and f.split("/")[0] not in bc_bundle.VANILLA_DIRS]
 
 
 def draws(seed, preset, flags, tmp):
@@ -170,7 +203,7 @@ def codes(seed, tmp):
             with futures.ThreadPoolExecutor(2) as pool:
                 for done in [pool.submit(make, seed, "-", flags, a, False), pool.submit(make, seed, "-", flags, b, True)]:
                     done.result()
-            diffs = compare(a, b)
+            diffs = compare(a, b) + [f"not in a player's generator: {f}" for f in missing(b)]
         except SystemExit as e:
             diffs = [str(e)]
         print(f"{'DIFFERS' if diffs else 'same'}: {' '.join(new)}" + "".join(f"\n    {d}" for d in diffs[:12]), flush=True)
@@ -182,11 +215,13 @@ def codes(seed, tmp):
 
 
 def main(argv):
-    global SNAP
+    global SNAP, MODE
     keep, with_draws, live, sweep = None, False, False, False
-    while argv[:1] in (["--keep"], ["--draws"], ["--live"], ["--codes"]):
+    while argv[:1] in (["--keep"], ["--draws"], ["--live"], ["--codes"], ["--mode"]):
         if argv[0] == "--keep":
             keep, argv = argv[1], argv[2:]
+        elif argv[0] == "--mode":
+            MODE, argv = argv[1], argv[2:]
         elif argv[0] == "--draws":
             with_draws, argv = True, argv[1:]
         elif argv[0] == "--codes":
@@ -209,6 +244,10 @@ def main(argv):
         print("ROM-free: ", make(seed, preset, flags, b, True))
         diffs = compare(a, b)
         print("\n".join(diffs) if diffs else "the same seed folder")
+        lacking = missing(b)
+        print("\n".join(["not in a player's generator:"] + lacking) if lacking else
+              "every file of the game it opened is in a player's generator")
+        diffs += lacking
         return 1 if diffs else 0
     finally:
         if not keep:

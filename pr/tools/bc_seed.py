@@ -422,7 +422,7 @@ def main():
         import traceback
         log.write(traceback.format_exc())
         say(f"warning: BC's events weren't made: {e}")
-    if a.mode in bc_caves.MODES and f"mode:{a.mode}" in info.get("events", {}).get("failed", [f"mode:{a.mode}"]):
+    if a.mode in bc_caves.MODES and ("events" not in info or f"mode:{a.mode}" in info["events"].get("failed", ())):
         say("error: the cave's start and end weren't made")       # nothing of the story is left to play instead
         raise SystemExit(1)
     # bc-doors: the shuffled doors, after bc_events (the seed's copies of its map files are changed): files/, script and

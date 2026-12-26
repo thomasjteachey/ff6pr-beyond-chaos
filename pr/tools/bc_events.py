@@ -51,6 +51,7 @@ NEW_SCRIPTS = {}
 NEW_LAYERS = {}
 
 MAP_REL = "{group}/Assets/GameAssets/Serial/Res/Map/{folder}/{sub}/{file}"
+BATTLE_REL = "battle_script/Assets/GameAssets/Serial/Res/Battle/BattleScript/{}.json"
 ZOZO_ARRIVAL = "sc_e_0735_1"
 
 
@@ -58,7 +59,7 @@ def script_rel(name):
     if name == ZOZO_ARRIVAL:
         # sc_e_0735 warps to map 475 (Map_30690). Map_30680 has a different script of the same name.
         return MAP_REL.format(group="map_30690", folder="Map_30690", sub="Map_30690", file=name + ".json")
-    return S.rel(name)
+    return BATTLE_REL.format(name) if name.startswith("sc_b_") else S.rel(name)
 
 
 def new_rel(name):

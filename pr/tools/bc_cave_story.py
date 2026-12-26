@@ -83,6 +83,7 @@ SUMMIT_AT = (571, 1)
 LAST = "sc_bc_cave_last_{}"            # racecave: after its first, second and third last fight
 LAST_ROOM = ("map_30871", "Map_30871", "Map_30871_29")
 THREE_PARTIES = "パーティ編成：３パーティ"
+RUNS = ("sc_b_0239", "sc_b_2006", "sc_b_2008")                          # the battles after which Shadow may leave
 RACE_BOSSES = {0xC18A4: ("sc_e_0972", 485), 0xC184B: ("sc_e_0992", 447), 0xC16DD: ("sc_e_0996", 469),
                0xC171D: ("sc_e_0997", 470), 0xC1756: ("sc_e_0994", 471)}       # the PR's script and party of each
 _REL = "{0}/Assets/GameAssets/Serial/Res/Map/{1}/{2}/{3}"
@@ -91,7 +92,8 @@ _REL = "{0}/Assets/GameAssets/Serial/Res/Map/{1}/{2}/{3}"
 def register(scripts, map_files, new_scripts, handlers):
     """This module's part of bc_events' lists: the files a cave seed changes and what makes them."""
     for mode in MODES:
-        scripts[f"mode:{mode}"] = [OPENING, WHEEL, MENU, LANDING, LEFT, SUMMIT, LINEUP, *(n for n, _ in RACE_BOSSES.values())]
+        scripts[f"mode:{mode}"] = [OPENING, WHEEL, MENU, LANDING, LEFT, SUMMIT, LINEUP, *RUNS,
+                                   *(n for n, _ in RACE_BOSSES.values())]
         handlers[f"mode:{mode}"] = story
     map_files["caves"] = [(*DECK, "entity_default.json")]
     new_scripts[MATE] = new_scripts[GUIDE] = DECK
@@ -99,12 +101,12 @@ def register(scripts, map_files, new_scripts, handlers):
 
 
 def story(ctx):
-    import bc_cave_people as CP
     race = ctx.mode == "racecave"
-    s, who = start(ctx.rom), {n: CP.pr_status(c) for n, c in cast(ctx.rom).items()}
+    s, who = start(ctx.rom), _statuses(ctx.rom)
     begin(ctx, s, who)
     deck(ctx)
     take_off(ctx, s, who, [who[n] for n in leaders(ctx.rom)] if race else None)
+    runs_away(ctx, who[s["runaway"]])
     end = finale(ctx.rom) if race else None
     ends(ctx, s, who, end)
     out = {"cast": {str(n): w for n, w in who.items()}, "levels": {str(who[n]): lv for n, lv in s["levels"].items()},
@@ -135,14 +137,14 @@ def begin(ctx, s, who):
     assert ms[1]["mnemonic"] == "SysCall" and ms[2]["mnemonic"] == "Branch" and ms[2]["operands"]["iValues"][:2] == [7, 1], \
         "the opening changed"
     ops = [op("Branch", i=[7, 1, "@vanilla"], s=["MapLocalVariable", EQ, "imm"])]      # the title's demo
-    ops += [op("SysCall", s=[E.LEAVE + n]) for n in E.OPENING_PARTY]
+    ops += [op("SysCall", s=["BC:gone 1"])] + [op("SysCall", s=[E.LEAVE + n]) for n in E.OPENING_PARTY[1:]]     # no gear stays
     ops += [_flag(True, *f) for f in E.wor_flags() + E.FALCON_STORY] + [_flag(False, *f) for f in E.FALCON_STORY_OFF]
     for n in s["starters"]:                # one by one to the reserve, so that there is always room; the pilot stays
         if n != s["pilot"]:
-            ops += [op("SysCall", s=[f"BC:join {who[n]} {s['levels'][n]}"]), op("SysCall", s=[f"BC:reserve {who[n]}"])]
+            ops += [op("SysCall", s=[f"BC:come {who[n]} {s['levels'][n]}"]), op("SysCall", s=[f"BC:reserve {who[n]}"])]
         if n != s["runaway"]:
             ops.append(_flag(True, CP.GONE, CP.FRIENDS + n))              # nobody waits for himself in a rest stop
-    ops.append(op("SysCall", s=[f"BC:join {who[s['pilot']]} {s['levels'][s['pilot']]}"]))
+    ops.append(op("SysCall", s=[f"BC:come {who[s['pilot']]} {s['levels'][s['pilot']]}"]))
     for e in s["espers"]:
         ops += [op("GetItem", i=[idmap.esper_content(e), 1]), _flag(True, CP.GONE, CP.ESPERS + e)]
     ops += [op("ChangeGpsData", i=[2]), op("ChangeMap", i=[*DECK_AT, 0, 0, 1, 0]), op("Exit")]
@@ -219,11 +221,10 @@ def take_off(ctx, s, who, lead):
     ms = sc["Mnemonics"]
     assert ms[6]["mnemonic"] == "OrganizePartySlot" and ms[7]["operands"]["sValues"][0] == THREE_PARTIES, \
         "the menu before Kefka's Tower changed"
-    guests = [who[14], who[15]]
-    ms[6] = op("SysCall", s=[f"BC:guests {guests[0]} {guests[1]}"])       # who came along can be found again
+    ms[6] = op("Nop")
     if lead:
-        PS.hook(sc, 8, "bc_leaders", [op("SysCall", s=[hold(dict(enumerate(([w] for w in lead), 1)))]), op("Jump", i=["@vanilla"])])
-        PS.hook(sc, 7, "bc_teams", [op("SysCall", s=[teams(dict(enumerate(([w] for w in lead), 1)))]), op("Jump", i=["@vanilla"])])
+        ms[7] = op("Nop")
+    PS.hook(sc, 6, "bc_cave", guests_out(who) + (three_parties([[w] for w in lead]) if lead else []))
     sc = ctx.script(LANDING)
     ms = sc["Mnemonics"]
     assert ms[21]["operands"]["sValues"][0] == "E0966_01_542_a_01" and ms[26]["mnemonic"] == "ShowMapTitle", "the landing changed"
@@ -234,16 +235,57 @@ def take_off(ctx, s, who, lead):
     ms[18] = op("SysCall", s=[f"BC:pilot {who[s['pilot']]}"])
 
 
-def teams(parties, levels=None):
-    """The call that puts these characters, and no others, into the three parties ({1-3: [status]}); with levels
-    ({status: level}) those who never joined come at theirs."""
+def guests_out(who):
+    """The two guests leave, and can be found again."""
+    import bc_cave_people as CP
+    from pr_script import op
+    return [op("SysCall", s=[f"BC:guests {who[14]} {who[15]}"]), *(_flag(False, CP.GONE, CP.FRIENDS + n) for n in (14, 15))]
+
+
+def three_parties(teams, levels=None, out=()):
+    """The menu for three parties: these characters ([[status], ...]) stand in theirs for good, nobody else in any; those
+    of `out` can't be chosen. With levels ({status: level}) who isn't there comes at his."""
+    from pr_script import op
     lv = levels or {}
-    return "BC:teams " + "|".join(",".join(f"{w}:{lv.get(w, 1)}" for w in parties.get(k, ())) for k in (1, 2, 3))
+    absent = " " + ",".join(map(str, out)) if out else ""
+    return [op("SysCall", s=["BC:teams " + "|".join(",".join(f"{w}:{lv.get(w, 1)}" for w in t) for t in teams)]),
+            op("SysCall", s=["KIT:party_menu " + "|".join(",".join(map(str, t)) for t in teams) + absent])]
 
 
-def hold(parties, out=()):
-    """The call that puts these characters back into their parties after a menu, and `out` out of all."""
-    return "BC:hold " + "|".join(",".join(map(str, parties.get(k, ()))) for k in (1, 2, 3)) + "|" + ",".join(map(str, out))
+def change_parties(data):
+    """Of a cave: the instructions that let one change the three parties in a rest stop (racecave: BC's leaders again, the
+    guests gone), and the one who came in walks on."""
+    from pr_script import label, op
+    who = _statuses(data)
+
+    def ops(s):
+        out = [*guests_out(who), op("ColorFade", i=BLACK), op("HideMob"), *three_parties([[who[n]] for n in leaders(data)]),
+               op("FadeOut", i=BLACK, r=[0.7]), op("RestoreMob"), op("ColorFade")]
+        for k in (2, 3):
+            out.append(op("Branch", i=[1, k, f"@party_{k}"], s=["MapLocalVariable", EQ, "imm"]))
+        for k in (1, 2, 3):
+            out += [label(f"party_{k}"), op("ChangePartySlot", i=[k, 1]), op("FadeIn", i=BLACK, r=[0.7]), op("Exit")]
+        return out
+    return ops
+
+
+def runs_away(ctx, status):
+    """After a battle: what the game's scripts do with Shadow, with him who may leave here (the draw is BcCaves.cs's)."""
+    from pr_script import op
+    for n in RUNS:
+        ms = ctx.script(n)["Mnemonics"]
+        acts = [o["operands"]["iValues"] for o in ms if o["mnemonic"] == "BattleAction" and o["operands"]["iValues"][2] in (5079, 5080, 5081)]
+        gone = [k for k, o in enumerate(ms) if o["mnemonic"] == "SysCall" and o["operands"]["sValues"][0] == "バトルでシャドウ離脱"]
+        assert [a[:2] + a[3:5] for a in acts] == [[1, 4, 1, 4]] * 3 and len(gone) == 1, f"{n} changed"
+        for a in acts:
+            a[1] = a[4] = status
+        ms[gone[0]] = op("SysCall", label=ms[gone[0]].get("label", ""), s=[f"BC:runs {status}"])
+
+
+def _statuses(data):
+    """{place in the cast: the PR's status id}"""
+    import bc_cave_people as CP
+    return {n: CP.pr_status(c) for n, c in cast(data).items()}
 
 
 def ends(ctx, s, who, race):
@@ -261,12 +303,11 @@ def ends(ctx, s, who, race):
     for k in range(84, 204):
         if ms[k]["mnemonic"] == "Msg":
             ms[k] = op("Nop", label=ms[k].get("label", ""))
-    ops = [op("SysCall", s=[f"BC:guests {who[14]} {who[15]}"])]
+    ops = guests_out(who)
     if race:
-        at = {k: [who[n] for n in v] for k, v in race["parties"].items()}
         out = [who[n] for n in race["locked"] if not any(n in v for v in race["parties"].values())]
-        ops += [op("SysCall", s=[teams(at, {who[n]: lv for n, lv in s["levels"].items()})]), op("SysCall", s=[THREE_PARTIES]),
-                op("SysCall", s=[hold(at, out)])]
+        ops += three_parties([[who[n] for n in race["parties"][k]] for k in (1, 2, 3)],
+                             {who[n]: lv for n, lv in s["levels"].items()}, out)
     lineup = [op("ChangeMap", i=[*SUMMIT_AT, 0, 0, 1], s=[LINEUP]), op("Exit")]
     if race:
         fought = boss_parties(ctx, {k: (pack, LAST_ROOM[2], bg) for k, (pack, bg) in enumerate(race["fights"], 1)} |

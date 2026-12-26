@@ -74,6 +74,7 @@ namespace BeyondChaos.PR
             Harness.StateParts.Add(() => Plugin.BcMode ? BcGuide.State() : "guide off (no BC data)");
             BcSelfTests.Register();   // bc-battle: bcselftest (the battle side's in-battle checks), bcselftests
             BcEvents.Register();      // bc-events: bcev (the seed's event flags, map, party), bcflag
+            BcCaves.Register();       // the cave modes: bccave (parties, runaway)
             BcChecks.Register();      // the kit's self-test runner: selftest SPEC ([SelfTest] methods in any BcPlugin file)
             Kit.Info("[bc] harness commands: bc, bcgen, bcapply, bccheck, bcscreen, bcguide, textwidth");
         }

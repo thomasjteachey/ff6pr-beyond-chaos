@@ -176,8 +176,9 @@ def data_files(gen):
 
 def vanilla_files():
     """The game's files beside VANILLA_DIRS that the generator reads, relative to prdata.VANILLA: VANILLA_GLOBS, every
-    map file a seed can change (the generator edits its own copies), the monster boxes' scripts, what `d`
-    and `strangejourney` read."""
+    map file a seed can change (the generator edits its own copies), the monster boxes' scripts, what `d`,
+    `strangejourney` and the cave modes read."""
+    import bc_caves
     import bc_events
     import bc_entrances
     import bc_tower
@@ -188,6 +189,7 @@ def vanilla_files():
            for pattern in VANILLA_GLOBS for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True)}
     out |= {rel for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files()
             + bc_events.READS + bc_tower.game_files() + bc_entrances.game_files(ff6snes.rom_bytes(P.VANILLA_ROM))
+            + bc_caves.game_files()
             if os.path.exists(os.path.join(P.VANILLA, *rel.split("/")))}
     return sorted(out)
 
