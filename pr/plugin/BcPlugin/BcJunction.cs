@@ -108,6 +108,7 @@ namespace BeyondChaos.PR
                 var bm = BattlePlugManager.Instance();
                 if (bm == null || !bm.IsBattle()) return;
                 BcJunctionMore.Update();
+                BcJunctionTicks.Update();
                 BcJunctionLast.Update();
                 if (UnityEngine.Time.frameCount % 15 == 0) BcJunctionMore.SyncMages();
             }
@@ -137,7 +138,8 @@ namespace BeyondChaos.PR
         static string FiredCommand(string[] a)
         {
             if (a.Length > 0 && a[0] == "clear") { fired.Clear(); return "bcjfired: cleared"; }
-            return $"bcjfired: {fired.Count} kinds, {fired.Values.Sum()} times: {string.Join(", ", fired.OrderByDescending(f => f.Value).Select(f => $"{f.Key} {f.Value}"))}";
+            return $"bcjfired: {fired.Count} kinds, {fired.Values.Sum()} times: {string.Join(", ", fired.OrderByDescending(f => f.Value).Select(f => $"{f.Key} {f.Value}"))}" +
+                   (Testing ? " (not counting: a bcjgrant is on, `bcjgrant clear` ends it)" : "");
         }
 
         static string GrantCommand(string[] a)

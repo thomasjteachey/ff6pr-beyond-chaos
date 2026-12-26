@@ -231,13 +231,11 @@ class Tables(unittest.TestCase):
         a, b = bc_run.each_alone(tables, (False, True))
         self.assertEqual(a["short"], b["short"])
         self.assertEqual(a["enters"], b["enters"])
-        self.assertEqual(a["revealed"], b["revealed"])
 
 
 def tables(romfree):
     vanilla, data, _ = B.make_seed(SEEDS[0], romfree=romfree)
-    at, patch, _ = B.REVEALED
-    return {"short": json.dumps(B.short_entrances(data)), "enters": B.enters(data), "revealed": data[at:at + len(patch)] == patch}
+    return {"short": json.dumps(B.short_entrances(data)), "enters": B.enters(data)}
 
 
 if __name__ == "__main__":

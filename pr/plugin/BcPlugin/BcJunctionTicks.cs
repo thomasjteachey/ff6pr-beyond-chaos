@@ -58,6 +58,7 @@ namespace BeyondChaos.PR
             int body = BcJunction.IsPlayer(u) ? p.ConfirmedVitality() : BcJunctionStats.Level(u);
             int lost = Math.Min(p.CurrentHP, BcJunctionMath.SapTick(p.ConfirmedMaxHp(), body, BcJunction.Rng.Next));
             BcJunctionActs.ChangeHp(u, -lost);
+            if (p.CurrentHP <= 0) Down(u, p);
             Leeched++;
             foreach (var h in holders) BcJunctionActs.ChangeHp(h, lost);
         }
@@ -96,6 +97,7 @@ namespace BeyondChaos.PR
                     MpTicks++;
                     return;
                 }
+                if (damage && was.Hp > 0 && p.CurrentHP <= 0) Down(u, p);
                 if (delta < 0 && damage && BcJunction.Used("leech"))
                     foreach (var h in (BcJunction.IsPlayer(u) ? BcJunction.Enemies() : BcJunction.Party()).Where(BcJunction.Alive).ToList())
                     {
@@ -108,7 +110,37 @@ namespace BeyondChaos.PR
             catch (Exception e) { Hooks.WarnOnce("bc-junction-tick", e); }
         }
 
+        // A fall to Poison or Sap comes between acts, where the act handlers don't look. BC's hooks sit where Wound is
+        // written (C2/4585, C2/4606) and in the pass over the fallen after it (C2/06F3), so any fall sets them off.
+        // Answered a frame later: the game is going through its statuses here
+        static readonly List<BattleUnitData> felled = new List<BattleUnitData>();
+        internal static int Falls;
+
+        static void Down(BattleUnitData u, Last.Data.CharacterParameterBase p)
+        {
+            if (BcJunctionLast.Standing(u)) p.CurrentHP = 1;     // its last casts come first
+            else felled.Add(u);
+        }
+
+        internal static void Update()
+        {
+            if (felled.Count == 0) return;
+            var now = felled.ToList();
+            felled.Clear();
+            foreach (var u in now)
+            {
+                if (u.BattleUnitDataInfo?.Parameter is not { CurrentHP: <= 0 }) continue;      // raised already
+                Falls++;
+                Hooks.NoteOnce("bc-junction-tick-fall", () => $"{BcJunction.Tag} first fall to a status tick: {BcJunction.Who(u)}");
+                bool rises = BcJunction.HasStatus(u, ConditionType.Reraise);
+                BcJunctionTriggers.Fell(u, rises);
+                BcJunctionItems.Fell(u, rises);
+                BcJunctionProcs.GiveBack(u);
+                BcJunctionRewards.Fell(u, rises);
+            }
+        }
+
         // Juggernaut / Burst's drift: on the kit's status clock (BcJunctionClock, SnesStatusClock.StepKind)
-        internal static void Clear() { }
+        internal static void Clear() => felled.Clear();
     }
 }

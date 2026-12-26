@@ -306,6 +306,8 @@ namespace BeyondChaos.PR
         }
 
         // tests (harness bcanswer): a script's menus answered from a queue, at once (nothing queued: the game's own menu)
+        // Not for a question that ends its script (Namingway's): the window stays up and the script never ends, so press the
+        // buttons of the real menu there.
         static readonly Queue<int> Answers = new Queue<int>();
         internal static readonly List<string> Selects = new List<string>();
 

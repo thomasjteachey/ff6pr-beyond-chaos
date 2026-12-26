@@ -14,6 +14,7 @@
   <Import Project="$(KitProps)" />
   <ItemGroup>
     <None Include="bc_flags.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="art\*.png" LogicalName="%(Filename)%(Extension)" />   <!-- the title's logo: tools/bc_title_art.py draws it -->
   </ItemGroup>
   <!-- dotnet build -c Release -p:Deploy=true  (the game closed): the plugin folder only; the generator,
        baseline and Magicite folder come from tools/bc_bundle.py (kit.py deploy bc) -->

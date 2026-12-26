@@ -128,7 +128,7 @@ namespace BeyondChaos.PR
             Kit.Info($"{BcJunction.Tag} Add Steal: {BcJunction.Who(thief)} took {take} gil");
         }
 
-        static void GiveBack(BattleUnitData fallen)
+        internal static void GiveBack(BattleUnitData fallen)
         {
             if (takenGil.Remove(fallen.Pointer, out int gil)) new Last.Management.OwnedItemClient().AddGil(gil);
         }

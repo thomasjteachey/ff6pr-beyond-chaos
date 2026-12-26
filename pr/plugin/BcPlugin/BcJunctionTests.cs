@@ -31,7 +31,7 @@ namespace BeyondChaos.PR
             BcJunctionActs.After.Add(("test-log", (act, units) =>
             {
                 if (!logging) return;
-                Landed.Add(new Log { Act = act, Units = units, Time = UnityEngine.Time.realtimeSinceStartup });
+                Landed.Add(new Log { Act = act, Units = units, Time = Now });
                 if (Landed.Count > 400) Landed.RemoveRange(0, 100);
             }));
             Core();
@@ -176,10 +176,11 @@ namespace BeyondChaos.PR
 
         // --- helpers ------------------------------------------------------------------------------------
 
-        internal static float Now => UnityEngine.Time.realtimeSinceStartup;
+        internal static float Now => BcSelfTests.Now;
 
         internal static void Begin()
         {
+            BcSelfTests.Quiet = true;
             logging = true;
             BcJunction.Testing = true;
             BcJunctionDamage.Logging = true;
@@ -207,7 +208,7 @@ namespace BeyondChaos.PR
         static readonly ConditionType[] Scratch =
         {
             ConditionType.Doom, ConditionType.Heist, ConditionType.Regeneration, ConditionType.Reraise, ConditionType.Sleep,
-            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent,
+            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent, ConditionType.Slip,
         };
 
         internal static void Tidy()

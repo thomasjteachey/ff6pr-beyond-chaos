@@ -51,7 +51,6 @@ DOORS = "bc_doors"                 # the report in the seed folder
 
 VERSIONS = ("ScenarioFlag4", 64)   # the party's version of a place that is one room here (Narshe): free in the game and
                                    # in this mod (bc_events uses 0-31)
-REVEALED = (0xC5173, bytes((0x45, 0x45)), (363, (10, 13)))   # BC's patch of the Fanatics' Tower's door, and the door
 
 
 # --- SNES side ------------------------------------------------------------------------------------
@@ -153,8 +152,7 @@ def plan(flags, data, vanilla, mode="normal", log=print):
     import ff6snes as S
     import bc_rooms
     import room_clones as RC
-    at, patch, door = REVEALED
-    rules = bc_rooms.rules(enters=enters(data), versions=VERSIONS, opened=[door] if data[at:at + len(patch)] == patch else [])
+    rules = bc_rooms.rules(enters=enters(data), versions=VERSIONS)
     cloner = RC.Cloner(vanilla, data, {}, rewired={m: None for m in pool(vanilla)}, rules=rules, log=log,
                        map_row=lambda c: RC.settings(vanilla, data, c.snes))
     S.extend(data, own_rooms=cloner.own_rooms())
