@@ -50,7 +50,7 @@ def halves(tag):
     spells, dances = [], []
     for a, name in SPELLS.items():
         spells += ["unithp p0 900 900", f"act p0 7 {a} e0 turn", "sleep 1.2"]              # Terra's own MP pays for one spell
-        for n in range(1, 5):
+        for n in range(1, 10):          # over the whole act: a slow picture or a late turn moves the spell along
             spells += [shot(f"spell-{name}-{n}"), "sleep 0.4"]
         spells += ["sleep 3"]
     for a, name in DANCES.items():      # a dancer keeps to the first dance, so each has a battle of its own
