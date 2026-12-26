@@ -32,6 +32,10 @@ ROM (`rom/vanilla/`). None of these are in this repository; players need no ROM.
     .venv/Scripts/python tools/bc_seed.py --seed 9859608359 --preset "New Player" --out build/seed
     cd plugin/BcPlugin && dotnet build -c Release
 
+What another mod could use belongs in the kit. This repository holds only what is Beyond Chaos's own, and never uses another
+mod's code: see the kit's [three levels](https://github.com/thomasjteachey/ffpr-kit/blob/main/pr/docs/layers.md). CI checks it, and so
+does `python kit/pr/tools/layer_check.py --repo . --base origin/main`.
+
 ## Credits
 
 Beyond Chaos by Abyssonym, and Beyond Chaos CE by its community maintainers and contributors (MIT); its

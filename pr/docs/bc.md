@@ -56,8 +56,8 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
     backgrounds, effects and weapons, never pictures. BC changes a palette by a rule (which of red, green and blue trade
     places, and how far the middle one moves: by brightness, by hue, or one for all); `prepare` reads it off as BC makes
     it, without a draw of ours, so every shade of the remaster's follows it and not only the SNES's sixteen.
-  - The kit does the work, each part usable by any mod: `MapColors`, `BackdropLooks`, `EffectLooks`, `WeaponLooks`,
-    `EffectBackdrops`, `BackdropScroll`, `FlashLimiter`/`EventFlashes`/`ActFlashes`, over `TexturePaint` (a texture's
+  - The kit does the work, each part usable by any mod: `RoomColors`, `BackdropLooks`, `EffectLooks`, `WeaponLooks`,
+    `EffectBackdrops`, `BackdropScroll`, `FlashLimiter`/`EventFlashes`/`ActFlashes`, over `PaintedTextures` (a texture's
     pixels overwritten where they are, the game's kept). `BcLooks.cs` hands them the seed's file; harness `bclooks`.
   - The World of Ruin and the esper world change only with `p`, `s` or `partyparty` beside `c`, as BC. The esper world
     takes one of seven other rooms' palettes: the ways to them are `data/bc_esper_world.json`.
