@@ -1,6 +1,7 @@
 """Beyond Chaos's light events on the Pixel Remaster: BC's story/field flags as PR scripts, data and plugin calls.
 
   .venv/Scripts/python tools/bc_events.py files                 # the PR files any flag may change (the baseline's)
+  .venv/Scripts/python tools/bc_events.py build-wor             # the story flags at the World of Ruin's start (data/)
   .venv/Scripts/python tools/bc_events.py show OUT_DIR          # what a seed folder's bc_events.json holds
 
 BC changes these flags in SNES event code, data and assembly; a seed here gets the same play from:
@@ -847,6 +848,9 @@ OPENING = "sc_e_0001"
 WOR_DATA = os.path.join(os.path.dirname(HERE), "data", "bc_events_wor.json")
 WOR_LAST_SCENE = 607                     # sc_e_0607_13: the PR's collapse ("after the world's collapse", SF2 41)
 WOR_EXTRA = [("ScenarioFlag3", 36)]      # BC's bit $134: no chocobo tutorial (Worlds Collide's research: SF3 36)
+# On only while Narshe's light maze is walked (sc_e_0092* set it, the lower-numbered sc_e_0091 clears it, so the scenes
+# read by number leave it on): the game's main menu doesn't open while it is (SpcialFlagData.CanOpenFieldMenu).
+WOR_MOMENTARY = {("ScenarioFlag3", 47)}
 WOR_ARRIVAL = (2, 2)                     # Map_10020 point 2: Albrook's entrance on the World of Ruin's map
 WOR_START = (145, 211)                   # BC's tile (the airship's spot with `airship`)
 FALCON = 5
@@ -879,7 +883,7 @@ def build_wor_flags():
     state = {}
     for _, _, _, on, cat, i in sorted(ops):
         state[(cat, i)] = on
-    flags = sorted({k for k, v in state.items() if v} | set(WOR_EXTRA))
+    flags = sorted({k for k, v in state.items() if v} - WOR_MOMENTARY | set(WOR_EXTRA))
     doc = {"_doc": "The PR's story flags at the World of Ruin's start (tools/bc_events.py build-wor: its sc_e scenes in "
                    f"order up to sc_e_{WOR_LAST_SCENE:04d}, the collapse) + BC's extras", "set": [list(f) for f in flags]}
     with open(WOR_DATA, "w", encoding="utf-8") as fh:
@@ -2250,6 +2254,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["files"]:
         print("\n".join(files()))
+    elif a[:1] == ["build-wor"]:
+        print(len(build_wor_flags()), "flags ->", WOR_DATA)
     elif a[:1] == ["show"] and len(a) == 2:
         print(json.dumps(json.load(open(os.path.join(a[1], EVENTS_JSON), encoding="utf-8")), indent=1))
     else:

@@ -167,7 +167,7 @@ namespace BeyondChaos.PR
         internal static string State()
         {
             if (Data is not { } cave) return "cave: none";
-            var here = StartSkills.Owned().Where(c => c?.Parameter != null).GroupBy(c => c.characterStatusId).OrderBy(g => g.Key).Select(g => g.First());
+            var here = UserDataManager.Instance().OwnedCharacterList.ToArray().Where(c => c?.Parameter != null).OrderBy(c => c.characterStatusId);
             return $"cave: parties {string.Join(" | ", FieldParty.Parties().Select(p => string.Join(",", p)))}, party {FieldParty.Active() + 1} walks; here [" +
                    string.Join(" ", here.Select(c => $"{c.characterStatusId}:Lv{c.Parameter.ConfirmedLevel()}:HP{c.Parameter.CurrentHP}/{c.Parameter.ConfirmedMaxHp()}")) + "]; " +
                    $"runaway {cave.GetProperty("runaway")} at {cave.GetProperty("odds")} of 256 ({Draws} draws)";

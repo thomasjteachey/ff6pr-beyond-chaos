@@ -1018,6 +1018,7 @@ class Flags(unittest.TestCase):
             self.assertTrue(r.did("SysCall", "BC:gil 50000"))
             self.assertEqual(st.get("ScenarioFlag2", 41), 1)           # after the collapse
             self.assertEqual(st.get("ScenarioFlag2", 97), 0)           # no Falcon yet
+            self.assertEqual(st.get("ScenarioFlag3", 47), 0)           # nobody is in the light maze: the menu opens
             self.assertGreater(sum(t[2][1] for t in r.did("GetItem")), 600)
         finally:
             seed.close()

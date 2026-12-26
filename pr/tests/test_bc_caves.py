@@ -238,7 +238,8 @@ def story_of(mode, flags, data):
 
         def now():
             return {"here": dict(state.here), "parties": [list(p) for p in state.parties], "active": state.active, "menus": list(state.menus),
-                    "flags": {n for n in range(96, 139) if state.get("ScenarioFlag3", n)}}
+                    "flags": {n for n in range(96, 139) if state.get("ScenarioFlag3", n)},
+                    "menu": not state.get("ScenarioFlag3", 47)}      # the game's main menu opens (SpcialFlagData.CanOpenFieldMenu)
 
         got = {"events": events, "begin": play("sc_e_0001", ()), "deck": now()}
         got["stay"] = play("sc_e_FAoutboard", (), [1])
@@ -334,6 +335,7 @@ class Rooms(unittest.TestCase):
         self.assertEqual(s["deck"]["parties"], [[cast[bc["pilot"]]], [], []])
         gone = {96 + n for n in bc["starters"] if n != bc["runaway"]} | {112 + e for e in bc["espers"]}
         self.assertEqual(s["deck"]["flags"], gone)
+        self.assertTrue(s["deck"]["menu"])
 
     @on_each
     def test_the_wheel_leads_into_the_first_rooms(self, cave):

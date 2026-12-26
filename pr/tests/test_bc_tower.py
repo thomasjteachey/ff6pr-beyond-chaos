@@ -17,7 +17,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PR = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(PR, "tools"))
+sys.path[:0] = [os.path.join(PR, "tools"), HERE]
 import kitpath  # noqa: E402,F401
 import bc_run  # noqa: E402
 import prdata as P  # noqa: E402

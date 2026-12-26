@@ -33,6 +33,7 @@ namespace BeyondChaos.PR
                 return err != null ? "error: " + err : $"{BcSeeds.Lib.LastApply}; {Check()}";
             }, "bcapply ID|none: apply an earlier seed (none: the game's own data) and check it");
             Harness.Register("bccheck", _ => Check(), "bccheck: the live rows and Magicite files against the active seed");
+            PrKit.Ff6.FieldEquip.RegisterHarness();
             Harness.Register("bcscreen", _ => $"{Plugin.Screen.SelfTest()}; nav: {Plugin.Screen.NavTest()}", "bcscreen: the options screen's self-test");
             Harness.Register("bcgear", _ => { var said = FieldMenuEntry.OpenByLabel("Beyond Chaos"); return said + ": " + Plugin.Screen.ListRow("Party gear", ""); },
                 "bcgear: open the field menu's Beyond Chaos entry: the party's gear with usual names and espers");
@@ -388,7 +389,7 @@ namespace BeyondChaos.PR
                         !File.ReadAllBytes(live).AsSpan().SequenceEqual(File.ReadAllBytes(mine))) badFiles++;
                 }
             return $"check: {rows - bad}/{rows} rows as the seed's{(firstBad != null ? $" (first wrong: {firstBad})" : "")}, " +
-                   $"{files - badFiles}/{files} files in place";
+                   $"{files - badFiles}/{files} files in place; {LiveData.CheckLookups()}";
         }
     }
 }
