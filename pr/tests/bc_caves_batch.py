@@ -129,7 +129,7 @@ def runs(seed_dir):
             ["party menu open; parties " + (r" \| ".join(map(str, lead)) if race else r"\d+"), "party menu closed",
              f"scene field; map {FIRST_ROOM};", f"cave: parties {parties}, party 1 walks"])
     request("leave", "a Warp out of the tower: the deck again, the pilot at the wheel",
-            [f"warp {FIRST_ROOM}", there(FIRST_ROOM), "script sc_reset_rubble_tower", there(DECK, 60), "bccave"],
+            ["script sc_tlp", there(DECK, 60), "bccave"],
             [f"scene field; map {DECK};", rf"cave: parties {part['pilot']} \|  \| , party 1 walks"])
 
     # --- a party's whole way, door by door; each door starts at its room's own entrance, so that one that fails doesn't

@@ -86,7 +86,9 @@ EXTRA = [(0x02BF3B, 0x02BF43), (0x036F00, 0x036F47),
          (0x127000, 0x12A820), (0x268000, 0x268120),
          # what the options no preset has read (every option's reads traced, 2026-12-24): `l`'s Blitz inputs, whose
          # lengths BC's new ones follow; the commands' properties (metronome); the dance each background teaches
-         (0x047A40, 0x047AA0), (0x0FFE00, 0x0FFE40), (0x2D8E5B, 0x2D8E9B)]
+         (0x047A40, 0x047AA0), (0x0FFE00, 0x0FFE40), (0x2D8E5B, 0x2D8E9B),
+         # the cave modes' reads traced (2026-12-26): the experience each level takes, which they lower
+         (0x2D8220, 0x2D82E6)]
 
 # allowed inside NEVER: numbers, not the game's content. The sound program's 3-byte pointers to its song, instrument,
 # sample, loop, pitch and ADSR tables (and their copies) and its song count: johnnydmad relocates those tables by them,

@@ -30,7 +30,8 @@ import kitpath  # noqa: E402,F401
 
 VOLATILE = ("created", "seconds")
 MODE = "normal"
-# bc_seed.py with a list of the game's files it opens: python -c WATCH LIST_FILE bc_seed.py ARGS...
+# bc_seed.py with a list of the game's files it opens: python -c WATCH LIST_FILE bc_seed.py ARGS... Not those read for
+# what the bundle ships worked out (bc_bundle: port_chests.SIZES_FILE, idmap.PARTY_FILE)
 WATCH = """
 import os, runpy, sys
 to, script = sys.argv[1:3]
@@ -38,10 +39,15 @@ sys.argv = sys.argv[2:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
 import kitpath, prdata
 root, seen = os.path.normcase(os.path.abspath(prdata.VANILLA)) + os.sep, set()
+def shipped(frame):
+    while frame:
+        if (os.path.basename(frame.f_code.co_filename), frame.f_code.co_name) in {("port_chests.py", "pr_size"), ("idmap.py", "_formation_parties")}:
+            return True
+        frame = frame.f_back
 def hook(event, args):
     if event == "open" and isinstance(args[0], str):
         path = os.path.normcase(os.path.abspath(args[0]))
-        if path.startswith(root):
+        if path.startswith(root) and not shipped(sys._getframe(1)):
             seen.add(path[len(root):].replace(os.sep, "/"))
 sys.addaudithook(hook)
 try:

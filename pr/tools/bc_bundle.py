@@ -21,7 +21,7 @@ OUT_DIR/magicite/BeyondChaos/ -> StreamingAssets/Magicite/BeyondChaos (bc_live.w
 
 --dev: only the baselines and the Magicite folder (the generator stays the project's on a development PC: the
 plugin's config [Generator] ProjectDir). --check: a seed made with the bundled Python alone, ROM-free, compared
-with the project's (tools/bc_parity.compare).
+with the project's (tools/bc_parity.compare), and one of each cave mode, whose rooms come from all over the game.
 
 ASSETS: where BC's art and samples from other games come from (its custom/ sprites, remonsterate/ images,
 music/samples): "bundle" (in the player's zip, as BC ships them) or "release" (left out; the player's
@@ -272,7 +272,7 @@ def build(out=OUT, dev=False, assets=ASSETS):
           f"Magicite folder {GB.size(magicite) // 1024} KB; {time.time() - t0:.0f} s -> {out}")
 
 
-def check(out, seed="1234567890", preset="New Player"):
+def check(out, seed="1234567890", choice=("--preset", "New Player")):
     """A seed made with the bundled Python alone (fresh environment, ROM-free), = the project's ROM-free seed."""
     gen = os.path.join(out, "plugin", "generator")
     py = os.path.join(gen, "python", "python.exe")
@@ -280,7 +280,7 @@ def check(out, seed="1234567890", preset="New Player"):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV", "FF6_"))}
     env["PYTHONIOENCODING"] = "utf-8"
     t = time.time()
-    p = subprocess.run([py, "-u", os.path.join(gen, "tools", "bc_seed.py"), "--seed", seed, "--preset", preset,
+    p = subprocess.run([py, "-u", os.path.join(gen, "tools", "bc_seed.py"), "--seed", seed, *choice,
                         "--out", dest], cwd=os.path.join(gen, "tools"), env=env, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     print(p.stdout.strip().splitlines()[-1] if p.stdout.strip() else p.stderr[-1500:])
@@ -294,7 +294,7 @@ def check(out, seed="1234567890", preset="New Player"):
             # only the packaging differs (the bundled Python, the game files its setup made, its BC copy), not
             # the code, which other sessions keep editing
             import bc_run
-            q = subprocess.run([sys.executable, os.path.join(gen, "tools", "bc_seed.py"), "--seed", seed, "--preset", preset,
+            q = subprocess.run([sys.executable, os.path.join(gen, "tools", "bc_seed.py"), "--seed", seed, *choice,
                                 "--out", mine], cwd=PR,
                                env=dict(os.environ, FF6_BC_ROMFREE="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore",
                                         FF6PR_ROOT=PR, FF6_BC_SRC=os.path.abspath(bc_run.SRC),
@@ -305,7 +305,7 @@ def check(out, seed="1234567890", preset="New Player"):
             ok = not diffs
             if ok:
                 shutil.rmtree(mine, ignore_errors=True)
-    print(f"bundle check: {'ok' if ok else 'FAILED (kept: check_seed, check_seed_project)'} ({time.time() - t:.1f} s)")
+    print(f"bundle check, {choice[1]}: {'ok' if ok else 'FAILED (kept: check_seed, check_seed_project)'} ({time.time() - t:.1f} s)")
     if ok:
         shutil.rmtree(dest, ignore_errors=True)
     shutil.rmtree(os.path.join(gen, "mods"), ignore_errors=True)
@@ -317,5 +317,6 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     out = os.path.abspath(args[0]) if args else OUT
     build(out, dev="--dev" in sys.argv)
-    if "--check" in sys.argv and not check(out):
+    import bc_cave_story
+    if "--check" in sys.argv and not (check(out) and all(check(out, "77001", ("--mode", m)) for m in bc_cave_story.MODES)):
         sys.exit(1)
