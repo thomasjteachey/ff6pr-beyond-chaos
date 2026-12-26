@@ -291,22 +291,26 @@ namespace BeyondChaos.PR
             // the strike missed, or never ran: one queued while the Phoenix of the test before still plays is lost (2026-12-26)
             bool Again(float b) => strikes < 4 && (MissedLast(b, P(1), strikes) ||
                 (Now - b > 10 * strikes && !Since(b).Any(l => l.Act.Test && On(l, P(1))?.Targeted == true)));
+            // an act of the game's still plays. These checks end only after it: a check that ended (its statuses taken off, the
+            // next one's put on) in the middle of the Phoenix left the battle's clock standing for 45 s (2026-12-26). In a
+            // real fight the next turn comes 3 s after it (batch bc-junctions-fenixclock)
+            bool Playing() => BattlePlugManager.Instance()?.BattleActExection?.GetStatingAct() ?? false;
             Add("final_ripple", b => { Ready(); ripples = BcJunctionLast.Ripples; strikes = 0; BcJunction.Grant(P(1), "final_ripple"); Fell(); }, b =>
             {
                 int n = BcJunctionLast.Ripples - ripples;
                 if (n == 0 && !BcJunctionLast.Standing(P(1)) && Again(b)) Fell();
-                if (n == 0 && Now - b < 45) return null;
+                if ((n == 0 || Playing()) && Now - b < 60) return null;
                 return n > 0 && BcJunction.Alive(P(1)) ? $"ok: {BcJunction.Who(P(1))} got up at {Hp(P(1))} HP" : $"FAILED: {n} ripples, HP {Hp(P(1))}; {Seen(b, P(1))}";
-            }, 75);
+            }, 90);
             // Final Fenix: the holder's Reraise (it starts the battle with it) brings it back, and its Phoenix raises the side
             // (no Resonate of the seed's own: it hands the Reraise to whoever strikes the holder, as in BC)
             Add("final_fenix", b => { Ready(); strikes = 0; BcJunction.Grant(P(1), "final_fenix", "-resonate"); Give(P(1), ConditionType.Reraise); Fell(); }, b =>
             {
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
                 if (!cast && BcJunction.HasStatus(P(1), ConditionType.Reraise) && Again(b)) Fell();
-                if (!cast && Now - b < 45) return null;
-                return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP ({strikes} strikes)" : $"FAILED: no Phoenix; {strikes} strikes, {Seen(b, P(1))}";
-            }, 75);
+                if ((!cast || Playing()) && Now - b < 60) return null;
+                return cast && Playing() ? "FAILED: the Phoenix never ended" : cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP ({strikes} strikes)" : $"FAILED: no Phoenix; {strikes} strikes, {Seen(b, P(1))}";
+            }, 90);
             // ... and so does a fall to a Sap tick, between acts (2026-12-26: it set nothing off)
             int falls = 0, again = 0;
             string first = "";
@@ -322,7 +326,7 @@ namespace BeyondChaos.PR
             {
                 int n = BcJunctionTicks.Falls - falls;
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
-                // the Phoenix of the test before can still be healing the side: once more, and say how it stood
+                // no tick yet: once more, and say how it stood
                 if (n == 0 && again < 3 && Now - b > 8 * (again + 1))
                 {
                     string stood = $"HP {Hp(P(1))}{(BcJunction.HasStatus(P(1), ConditionType.Slip) ? ", Sap" : ", no Sap")}" +
@@ -330,9 +334,10 @@ namespace BeyondChaos.PR
                     first += $"; try {++again}: {stood}";
                     OnSap();
                 }
-                if (!(cast && n > 0) && Now - b < 45) return null;
+                if (!(cast && n > 0 && !Playing()) && Now - b < 60) return null;
+                if (cast && Playing()) return "FAILED: the Phoenix never ended";
                 return (cast && n > 0 ? $"ok: fell to a tick; Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: {n} falls, Phoenix {cast}; {Seen(b, P(1))}") + first;
-            }, 75);
+            }, 90);
         }
 
         static void Espers()
