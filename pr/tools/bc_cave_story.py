@@ -132,6 +132,7 @@ def begin(ctx, s, who):
     import idmap
     import pr_script as PS
     from pr_script import op
+    E.names_known(ctx)
     sc = ctx.script(OPENING)
     ms = sc["Mnemonics"]
     assert ms[1]["mnemonic"] == "SysCall" and ms[2]["mnemonic"] == "Branch" and ms[2]["operands"]["iValues"][:2] == [7, 1], \

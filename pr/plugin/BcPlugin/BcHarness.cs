@@ -34,6 +34,8 @@ namespace BeyondChaos.PR
             }, "bcapply ID|none: apply an earlier seed (none: the game's own data) and check it");
             Harness.Register("bccheck", _ => Check(), "bccheck: the live rows and Magicite files against the active seed");
             PrKit.Ff6.FieldEquip.RegisterHarness();
+            Harness.Register("bcmode", a => a.Length == 1 ? Plugin.Screen.ModeTest(a[0]) : "error: bcmode MODE",
+                "bcmode MODE: the seed screen, its Mode row changed as a player would until it is MODE");
             Harness.Register("bcscreen", _ => $"{Plugin.Screen.SelfTest()}; nav: {Plugin.Screen.NavTest()}", "bcscreen: the options screen's self-test");
             Harness.Register("bcgear", _ => { var said = FieldMenuEntry.OpenByLabel("Beyond Chaos"); return said + ": " + Plugin.Screen.ListRow("Party gear", ""); },
                 "bcgear: open the field menu's Beyond Chaos entry: the party's gear with usual names and espers");

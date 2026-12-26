@@ -994,11 +994,14 @@ class Flags(unittest.TestCase):
             seed.close()
 
     def test_worringtriad_starts_in_the_world_of_ruin(self):
+        import seed_live as L
         import script_machine as W
         seed = Seed("worringtriad", bc_output("worringtriad", "worringtriad"))
         try:
             part = seed.part("worringtriad")
             self.assertEqual(part["party"], [7])                       # Celes
+            with open(os.path.join(seed.out, *L.MASTER_PATH.split("/"), "character_status.csv"), encoding="utf-8", newline="") as f:
+                self.assertEqual(P.Table("character_status", f.read()).rows[1]["mes_id_name"], "MSG_CHAR_NAME_01")   # not "??????"
             self.assertEqual(part["levels"]["7"], 24)                  # BC's see-saw: Strago 24 / Mog 25 averaged, +0
             self.assertEqual(part["free"], 12)                         # Gau (commands randomized: BC's free character)
             self.assertEqual(part["gil"], 50000)
@@ -1019,6 +1022,7 @@ class Flags(unittest.TestCase):
             self.assertEqual(st.get("ScenarioFlag2", 41), 1)           # after the collapse
             self.assertEqual(st.get("ScenarioFlag2", 97), 0)           # no Falcon yet
             self.assertEqual(st.get("ScenarioFlag3", 47), 0)           # nobody is in the light maze: the menu opens
+            self.assertEqual(st.get("ScenarioFlag1", 25), 0)           # battles run their own script, not sc_b_0036's
             self.assertGreater(sum(t[2][1] for t in r.did("GetItem")), 600)
         finally:
             seed.close()

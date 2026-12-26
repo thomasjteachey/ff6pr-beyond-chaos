@@ -209,6 +209,8 @@ def story_of(mode, flags, data):
         files, events = E.apply(out, "ancientcave " + flags, rom=data, vanilla_rom=P.VANILLA_ROM, mode=mode, log=lambda s: None)
         with open(os.path.join(master, "monster_party.csv"), encoding="utf-8", newline="") as f:
             parties = P.Table("monster_party", f.read()).rows
+        with open(os.path.join(master, "character_status.csv"), encoding="utf-8", newline="") as f:
+            names = {i: r["mes_id_name"] for i, r in P.Table("character_status", f.read()).rows.items() if i < 15}
         where = {os.path.basename(rel)[:-5]: rel for rel in files}
 
         def script(name):
@@ -239,9 +241,10 @@ def story_of(mode, flags, data):
         def now():
             return {"here": dict(state.here), "parties": [list(p) for p in state.parties], "active": state.active, "menus": list(state.menus),
                     "flags": {n for n in range(96, 139) if state.get("ScenarioFlag3", n)},
-                    "menu": not state.get("ScenarioFlag3", 47)}      # the game's main menu opens (SpcialFlagData.CanOpenFieldMenu)
+                    "menu": not state.get("ScenarioFlag3", 47),       # the game's main menu opens (SpcialFlagData.CanOpenFieldMenu)
+                    "battles": not state.get("ScenarioFlag1", 25)}    # each battle runs its own script (sc_b_0239)
 
-        got = {"events": events, "begin": play("sc_e_0001", ()), "deck": now()}
+        got = {"events": events, "names": names, "begin": play("sc_e_0001", ()), "deck": now()}
         got["stay"] = play("sc_e_FAoutboard", (), [1])
         got["go"] = play("sc_e_FAoutboard", ("sc_e_0966_4",), [0])
         got["wheel"] = now()
@@ -335,7 +338,8 @@ class Rooms(unittest.TestCase):
         self.assertEqual(s["deck"]["parties"], [[cast[bc["pilot"]]], [], []])
         gone = {96 + n for n in bc["starters"] if n != bc["runaway"]} | {112 + e for e in bc["espers"]}
         self.assertEqual(s["deck"]["flags"], gone)
-        self.assertTrue(s["deck"]["menu"])
+        self.assertTrue(s["deck"]["menu"] and s["deck"]["battles"])
+        self.assertEqual(s["names"], {n: f"MSG_CHAR_NAME_{n:02d}" for n in range(1, 15)})      # nobody is "??????"
 
     @on_each
     def test_the_wheel_leads_into_the_first_rooms(self, cave):

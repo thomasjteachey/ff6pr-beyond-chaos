@@ -274,7 +274,8 @@ def runs(seed_dir):
         bosses = [c.boss_foes(n) for n in ("sc_e_1002_1", "sc_bc_cave_last_1", "sc_bc_cave_last_2")]
         steps, passes = enter + ["partymenu close"], ["party menu open; parties " + r" \| ".join(",".join(map(str, t)) for t in last)]
         for k, foe in enumerate(bosses, 1):
-            steps += [f"until enemies \\[monster ({foe}) 120 repeat press action", "bcev", "sleep 2", f"shot {NAME}-{c.mode}-last-{k}.png 1280", "endfight"]
+            steps += [f"until enemies \\[monster ({foe}) 120 repeat press action", "bcev", "sleep 2", f"shot {NAME}-{c.mode}-last-{k}.png 1280", "endfight",
+                      f"until scene field; map {SUMMIT};|sc_e_1006 90 repeat press action"]      # the next fight starts from the field
             passes += [f"enemies \\[monster ({foe}) ", "battle players " + " ".join(rf"{w}\[[^\]]*\]" for w in last[k - 1])]
         request("end", "past the last room: BC's three parties, a fight for each, and the ending",
                 steps + ["until script sc_e_1006 120 repeat press action", "sleep 3", f"shot {NAME}-{c.mode}-ending.png 1280", "bckeep off", "endscript"],

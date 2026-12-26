@@ -284,7 +284,7 @@ namespace BeyondChaos.PR
                     int k = slot * 4 + i;
                     corps.SetSlot((UserDataManager.CorpsSlot)slot, i, k < ids.Count ? ids[k] : 0);
                 }
-            corps.SwitchSlot(UserDataManager.CorpsSlot.Slot1);
+            PrKit.Ff6.FieldParty.Walk(UserDataManager.CorpsSlot.Slot1);
             LastFinalParty = string.Join(" | ", Enumerable.Range(0, 3).Select(slot =>
                 string.Join(" ", ids.Skip(slot * 4).Take(4).Select(id => udm.OwnedCharacterList.ToArray().FirstOrDefault(c => c?.Id == id)?.characterStatusId ?? 0))));
             Note($"final battle's parties at random (h): {LastFinalParty}");

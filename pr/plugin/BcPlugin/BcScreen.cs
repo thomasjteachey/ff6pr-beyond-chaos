@@ -128,6 +128,21 @@ namespace BeyondChaos.PR
             };
         }
 
+        // tests: the seed screen, its Mode row changed step by step, as Right does, until it is `want`; the cursor on it
+        public string ModeTest(string want)
+        {
+            Show(true);
+            Row Mode() => MoreMainRows().First(r => r.Label == "Mode");
+            var seen = new List<string> { Mode().Value };
+            for (int i = 0; i < Defs.Modes.Count && modeName != want; i++)
+            {
+                Mode().Step(1, 1);
+                seen.Add(Mode().Value);
+            }
+            cursor = MainRows().FindIndex(r => r.Label == "Mode");
+            return $"mode: {string.Join(" > ", seen)}; now {modeName}";
+        }
+
         // a page after Seed: the current seed's guide (tools/bc_guide.py), one row a topic, its text below
         protected override int PageCount => base.PageCount + (ModOn() ? 1 : 0);
         protected override string PageTitle(int i) => i == 0 ? base.PageTitle(0) : i == 1 ? "Guide to this seed" : base.PageTitle(i - 1);
