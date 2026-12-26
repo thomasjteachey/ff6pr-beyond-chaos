@@ -5,11 +5,16 @@ halloween goes by the date).
   python pr/tests/bc_visuals_batch.py OUT.json
 
 Every step starts where the thing shows: rooms by `warp`, battles by their party, spells and dances by `act`, the opera
-by its own scene script. The pictures are named bc-visuals-<before|after>-<what>.png, for a look side by side; the
+by its own scene script. The waterfall's battle comes last: it is Rizopas's own and ends by its script alone. The
+pictures are named bc-visuals-<before|after>-<what>.png, for a look side by side; the
 kit's counters (`bclooks`, `bcopera`) say whether a feature drew at all.
 """
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bc_tower_batch import there  # noqa: E402
 
 SEED, FLAGS = 1761926400, "c g m p s n alasdraco slowerbg removeflashing:all"
 FAIL = "Exception|\\[Error|error:"
@@ -36,9 +41,10 @@ def halves(tag):
 
     rooms = []
     for m, name in ROOMS.items():
-        rooms += [f"warp {m} 1", f"until scene field; map {m};(?!.*; script ) 30", "sleep 2", shot("room-" + name)]
-    fight = ["warp 5 1", "until scene field; map 5; 40", "freefield", "battle 80", *BATTLE, shot("scroll-1"), "sleep 0.5",
-             shot("scroll-2"), "cond e0 +Invincible"]
+        rooms += [f"warp {m} 1", there(m, 30), "sleep 2", shot("room-" + name)]
+    town = ["warp 5 1", there(5, 40), "freefield"]
+    fight = [*town, "bckeep on manual", "battle 46 normal", *BATTLE, "enemyhp 30000"]       # nobody falls, nobody acts for us
+    waterfall = [*town, "battle 80", *BATTLE, shot("scroll-1"), "sleep 0.5", shot("scroll-2")]
     spells, dances = [], []
     for a, name in SPELLS.items():
         spells += [f"act p0 7 {a} e0 turn", "sleep 0.8", shot(f"spell-{name}-1"), "sleep 0.6", shot(f"spell-{name}-2"),
@@ -47,22 +53,22 @@ def halves(tag):
         dances += [f"act p0 22 {a} p0 turn", "sleep 3", shot("dance-" + name), "sleep 3"]
     opera = []
     for script, name in OPERA.items():
-        opera += ["warp 576 1", "until scene field; map 576; 40", f"script {script}"]
+        opera += ["warp 576 1", there(576, 40), f"script {script}"]
         for n in range(1, 9):
             opera += ["sleep 6", shot(f"opera-{name}-{n}"), "press action"]
         opera += (["bcopera"] if after else []) + ["totitle", "tofield"]
     return [
         request("rooms", "c: the rooms' colors, the esper world's and the World of Ruin's", rooms + look,
                 ["; [1-9]\\d* textures repainted"]),
-        request("battle", "slowerbg and c: a battle on a picture that scrolls up; p and removeflashing: spells",
-                fight + spells + look,
-                ["backdrop scroll: 2 pictures at another speed; last (?!none)", "[1-9]\\d* of [1-9]\\d* removed"]),
-        request("dances", "g: the scene each dance puts in place", dances + look + ["endfight", "sleep 4"],
+        request("battle", "p and removeflashing: spells", fight + spells + look, ["[1-9]\\d* of [1-9]\\d* removed"]),
+        request("dances", "g: the scene each dance puts in place", dances + look + [
+            "bckeep off", "endfight", "until scene field; map 5;(?!.*(title window|; script )) 90 every 0.8 repeat press action"],
                 ["effect backdrops: 5 scenes changed; last (?!none)"]),
-        request("menu", "n, halloween: the windows", ["warp 5 1", "until scene field; map 5; 40", "freefield", "press menu",
-                                                      "sleep 2", shot("menu"), "press cancel", "sleep 1"]),
+        request("menu", "n, halloween: the windows", [*town, "press menu", "sleep 2", shot("menu"), "press cancel", "sleep 1"]),
         request("opera", "alasdraco: the cast and the thing thrown, in the opera's own scenes", opera,
                 ["sheets: [1-9]\\d* of the mod's, [1-9]\\d* drawn"]),
+        request("waterfall", "slowerbg and c: a battle on a picture that scrolls up", waterfall + look,
+                ["backdrop scroll: 2 pictures at another speed; last (?!none)"]),
     ]
 
 
