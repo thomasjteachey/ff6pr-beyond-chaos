@@ -37,6 +37,7 @@ namespace BeyondChaos.PR
             FieldShops.Enable(h, () => On);
             FieldSaves.Enable(h, () => On);
             FieldParty.EnableMenu(h, () => On);
+            PrKit.Ff6.FieldTimers.KeepOnLoss(h, () => On);        // the soldiers' fights: lost, the game goes on
             RowMenu.Enable(h, () => Data?.TryGetProperty("leaders", out _) == true);     // racecave (BC: C3/2473, C3/24B7)
             // who comes by a call of ours comes at our level; whoever comes otherwise keeps his
             SnesRecruitLevels.Apply(h, join => !On ? null : join.CharacterId == coming.Status ? coming.Level : 0);
@@ -127,10 +128,19 @@ namespace BeyondChaos.PR
             Set(DataStorage.Category.kScriptLocalVariable, 3, 0);
             int who = cave.GetProperty("runaway").GetInt32(), odds = cave.GetProperty("odds").GetInt32();
             var units = BattlePlugManager.Instance().GetPlayerUnits().Where(u => u != null).ToArray();
-            if (!units.Any(u => u.ownedCharacterData?.characterStatusId == who && Stands(u)) || units.Count(Stands) < 2) return true;
+            if (!units.Any(u => u.ownedCharacterData?.characterStatusId == who)) return true;
+            if (!units.Any(u => u.ownedCharacterData?.characterStatusId == who && Stands(u)) || units.Count(Stands) < 2)
+            {
+                Note($"{who} stays: he or everyone else is down");
+                return true;
+            }
             var began = BattlePlugManager.Instance().BattlePopPlug.GetResult();
             if (began is BattlePopPlug.PreeMptiveState.BackAttack or BattlePopPlug.PreeMptiveState.EnemySideAttack or
-                BattlePopPlug.PreeMptiveState.SideAttack) return true;
+                BattlePopPlug.PreeMptiveState.SideAttack)
+            {
+                Note($"{who} stays: the battle began with {began}");
+                return true;
+            }
             int roll = TestDraw >= 0 ? TestDraw : UnityEngine.Random.Range(0, 256);
             Draws++;
             if (roll < odds) Set(DataStorage.Category.kScriptLocalVariable, 3, 1);

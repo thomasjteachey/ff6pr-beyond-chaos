@@ -227,6 +227,10 @@ def runs(seed_dir):
                         "enemyhp 65000", f"until {there('{m}')[6:-3]} {seconds(shortest) + 90:.0f} repeat press action", "bckeep off", "bccave"],
           lambda o, p: [f"enemies \\[monster ({foes[shortest[1]]}) ", "scene field; map {m};"],
           pick=lambda people: shortest, more="-time")
+    visit("fight", "room {m}: a fight against the clock, lost: no game over, those who fell get up with 1 HP",
+          lambda o, p: ["fixture hurt 2", "bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
+                        there("{m}", 150) + WON, "bccave"],
+          lambda o, p: [f"enemies \\[monster ({foes[first[1]]}) "] + [rf"here \[[^\]]*\b{w}:Lv\d+:HP1/" for w in teams[0]], more="-lost")
     visit("parties", "room {m}: the three parties changed for {price} gil, the leaders where they are",
           lambda o, p: [f"storyparties 2 {spec}", "bcanswer 0", "script {script}", "until party menu open 60 check partymenu", "sleep 2",
                         f"shot {NAME}-{c.mode}-parties-stop.png 1280", "partymenu close", there("{m}", 60), "bccave"],
@@ -243,11 +247,14 @@ def runs(seed_dir):
     fight = [f"fieldcell {x} {y}", "encounters cancel off next on", f"pace {keys} 24 30", "until scene battle 40", "until enemies \\[monster 60",
              "until battle phase Play 60", "endfight", there(m, 90) + WON, "encounters cancel on next off", "bccave"]
     others = [w for w in starters if w != who][:3]
-    request("runaway", f"a battle in copied room {m} with BC's formations; after it {who} runs away (twice: never after a back attack) "
+    front = next(int(v) for k, v in sets.items() if k[-1].isdigit() and k != "id" and int(v))
+    request("runaway", f"a battle in copied room {m} with BC's formations, {who} stays; after one that begins face to face he runs away "
             "and waits in the rest stops again",
             [f"story flags ScenarioFlag3:{96 + slot}=1", f"storyparties 1 {who},{others[0]} {others[1]} {others[2]}", f"warp {m} {point}", there(m),
-             "bccave draw 0"] + fight + fight + ["bccave draw -1", f"eventstate ScenarioFlag3:{96 + slot}", "log"],
-            [f"enemies \\[monster ({pack}) ", rf"cave: {who} ran away", rf"cave: parties {others[0]} \|", rf"ScenarioFlag3:{96 + slot} 0"])
+             "bccave draw 255"] + fight +
+            ["bccave draw 0", f"battle {front} normal", "until battle phase Play 60", "endfight", there(m, 90) + WON, "bccave",
+             "bccave draw -1", f"eventstate ScenarioFlag3:{96 + slot}", "log"],
+            [f"enemies \\[monster ({pack}) ", rf"cave: parties {who},{others[0]} \|", rf"cave: {who} ran away", rf"cave: parties {others[0]} \|", rf"ScenarioFlag3:{96 + slot} 0"])
 
     # --- a chest of a long cave's: its flag is one the game never used
     top = set(sorted(c.report["chest_flags"].values(), reverse=True)[:12])
