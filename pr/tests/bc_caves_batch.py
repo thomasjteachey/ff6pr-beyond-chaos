@@ -229,7 +229,7 @@ def runs(seed_dir):
           pick=lambda people: shortest, more="-time")
     visit("fight", "room {m}: a fight against the clock, lost: no game over, those who fell get up with 1 HP",
           lambda o, p: ["fixture hurt 2", "bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
-                        there("{m}", 150) + WON, "bccave"],
+                        there("{m}", 150) + WON, "sleep 2", "bccave"],
           lambda o, p: [f"enemies \\[monster ({foes[first[1]]}) "] + [rf"here \[[^\]]*\b{w}:Lv\d+:HP1/" for w in teams[0]], more="-lost")
     visit("parties", "room {m}: the three parties changed for {price} gil, the leaders where they are",
           lambda o, p: [f"storyparties 2 {spec}", "bcanswer 0", "script {script}", "until party menu open 60 check partymenu", "sleep 2",
