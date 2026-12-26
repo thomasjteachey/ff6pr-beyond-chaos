@@ -130,14 +130,26 @@ namespace BeyondChaos.PR
                     got = Ailments.Where(l.Gained).ToList();
                     if (got.Count > 0) key = "auto_remedy";
                 }
-                if (key == null || !BcJunction.Used(key)) continue;
-                int gained = got.Select(BcJunction.StatusIndex).Where(s => s >= 0 && s < 16).Aggregate(0, (mask, s) => mask | 1 << s);
-                if (!BcJunction.IsPlayer(t) && BcJunction.Rng.Next(2) != 0) continue;
-                foreach (var x in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).ToList())
-                {
-                    if ((x.Pointer != t.Pointer && !CanAct(x)) || !BcJunction.Has(x, key)) continue;
-                    UseItem(x, new[] { t }, BcJunctionMath.BestCure(gained, BagCures()), key);
-                }
+                if (key != null) Cure(t, key, got);
+            }
+        }
+
+        // a fall outside any act (BcJunctionTicks)
+        internal static void Fell(BattleUnitData u, bool reraise)
+        {
+            if (!reraise && !BcJunctionLast.Standing(u)) Cure(u, "auto_down", new List<ConditionType> { ConditionType.UnableFight });
+        }
+
+        // each holder on its side that can act uses the bag's best item for what `t` got
+        static void Cure(BattleUnitData t, string key, List<ConditionType> got)
+        {
+            if (!BcJunction.Used(key)) return;
+            int gained = got.Select(BcJunction.StatusIndex).Where(s => s >= 0 && s < 16).Aggregate(0, (mask, s) => mask | 1 << s);
+            if (!BcJunction.IsPlayer(t) && BcJunction.Rng.Next(2) != 0) return;
+            foreach (var x in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).ToList())
+            {
+                if ((x.Pointer != t.Pointer && !CanAct(x)) || !BcJunction.Has(x, key)) continue;
+                UseItem(x, new[] { t }, BcJunctionMath.BestCure(gained, BagCures()), key);
             }
         }
     }

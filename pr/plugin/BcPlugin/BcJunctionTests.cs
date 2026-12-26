@@ -208,7 +208,7 @@ namespace BeyondChaos.PR
         static readonly ConditionType[] Scratch =
         {
             ConditionType.Doom, ConditionType.Heist, ConditionType.Regeneration, ConditionType.Reraise, ConditionType.Sleep,
-            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent,
+            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent, ConditionType.Slip,
         };
 
         internal static void Tidy()

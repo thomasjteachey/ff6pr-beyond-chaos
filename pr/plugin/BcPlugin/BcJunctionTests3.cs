@@ -243,22 +243,27 @@ namespace BeyondChaos.PR
 
         static void Statuses()
         {
-            // the SOS spells that show as a status or as HP, all at once
+            // the SOS spells that show as a status or as HP, all at once. The Curaga by the most HP seen: Shell from the
+            // fighter's own gear halves it, and a Sap goes on taking
+            int least = 0, most = 0;
             Add("sos_spells", b =>
             {
                 Ready();
                 BcJunction.Grant(P(1), "critical_float", "critical_vanish", "critical_life3", "critical_cure3");
                 SetHp(P(1), Math.Max(1, MaxHp(P(1)) / 10));
+                least = most = Hp(P(1));
                 Give(P(1), ConditionType.Dying);
                 BcJunctionTriggers.CheckSos();
             }, b =>
             {
                 var u = P(1);
+                most = Math.Max(most, Hp(u));
                 bool done = BcJunction.HasStatus(u, ConditionType.Leviteto) && BcJunction.HasStatus(u, ConditionType.Reraise) &&
-                            (BcJunction.HasStatus(u, ConditionType.Vanish) || BcJunction.HasStatus(u, ConditionType.Transparent)) && Hp(u) > MaxHp(u) / 5;
+                            (BcJunction.HasStatus(u, ConditionType.Vanish) || BcJunction.HasStatus(u, ConditionType.Transparent)) && most > least + 100;
                 if (!done && Now - b < 30) return null;
+                var seen = string.Join(" ", BcJunctionActs.Conditions(u));
                 if (BcJunction.HasStatus(u, ConditionType.Leviteto)) BattlePlugManager.Instance()?.BattleConditionController?.InterruptRemoveCondition(u, ConditionType.Leviteto);
-                return done ? $"ok: Float, Vanish, Reraise and a Curaga (HP {Hp(u)})" : $"FAILED: [{string.Join(" ", BcJunctionActs.Conditions(u))}] HP {Hp(u)}";
+                return done ? $"ok: Float, Vanish, Reraise and a Curaga (HP {least} -> {most})" : $"FAILED: [{seen}] HP {least} -> {most}";
             });
             // Null Freeze takes the status from a status-only spell as Null Sleep does; Leech: a foe's tick feeds the holder
             int leeched = 0;
@@ -298,6 +303,15 @@ namespace BeyondChaos.PR
                 if (!cast && Now - b < 30) return null;
                 return cast ? $"ok: Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: no Phoenix; {Seen(b, P(1))}";
             });
+            // ... and so does a fall to a Sap tick, between acts (2026-12-26: it set nothing off)
+            int falls = 0;
+            Add("fall_to_sap", b => { Ready(); falls = BcJunctionTicks.Falls; BcJunction.Grant(P(1), "final_fenix"); Give(P(1), ConditionType.Reraise); Give(P(1), ConditionType.Slip); SetHp(P(1), 1); }, b =>
+            {
+                int n = BcJunctionTicks.Falls - falls;
+                bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
+                if (!(cast && n > 0) && Now - b < 45) return null;
+                return cast && n > 0 ? $"ok: fell to a tick; Phoenix cast, the holder at {Hp(P(1))} HP" : $"FAILED: {n} falls, Phoenix {cast}; {Seen(b, P(1))}";
+            }, 75);
         }
 
         static void Espers()

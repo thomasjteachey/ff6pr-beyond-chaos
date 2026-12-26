@@ -563,7 +563,8 @@
    "where": "BcJunctionTriggers.cs",
    "tests": [
     "data:test_trigger_spells_are_bcs",
-    "battle:final_fenix"
+    "battle:final_fenix",
+    "battle:fall_to_sap"
    ]
   },
   "final_ripple": {

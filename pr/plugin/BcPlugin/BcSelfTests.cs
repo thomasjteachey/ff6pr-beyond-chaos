@@ -108,14 +108,16 @@ namespace BeyondChaos.PR
 
         // every gauge held at zero while a check's own acts run: with eight fighters' turns in between, an act came up
         // to 15 s after it was queued (2026-12-26: 10 checks out of time in one run, others in the next). A check that
-        // needs the fighters' own turns leaves it off
+        // needs the fighters' own turns leaves it off; one that needs something in a monster's gauge says how much
         internal static bool Quiet;
+        internal static float FoesHeldAt;
 
         static void HoldGauges(BattlePlugManager bm)
         {
             var atb = bm.BattleProgress?.TryCast<BattleProgressATB>();
             if (atb == null) return;
-            foreach (var u in BcJunction.Party().Concat(BcJunction.Enemies())) atb.ChangeATBGaugeByUnitData(u, 0f);
+            foreach (var u in BcJunction.Party()) atb.ChangeATBGaugeByUnitData(u, 0f);
+            foreach (var u in BcJunction.Enemies()) atb.ChangeATBGaugeByUnitData(u, FoesHeldAt);
         }
 
         // per frame (BcHarness.Update): the hold kept (another hook may enable the judgment again)
@@ -234,7 +236,7 @@ namespace BeyondChaos.PR
                     if (ended != null) { Done(t, $"FAILED: the battle ended before it started ({ended})"); continue; }
                     if (t.Start != null && run.Any(o => o != t && o.Began >= 0 && o.Result == null && o.Start != null)) break;
                     t.Began = now;
-                    if (t.Start != null) Quiet = false;
+                    if (t.Start != null) { Quiet = false; FoesHeldAt = 0; }
                     try { t.Start?.Invoke(); }
                     catch (Exception e) { Done(t, $"FAILED: start: {e.GetType().Name}: {e.Message}"); Kit.Info($"[bc selftest] {t.Name}: {t.Result}"); continue; }
                 }
@@ -291,6 +293,7 @@ namespace BeyondChaos.PR
                 {
                     string bad = null;
                     Quiet = false;
+                    FoesHeldAt = 0;
                     try { t.Start(); }
                     catch (Exception e) { bad = $"start: {e.GetType().Name}: {e.Message}"; }
                     if (bad != null) { ctx.Check(false, bad); yield break; }

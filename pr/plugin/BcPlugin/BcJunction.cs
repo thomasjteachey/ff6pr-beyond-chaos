@@ -108,6 +108,7 @@ namespace BeyondChaos.PR
                 var bm = BattlePlugManager.Instance();
                 if (bm == null || !bm.IsBattle()) return;
                 BcJunctionMore.Update();
+                BcJunctionTicks.Update();
                 BcJunctionLast.Update();
                 if (UnityEngine.Time.frameCount % 15 == 0) BcJunctionMore.SyncMages();
             }

@@ -97,10 +97,14 @@ namespace BeyondChaos.PR
                         Hooks.NoteOnce("bc-junction-gilgam", () => $"{BcJunction.Tag} Gilgam Heart: {BcJunction.Who(l.Unit)} lost {l.Damage} HP: +{add} gil");
                     }
                 }
-                // VIP: a party holder falls with no Reraise to raise it
-                if (l.Died && BcJunction.IsPlayer(l.Unit) && !l.After.Contains(ConditionType.Reraise) && Has(l.Unit, "vip"))
-                    Lose(l.Unit);
+                if (l.Died) Fell(l.Unit, l.After.Contains(ConditionType.Reraise));
             }
+        }
+
+        // VIP: a party holder falls, in an act or to a status tick, with no Reraise to raise it
+        internal static void Fell(BattleUnitData u, bool reraise)
+        {
+            if (!reraise && BcJunction.IsPlayer(u) && Has(u, "vip")) Lose(u);
         }
 
         // the battle lost: every party member falls (the game's own defeat follows)

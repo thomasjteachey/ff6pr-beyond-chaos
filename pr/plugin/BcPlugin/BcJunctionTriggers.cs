@@ -477,8 +477,7 @@ namespace BeyondChaos.PR
                 }
                 // death casts (not from a Decisive attacker)
                 if (l.Died && !decisive && !BcJunctionLast.Standing(t)) DeathCasts += Death(t, a);
-                // Final Fenix: felled with Reraise on; once that has raised it, Phoenix revives its side
-                if (l.Died && l.Before.Contains(ConditionType.Reraise) && Has(t, "final_fenix")) BcJunctionLast.WillRise(t);
+                if (l.Died) Rises(t, l.Before.Contains(ConditionType.Reraise));
                 // Firestarter: an ally frozen: Fire on the holder's whole side
                 if (l.Gained(ConditionType.Freeze))
                     foreach (var f in (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).Where(u => u.Pointer != t.Pointer && CanAct(u)).ToList())
@@ -486,6 +485,19 @@ namespace BeyondChaos.PR
                             CastAt(f, (BcJunction.IsPlayer(t) ? BcJunction.Party() : BcJunction.Enemies()).Where(BcJunction.Alive).ToList(),
                                    Spell("fire"), true, "Firestarter");
             }
+        }
+
+        // Final Fenix: felled with Reraise on; once that has raised it, Phoenix revives its side
+        static void Rises(BattleUnitData u, bool reraise)
+        {
+            if (reraise && Has(u, "final_fenix")) BcJunctionLast.WillRise(u);
+        }
+
+        // a fall outside any act (BcJunctionTicks): whoever hit it last counts as the one that felled it ($32E0)
+        internal static void Fell(BattleUnitData u, bool reraise)
+        {
+            DeathCasts += Death(u, LastAttacker(u));
+            Rises(u, reraise);
         }
 
         // a fighter's death casts (the self-tests call it)

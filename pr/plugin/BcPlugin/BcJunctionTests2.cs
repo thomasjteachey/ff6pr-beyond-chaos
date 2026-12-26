@@ -353,7 +353,8 @@ namespace BeyondChaos.PR
             });
             // Flinch: the attacker's strikes cut a monster's gauge to a quarter (50% each).
             // Six rolls can all miss the proc (1/64); sixteen make that unlikely.
-            Add("flinch", b => { Ready(); count0 = BcJunctionTriggers.Flinches; BcJunction.Grant(P(0), "flinch"); for (int i = 0; i < 16; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
+            // Their gauges are held at half: an empty one has nothing to cut.
+            Add("flinch", b => { Ready(); BcSelfTests.FoesHeldAt = 50f; count0 = BcJunctionTriggers.Flinches; BcJunction.Grant(P(0), "flinch"); for (int i = 0; i < 16; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
             {
                 if (Mine(b, P(0), AttackAbility()).Count < 16) return null;
                 int n = BcJunctionTriggers.Flinches - count0;
