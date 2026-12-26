@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**86.9% by feature and 82.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**87.0% by feature and 82.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -259,7 +259,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | Natural magic engine (Myself086) | PATCH_NATURAL_MAGIC: any character can have a natural magic list | ported | port_spells natural_learners (bc_codes.py:281-286) | |
 | Other Myself086 patches | PATCH_BLACKBELT, FIX_QUASAR, ITEM_LOCK, SKILL_ACCESS, NPC_RNG, STATUS, SRAM, OPTIMIZE, NEWCODE, INSPECT_TOOLS, STATUS_MENU | n/a | BC:myselfpatches.py:126-296, each read as 65816 code | None changes what a seed holds. BLACKBELT makes the counter chance a stat formula but ships it as multiplier 0, adder $C0: vanilla's 75%, and BC never sets it. NPC_RNG gives NPC steps a random table of their own (F0/22DC). SRAM_* and NEWCODE are the save layout and the code bank. OPTIMIZE and FIX_QUASAR speed up and mend SNES battle drawing. SKILL_ACCESS opens a skill list for commands a relic gives; the PR builds that window from the current commands. STATUS cycles status marks in the battle window; the PR draws its own icons. INSPECT_TOOLS keeps A3-A9 in the Tools list; the PR lists tools by ability. STATUS_MENU scrolls Gogo's command choice; the PR's list scrolls. ITEM_LOCK (Y pins an item's bag slot against Arrange) is an unlisted SNES convenience and stays out. (2026-12-24, events-ui) |
 | Rages sorted alphabetically | `manage_reorder_rages` | ported | `bc_codes.rage_order` (every seed, as alphalores: the Rages' sort_ids in the seed's name order; 252 Rages "Acrophies, Actinian, Adamankary ...") | Fixed 2026-11-21 (bc-seeds; gap #10). Not seen in game. |
-| Title screen | `title_gfx` plus the A5E8E edit | n/a | BC:patch_title.py:4, randomizer.py:5784-5787, :6260 | A two-colour "BEYOND CHAOS" logo (208x64) in the SNES title's own compressed tiles at 18F000, and a NOP over the start-up event's call to CC/985B: neither has a place in the PR, whose title is a high-resolution picture. The PR keeps its own logo, and its title menu has the "Beyond Chaos" entry. Drawing the mod's logo there would be new art and the user's choice. (2026-12-24, events-ui) |
+| Title screen | `title_gfx` plus the A5E8E edit | tested | BC:patch_title.py:4, randomizer.py:5784-5787, :6260; `TitlePicture`, `Ff6.TitleDemoLogo` (kit), `tools/bc_title_art.py` | BC's logo is 208x64 in two colours, in the SNES title's own tiles. The user asked for one here (2026-12-26): drawn anew as curves in BC's shapes (the small capitals, the hanging B and C, the moogle) over an emblem of the port's own, on the title screen and in its demo, where the flames burn through the letters. In game: logs/20261226-141722_bc-title-logo@laptop+bc.log, with and without a seed. The A5E8E edit (a NOP over the start-up event's call to CC/985B) has no place in the PR. |
 | Opening cinematic | `manage_opening`: credits read "Beyond Chaos CE", the flags, the seed as a code, the version; the opening's colours randomized | tested | `bc_events.py` `seedinfo` (a message in the opening's credits flight sc_e_0001_4, not in the title demo) + `BcEvents.cs` SeedInfoText (BC's credit lines, one-letter flags, the seed code, ver. V, set live from the active seed); test `test_seed_display_in_the_opening` | The colours: `bc_opening.py` keeps the colour changes BC draws, and `OpeningColors.cs` (on the kit's `SceneColors.cs`, `Ff6/TitleDemoColors.cs`) puts them on the title demo's clouds, lightning and cliffs, on the ruins scene (sc_e_0001) and on the Magitek flight (sc_e_0001_4), and takes them off after; test `BcOpeningColors`, and the kit's `ColorChecks` for the colour rules; harness `bcopening`. The flames in the title's letters keep their red: the PR draws them as particles, whose colour the game's managed code cannot reach. The flags shown are BC's active ones. In game: the title demo's clouds and lightning (logs/20261226-100131_bc-events-ui-title3@laptop+bc.harness.txt `bc-events-ui-title-colors`), the ruins' and the flight's colours, and the seed's lines in the credits (logs/20261226-100929_bc-events-ui-credits@laptop+bc.harness.txt `bc-events-ui-opening-colors`, pictures). BC's README:120 gives this as one of three places to find the seed. Removing the logo screens is n/a. (2026-11-21, bc-events; colours 2026-12-24, events-ui) |
 | Ending timing fix | `manage_ending` | n/a | BC:randomizer.py:4156-4160 | SNES timing. |
 | Auction house | `manage_auction_house`: the sale sequence rewired on every seed; the four items with t | tested | BC:randomizer.py:4163-4246; `bc_data.py:29-31`, BcData.cs:12-13; the sequence: `bc_events.py` `auction` (BC's chain in sc_e_0422's dispatcher, the espers first, each node's 50% kept), test `test_auction_in_bcs_order`; build/test_logs/20261121-053947_bc-data-2@laptop.log:158-162 "PASS bc.data.auction: 4 sales changed", "E0424_00_111_a_01: ...a fine Black Belt!" (bc-data-2, the laptop's player bundle; a Chaotic seed 3141592653 there: "auction 4 sales") | Exercised: the four sales' items and the auctioneer's lines naming them (2026-11-21, bc-seeds). Not exercised: the rewired sequence (2026-11-21, bc-events) and an actual sale. |
@@ -331,7 +331,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | Townspeople's palettes (c) | missing | See `c` and gap 40. |
 | World map palettes (c) | tested | The World of Ruin, as BC. In game: logs/20261225-234014_bc-visuals-after@laptop+bc.harness.txt, "wmap_chip_001: 3 textures in c14". |
 | Opening cinematic palettes | tested | always-on, see (e) |
-| Title screen graphics | n/a | always-on, see (e) |
+| Title screen graphics | tested | always-on, see (e) |
 | Character names (c, makeover, kupokupo, suplexwrecks) | ported | porter character_names; the guide's Who's who page |
 | Monster names (Markov) | ported | porter monster_names |
 | Item, skill and command names in the PR's words | ported | pr_names, bc_commands; selftest "commands: rows: ok: 8 rows as the seed's" (QA-flagged) |
@@ -392,8 +392,8 @@ The Note column counts the preset's flags that aren't fully carried.
 | (a) flags | 23 | 16 | 5 | 1 | 0 | 0 | 1 | 20.4/22 = 92.7% |
 | (b) codes (excluding the caves) | 94 | 39 | 49 | 1 | 1 | 0 | 4 | 78.6/90 = 87.3% |
 | (c) modes | 6 | 3 | 0 | 0 | 3 | 0 | 0 | 3.0/6 = 50.0% |
-| (e) always-on steps | 26 | 8 | 7 | 0 | 0 | 0 | 11 | 13.6/15 = 90.7% |
-| **Total** | **149** | 66 | 61 | 2 | 4 | 0 | 16 | **115.6/133 = 86.9%** |
+| (e) always-on steps | 26 | 9 | 7 | 0 | 0 | 0 | 10 | 14.6/16 = 91.3% |
+| **Total** | **149** | 67 | 61 | 2 | 4 | 0 | 15 | **116.6/134 = 87.0%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -437,7 +437,7 @@ the effort each area takes.
 | bc-05 Names and explanations | 4 | 12 | 4 | 5 | 0 | 0 | 0 | 3 | 8.0/9 = 88.9% | 3.56 |
 | bc-06 Small codes | 8 | 28 | 12 | 10 | 1 | 0 | 0 | 5 | 20.4/23 = 88.7% | 7.10 |
 | bc-07 Light events | 8 | 19 | 13 | 5 | 0 | 0 | 0 | 1 | 17.0/18 = 94.4% | 7.56 |
-| bc-08 Sprites | 10 | 21 | 5 | 14 | 1 | 0 | 0 | 1 | 16.6/20 = 83.0% | 8.30 |
+| bc-08 Sprites | 10 | 21 | 6 | 14 | 1 | 0 | 0 | 0 | 17.6/21 = 83.8% | 8.38 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
 | bc-11 Junction effects | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7.0/7 = 100.0% | 8.00 |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 5 | 0 | 0 | 3 | 0 | 0 | 5.0/8 = 62.5% | 7.50 |

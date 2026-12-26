@@ -974,6 +974,33 @@ class BcRomFree(unittest.TestCase):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
 
 
+class BcTitleLogo(unittest.TestCase):
+    """The pictures the plugin carries for the title (tools/bc_title_art.py draws them): the sizes and places the kit's
+    TitlePicture and TitleDemoLogo expect."""
+    ART = os.path.join(PR, "plugin", "BcPlugin", "art")
+
+    def alpha(self, name, size):
+        from PIL import Image
+        with Image.open(os.path.join(self.ART, name)) as im:
+            self.assertEqual((im.size, im.mode), (size, "RGBA"))
+            return im.getchannel("A")
+
+    def test_the_demos_letters_are_holes_in_an_opaque_sheet(self):
+        a = self.alpha("title_letters.png", (2048, 1024))
+        self.assertEqual({a.getpixel(p) for p in ((0, 0), (2047, 0), (0, 1023), (2047, 1023))}, {255})
+        holes = a.point(lambda v: 255 if v == 0 else 0)
+        x0, y0, x1, y1 = holes.getbbox()
+        self.assertTrue(0 < x0 and x1 < 2048 and 400 < y0 and y1 < 960, (x0, y0, x1, y1))     # on the sheet, clear of its edges
+        share = holes.histogram()[255] / (2048 * 1024)
+        self.assertTrue(.08 < share < .25, share)
+
+    def test_the_emblem_and_the_titles_picture_keep_to_the_games_logos_place(self):
+        x0, y0, x1, y1 = self.alpha("title_emblem.png", (2048, 1024)).getbbox()
+        self.assertTrue(y0 > 280 and y1 < 960, (y0, y1))                    # 636 - y * .703: under the screen's top at 540
+        x0, y0, x1, y1 = self.alpha("title_logo.png", (1728, 530)).getbbox()
+        self.assertTrue(360 < x0 and x1 < 1370 and 85 < y0 and y1 < 435, (x0, y0, x1, y1))     # the game's: 372,99 to 1358,423
+
+
 class BcOpeningColors(unittest.TestCase):
     """The opening's colour changes (tools/bc_opening.py): what the seed keeps is all of what BC's own function does,
     and BC's stand-in palette makes the change the ROM's makes."""
