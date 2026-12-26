@@ -409,13 +409,11 @@ numbers are the first audit's; one that is gone is done.
 | 11 | events-ui | Namingway: code and offline test in; his naming screen was never opened in game | bc_events.py | S (in game) |
 | 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
 | 14 | doors | `strangejourney`: ported (942 of 951 doors, the rest have no door here); left: the first in-game run | batch `bc-doors` | S (in game) |
-| 20 | ingame | `levelcap`: the EXP split in a battle, the Status screen at the cap | batch `bc-base-recovered` | S |
-| 23 | ingame | `u` / `q`: Umaro's menu and airship unequip on the kit's code; a Blizzard Orb cast | batch `bc-base-recovered` | S |
 | 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
 | 36 | ingame | Ported with no in-game pass: the junction codes (batch `bc-junctions`), f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an event gift, monster boxes, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
 | 40 | visuals | `c`: the townspeople in BC's new character palettes (the SNES draws them in the same ones). Each PR picture set needs its SNES palette's number: matching people by their spot gives 79 of about 170 sets, 16 of those with more than one answer | the kit's `event_translate.sprite_assets`, `PaintedTextures.cs` | M |
 
-Done since the first audit: 1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 16, 18, 19, 21, 22, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
+Done since the first audit: 1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 16, 18, 19, 20, 21, 22, 23, 24, 27, 31, 38 (techniques that follow the command, bingoboingo, the
 exported statuses, dancingmaduin, katn and dragonhunt, window colours, Dance and Rage descriptions, the esper bonuses,
 supernatural, the always-on texts, the auction, Gau's auto-recruit; workstream `items`, 2026-12-24: the Rename Card, item-id
 effects, the engine bug probes, mementomori, the small item codes; workstream `tower`, the same day: `d`, `morefanatical`
