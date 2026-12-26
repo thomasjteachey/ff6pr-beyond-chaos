@@ -43,7 +43,7 @@ FACE = (
     "2222222333331111 2222332222333311 2222222223323331 2222222223322333 "
 ).split()
 FACE_TILE = 128                         # as wide in the PR's menu as the SNES's 32 pixels are on its screen
-FACE_LIGHT = 0.6                        # the SNES darkens a window's picture under its text
+FACE_LIGHT = 0.38                       # the SNES darkens a window's picture under its text; at 0.6 the remaster's thin text got lost in it
 
 
 def window_palette(rom, w=0):

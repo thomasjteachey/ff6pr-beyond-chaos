@@ -10,23 +10,31 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
-| bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 87% | 13.00 | in-game checks |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 85% | 21.30 | in-game checks |
+| bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 100% | 15.00 | in-game checks |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 88% | 22.04 | in-game checks |
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
-| bc-04 Item specials: procs, breaks, relic bits | 6 | 80% | 4.80 | in-game checks |
-| bc-05 Names and explanations in the PR's own words | 4 | 82% | 3.29 | in-game checks |
-| bc-06 Small codes that are plugin code | 8 | 81% | 6.47 | in-game checks |
-| bc-11 Junction effects | 8 | 80% | 6.40 | in game: batch `bc-junctions`; 12 effects keep a stated limit (`data/bc_junction_status.json`) |
-| bc-07 Light events | 8 | 91% | 7.29 | in-game checks |
-| bc-08 Sprites and palettes | 10 | 82% | 8.20 | the townspeople in BC's palettes |
+| bc-04 Item specials: procs, breaks, relic bits | 6 | 89% | 5.31 | in-game checks |
+| bc-05 Names and explanations in the PR's own words | 4 | 89% | 3.56 | in-game checks |
+| bc-06 Small codes that are plugin code | 8 | 89% | 7.10 | in-game checks |
+| bc-11 Junction effects | 8 | 100% | 8.00 | in game: batch `bc-junctions`; 12 effects keep a stated limit (`data/bc_junction_status.json`) |
+| bc-07 Light events | 8 | 94% | 7.56 | in-game checks |
+| bc-08 Sprites and palettes | 10 | 84% | 8.38 | the townspeople in BC's palettes |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 50% | 6.00 | the three cave modes |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 62% | 7.50 | the three cave modes |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **98.9 = 76.1%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **106.6 = 82.0%** (2026-12-24, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-26: **Beyond Chaos's own logo**, on the title screen and in the title's demo (the user: "Make a logo"). BC's logo
+  is 208x64 in two colours, made of the SNES title's tiles, so this one is drawn new, in the style of the remaster's.
+  - `tools/bc_title_art.py` draws it from its own letter shapes and writes `plugin/BcPlugin/art/title_logo.png` (the title
+    screen), `title_letters.png` and `title_emblem.png` (the demo). They are built into the plugin.
+  - The kit shows them: `TitlePicture` (any title of the series) and `Ff6.TitleDemoLogo`. In the demo the letters rise and
+    burn, and the emblem flashes in behind them, at the game's own times.
+  - It is there with and without a seed. A seed's random opening colours change the clouds and hills, not the logo.
+  - Tool needs Pillow, numpy and scipy; the build doesn't run it. Batch `bc-title-logo`.
 - 2026-12-24 (workstream `doors`): **`strangejourney`: every shuffled door by the kit's moved doors**, offline; the game run is
   batch `bc-doors`. Seed 1234567890: 942 of the 951 entrances BC moves (666 before, and the 55 two worlds share by plugin code).
   - The door index names the remaster's door object of each SNES entrance. `bc_entrances.plan` hands BC's own tables to the
@@ -49,15 +57,15 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
   gifts can hold a monster. In the game: what a seed holds (`SeedContents`, from BC's spoiler), who a renamed character is,
   a page with the whole party's gear, saved flag sets, and bingo's questions. The opening takes BC's random colours
   (`bc_opening.py`, `OpeningColors.cs`), and its credits show BC's active flags. Gogo and Umaro can hold espers. BC's
-  `save_check`, its title logo and the other Myself086 patches are n/a, each with its reason in the audit.
+  `save_check` and the other Myself086 patches are n/a, each with its reason in the audit.
 - 2026-12-24 (workstream `visuals`): **How a seed looks** (`c`'s maps, `p`, `g`'s scenes, `slowerbg`, `removeflashing`,
   `alasdraco`'s scenes, halloween's windows), offline; the game's pictures before and after are batch `bc-visuals`.
   - `tools/bc_looks.py` writes `<seed>/bc_looks.json` (about 40 KB): color rules for the game's own tile sheets, battle
     backgrounds, effects and weapons, never pictures. BC changes a palette by a rule (which of red, green and blue trade
     places, and how far the middle one moves: by brightness, by hue, or one for all); `prepare` reads it off as BC makes
     it, without a draw of ours, so every shade of the remaster's follows it and not only the SNES's sixteen.
-  - The kit does the work, each part usable by any mod: `MapColors`, `BackdropLooks`, `EffectLooks`, `WeaponLooks`,
-    `EffectBackdrops`, `BackdropScroll`, `FlashLimiter`/`EventFlashes`/`ActFlashes`, over `TexturePaint` (a texture's
+  - The kit does the work, each part usable by any mod: `RoomColors`, `BackdropLooks`, `EffectLooks`, `WeaponLooks`,
+    `EffectBackdrops`, `BackdropScroll`, `FlashLimiter`/`EventFlashes`/`ActFlashes`, over `PaintedTextures` (a texture's
     pixels overwritten where they are, the game's kept). `BcLooks.cs` hands them the seed's file; harness `bclooks`.
   - The World of Ruin and the esper world change only with `p`, `s` or `partyparty` beside `c`, as BC. The esper world
     takes one of seven other rooms' palettes: the ways to them are `data/bc_esper_world.json`.

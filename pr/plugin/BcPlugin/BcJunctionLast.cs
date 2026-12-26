@@ -12,6 +12,7 @@ namespace BeyondChaos.PR
     //   Final Summon   its esper's summon, free (a monster: any esper's, once a battle)
     //   Final Ripple   Rippler at whoever felled it: the two trade statuses, so its fall goes to the killer (unless
     //                  the killer is death-protected) and the holder stands again (a monster: once a battle)
+    //   Final Fenix    its Reraise raises it, and then Phoenix its side
     // The SNES runs a fallen fighter's queued casts; the PR drops them. So the holder makes a last stand: it is kept
     // at 1 HP, without Wound, only until its casts have landed, and then it falls (BcJunctionTriggers calls Begin when
     // the act that felled it lands). Nothing can fell it earlier, and it can't be brought back by what it casts on
@@ -41,9 +42,29 @@ namespace BeyondChaos.PR
         {
             stands.Clear();
             spent.Clear();
+            rising.Clear();
         }
 
         static bool Has(BattleUnitData u, string key) => BcJunction.Used(key) && BcJunction.Has(u, key);
+
+        // The game raises a fighter with Reraise after the act that felled it, between acts, so this is watched per frame.
+        static readonly List<(BattleUnitData Unit, float Until)> rising = new List<(BattleUnitData, float)>();
+
+        internal static void WillRise(BattleUnitData u)
+        {
+            if (!rising.Any(r => r.Unit.Pointer == u.Pointer)) rising.Add((u, UnityEngine.Time.realtimeSinceStartup + LongestWait));
+        }
+
+        static void Risen()
+        {
+            foreach (var r in rising.ToList())
+            {
+                bool up = BcJunction.Alive(r.Unit) && !BcJunction.HasStatus(r.Unit, ConditionType.Reraise);
+                if (!up && UnityEngine.Time.realtimeSinceStartup < r.Until) continue;
+                rising.Remove(r);
+                if (up && BcJunctionTriggers.CastWide(r.Unit, BcJunctionTriggers.Spell("phoenix"), true, "Final Fenix") != null) BcJunctionTriggers.DeathCasts++;
+            }
+        }
 
         internal static bool Standing(BattleUnitData u) => u != null && stands.ContainsKey(u.Pointer);
 
@@ -122,9 +143,10 @@ namespace BeyondChaos.PR
             if (p != null) BcJunctionActs.ChangeHp(stand.Unit, -p.CurrentHP);
         }
 
-        // per frame: a stand whose casts never came ends
+        // per frame: who has risen, and a stand whose casts never came ends
         internal static void Update()
         {
+            if (rising.Count > 0) Risen();
             if (stands.Count == 0) return;
             float now = UnityEngine.Time.realtimeSinceStartup;
             foreach (var stand in stands.Values.Where(s => now > s.Until).ToList())

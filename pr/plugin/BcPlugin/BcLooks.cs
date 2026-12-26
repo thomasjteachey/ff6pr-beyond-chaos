@@ -36,7 +36,7 @@ namespace BeyondChaos.PR
         {
             harmony = h;
             Apply();
-            Harness.Register("bclooks", _ => string.Join("; ", status, MapColors.Describe(), BackdropLooks.Describe(),
+            Harness.Register("bclooks", _ => string.Join("; ", status, RoomColors.Describe(), BackdropLooks.Describe(),
                 BackdropScroll.Describe(), EffectBackdrops.Describe(), WeaponLooks.Describe(), $"effect looks: {EffectLooks.Built} built, last {EffectLooks.Last}",
                 $"flashes: {FlashLimiter.Current()}, {FlashLimiter.Removed} of {FlashLimiter.Seen} removed"),
                 "bclooks: the colors, scenes, scrolling and flashes the seed changes, and what showed them last");
@@ -66,7 +66,7 @@ namespace BeyondChaos.PR
                         if (!noFlashes) foreach (var ability in flashes.EnumerateArray()) quiet.Add(ability.GetInt32());
                     }
                 }
-                MapColors.Load(harmony, file);
+                RoomColors.Install(harmony, file);
                 BackdropLooks.Install(harmony, file);
                 EffectLooks.Use(harmony, EffectLooks.Read(file), null);
                 WeaponLooks.Use(harmony, file);
@@ -79,7 +79,7 @@ namespace BeyondChaos.PR
                     FlashLimiter.Apply(harmony, "[bc]");
                 }
                 status = file == null ? "the game's own look"
-                    : $"{MapColors.Status}; {BackdropLooks.Status}; {scroll.Count} backgrounds slowed; {scenes.Count} dance scenes; flashes {(noFlashes ? "off" : quiet.Count > 0 ? "off in Bum Rush" : "on")}";
+                    : $"{RoomColors.Status}; {BackdropLooks.Status}; {scroll.Count} backgrounds slowed; {scenes.Count} dance scenes; flashes {(noFlashes ? "off" : quiet.Count > 0 ? "off in Bum Rush" : "on")}";
                 if (file != null) Kit.Info($"[bc looks] {status}");
             }
             catch (Exception e) { Kit.Warn($"[bc looks] {e.Message}"); }

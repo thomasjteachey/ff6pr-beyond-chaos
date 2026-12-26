@@ -17,6 +17,7 @@ namespace BeyondChaos.PR
         // with the seed library's apply (startup, the screen's Play, a save's own seed, none)
         internal static void Init()
         {
+            ArtClaims.Own();            // an add-on's art (another look for the game's) stands aside for the seed's
             var prev = BcSeeds.Lib.AfterApply;
             BcSeeds.Lib.AfterApply = s =>
             {

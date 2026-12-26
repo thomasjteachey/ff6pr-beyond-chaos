@@ -137,6 +137,7 @@ def port_in_process(rom, name, log, cave=False):
         os.chdir(ROOT)
         import port
         import profiles
+        import seed_rules
         prof = profiles.Profile()
         prof.rom, prof.mod_name = rom, name
         prof.rom_dialogue = False    # BC's text comes from its own tools, not the porter's ROM dialogue step
@@ -159,7 +160,8 @@ def port_in_process(rom, name, log, cave=False):
         prof.rage_descriptions = lambda: {}
         if cave:
             prof.port_exp_table = True   # levels come faster there (bc_caves.py)
-            prof.start_level = 1         # and each of the cast starts at a level of his own (BcCaves.cs raises them)
+            # and each of the cast starts at a level of his own (BcCaves.cs raises them)
+            prof.seed = seed_rules.SeedRules(first_level=1)
         with contextlib.redirect_stdout(log):
             port.main(prof)
     except SystemExit as e:

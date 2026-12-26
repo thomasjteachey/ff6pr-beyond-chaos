@@ -135,6 +135,11 @@ namespace BeyondChaos.PR
             Defer("guide movement", () => BcGuide.Patch(harmony)); // the guide's Msg/Select must not also move the player
             Defer("art", () => BcSprites.Patch(harmony));          // bc-sprites: the kit's ArtSwap serves the seed's sprites/
             Defer("title demo", () => PrKit.Ff6.TitleDemoColors.Install(harmony));
+            if (BcMode) Defer("title logo", () =>                   // Beyond Chaos's own, as its SNES title has it (tools/bc_title_art.py)
+            {
+                TitlePicture.Install(harmony, Art("title_logo.png"));
+                PrKit.Ff6.TitleDemoLogo.Install(harmony, Art("title_letters.png"), Art("title_emblem.png"));
+            });
             Defer("looks", () => BcLooks.Patch(harmony));          // bc-visuals: BC's colors, dance scenes, no flashes, slower scrolling (BcLooks.cs)
             Defer("music", () => BcMusic.Patch(harmony));          // bc-music: BC's songs in place of the game's tracks (BcMusic.cs)
             Defer("harness", BcHarness.Register);
@@ -160,6 +165,15 @@ namespace BeyondChaos.PR
             PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Dance, o);
             PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Lore, o[0], o[1], o[2], o[3],
                 PrKit.Ff6.AbilitySort.Option.MpAscending, PrKit.Ff6.AbilitySort.Option.MpDescending);
+        }
+
+        // a picture that the plugin carries (BcPlugin/art)
+        static byte[] Art(string name)
+        {
+            using var from = typeof(Plugin).Assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);
+            using var to = new MemoryStream();
+            from.CopyTo(to);
+            return to.ToArray();
         }
 
         static void Defer(string name, Action run) => Deferred.Enqueue((name, run));

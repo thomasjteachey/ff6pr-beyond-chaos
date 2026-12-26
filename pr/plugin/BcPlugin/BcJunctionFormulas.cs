@@ -38,7 +38,6 @@ namespace BeyondChaos.PR
         internal static readonly int[] SummonOf =      // by SNES esper index
             { 88, 92, 93, 90, 107, 96, 95, 99, 91, 103, 106, 111, 115, 112, 109, 114, 113, 89, 101, 98, 97, 102, 100, 94, 105, 108, 110 };
         internal const int ItemsCommand = 3, ThrowCommand = 13;
-        internal static int Caught;
 
         internal static void Register()
         {

@@ -19,7 +19,7 @@ namespace BeyondChaos.PR
         const float Step = 0.1f;                    // the scenes fade in over 1.4 and 3.5 seconds
         const int Looks = 30;
 
-        static readonly SceneColors colors = new SceneColors("[bc opening]");
+        static readonly SceneColors colors = new SceneColors("bc opening");
         static string scene;
         static int looks;
         static float next;
