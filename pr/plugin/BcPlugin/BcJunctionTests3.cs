@@ -296,7 +296,8 @@ namespace BeyondChaos.PR
                 return n > 0 && BcJunction.Alive(P(1)) ? $"ok: {BcJunction.Who(P(1))} got up at {Hp(P(1))} HP" : $"FAILED: {n} ripples, HP {Hp(P(1))}; {Seen(b, P(1))}";
             });
             // Final Fenix: the holder's Reraise (it starts the battle with it) brings it back, and its Phoenix raises the side
-            Add("final_fenix", b => { Ready(); strikes = 0; BcJunction.Grant(P(1), "final_fenix"); Give(P(1), ConditionType.Reraise); Fell(); }, b =>
+            // (no Resonate of the seed's own: it hands the Reraise to whoever strikes the holder, as in BC)
+            Add("final_fenix", b => { Ready(); strikes = 0; BcJunction.Grant(P(1), "final_fenix", "-resonate"); Give(P(1), ConditionType.Reraise); Fell(); }, b =>
             {
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
                 if (!cast && strikes < 4 && BcJunction.HasStatus(P(1), ConditionType.Reraise) && MissedLast(b, P(1), strikes)) Fell();
@@ -305,7 +306,7 @@ namespace BeyondChaos.PR
             });
             // ... and so does a fall to a Sap tick, between acts (2026-12-26: it set nothing off)
             int falls = 0;
-            Add("fall_to_sap", b => { Ready(); falls = BcJunctionTicks.Falls; BcJunction.Grant(P(1), "final_fenix"); Give(P(1), ConditionType.Reraise); Give(P(1), ConditionType.Slip); SetHp(P(1), 1); }, b =>
+            Add("fall_to_sap", b => { Ready(); falls = BcJunctionTicks.Falls; BcJunction.Grant(P(1), "final_fenix", "-resonate"); Give(P(1), ConditionType.Reraise); Give(P(1), ConditionType.Slip); SetHp(P(1), 1); }, b =>
             {
                 int n = BcJunctionTicks.Falls - falls;
                 bool cast = Since(b).Any(l => l.Act.Ability?.Id == BcJunctionTriggers.Spell("phoenix"));
