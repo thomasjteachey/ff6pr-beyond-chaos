@@ -19,7 +19,7 @@ namespace BeyondChaos.PR
     // Time Font/Sink, Miasma, Regenerator's ticks and Juggernaut/Burst's drift: BcJunctionClock (the kit's clock hooks).
     static class BcJunctionTicks
     {
-        internal static int Leeched, MpTicks, Drifts;
+        internal static int Leeched, MpTicks;
 
         internal static void Register(Harmony h)
         {

@@ -23,7 +23,9 @@ ROOMS = {578: "airship", 219: "figaro-cave", 352: "cave", 383: "dungeon", 178: "
          455: "ruin-dungeon", 2: "world-of-ruin"}
 SPELLS = {40: "fire", 50: "blizzaga", 51: "thundaga", 54: "holy", 60: "ultima"}
 DANCES = {164: "wind", 165: "forest", 166: "desert", 167: "love", 170: "twilight"}
-OPERA = {"sc_e_0318_1": "aria", "sc_e_0330_1": "dance"}          # map 576's scripts: Celes's stage, the duel's
+# map 576's scripts and the answers their menus want: Celes's stage from her second line on ("I'm the darkness", "Must my"),
+# which goes on into the dance with Ralse; the duel's
+OPERA = {"sc_e_0318_1": ("aria", "1 0", 12), "sc_e_0330_1": ("dance", "", 8)}
 BATTLE = ["until scene battle 40", "until battle phase Play 60", "sleep 1"]
 
 
@@ -47,22 +49,27 @@ def halves(tag):
     waterfall = [*town, "battle 80", *BATTLE, shot("scroll-1"), "sleep 0.5", shot("scroll-2")]
     spells, dances = [], []
     for a, name in SPELLS.items():
-        spells += [f"act p0 7 {a} e0 turn", "sleep 0.8", shot(f"spell-{name}-1"), "sleep 0.6", shot(f"spell-{name}-2"),
-                   "sleep 3"]
-    for a, name in DANCES.items():
-        dances += [f"act p0 22 {a} p0 turn", "sleep 3", shot("dance-" + name), "sleep 3"]
+        spells += ["unithp p0 900 900", f"act p0 7 {a} e0 turn", "sleep 1.2"]              # Terra's own MP pays for one spell
+        for n in range(1, 5):
+            spells += [shot(f"spell-{name}-{n}"), "sleep 0.4"]
+        spells += ["sleep 3"]
+    for a, name in DANCES.items():      # a dancer keeps to the first dance, so each has a battle of its own
+        dances += ["battle 46 normal", *BATTLE, "enemyhp 30000", f"act p0 22 {a} p0 turn", "sleep 3", shot("dance-" + name),
+                   "endfight", "until scene field; map 5;(?!.*(title window|; script )) 90 every 0.8 repeat press action"]
     opera = []
-    for script, name in OPERA.items():
-        opera += ["warp 576 1", there(576, 40), f"script {script}"]
-        for n in range(1, 9):
+    for script, (name, answers, pictures) in OPERA.items():
+        opera += ["warp 576 1", there(576, 40), *([f"answer {answers}"] if answers else []), f"script {script}"]
+        for n in range(1, pictures + 1):
             opera += ["sleep 6", shot(f"opera-{name}-{n}"), "press action"]
         opera += (["bcopera"] if after else []) + ["totitle", "tofield"]
     return [
         request("rooms", "c: the rooms' colors, the esper world's and the World of Ruin's", rooms + look,
                 ["; [1-9]\\d* textures repainted"]),
-        request("battle", "p and removeflashing: spells", fight + spells + look, ["[1-9]\\d* of [1-9]\\d* removed"]),
-        request("dances", "g: the scene each dance puts in place", dances + look + [
+        request("battle", "p and removeflashing: spells", fight + spells + look + [
             "bckeep off", "endfight", "until scene field; map 5;(?!.*(title window|; script )) 90 every 0.8 repeat press action"],
+                ["[1-9]\\d* of [1-9]\\d* removed"]),
+        request("dances", "g: the scene each dance puts in place",
+                [*town, "bckeep on manual"] + dances + look + ["bckeep off"],
                 ["effect backdrops: 5 scenes changed; last (?!none)"]),
         request("menu", "n, halloween: the windows", [*town, "press menu", "sleep 2", shot("menu"), "press cancel", "sleep 1"]),
         request("opera", "alasdraco: the cast and the thing thrown, in the opera's own scenes", opera,

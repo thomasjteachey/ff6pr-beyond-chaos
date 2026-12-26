@@ -50,8 +50,6 @@ namespace BeyondChaos.PR
             public int Value, ValueAfter;                     // the game's result, and after the effects
             public HitType Hit;                               // the game's hit type
             public HitType? HitAfter;                         // an effect's new hit type (a heal turned to damage...)
-            public int CapOver;                               // an effect's higher cap (Overheal); 0: the game's
-            public int CapFor() => Math.Max(Cap, CapOver);
             public bool HasElement(int snesBit) => Elements.Contains(ElementAttr[snesBit]);
             public void Scale(string key, double f) { Factor *= f; Fired.Add($"{key} x{f:0.###}"); }
             public bool Missed;
@@ -145,7 +143,7 @@ namespace BeyondChaos.PR
                 if (calc.Missed) calc.ValueAfter = 0;
                 else if (scaled && Math.Abs(calc.Factor - 1.0) > 1e-9)
                 {
-                    int now = (int)Math.Min(calc.CapFor(), Math.Max(calc.Factor > 0 ? 1 : 0, Math.Floor(value * calc.Factor)));
+                    int now = (int)Math.Min(Cap, Math.Max(calc.Factor > 0 ? 1 : 0, Math.Floor(value * calc.Factor)));
                     if (now != value)
                     {
                         __result.SetValue(now);

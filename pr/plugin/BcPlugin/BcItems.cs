@@ -75,6 +75,7 @@ namespace BeyondChaos.PR
             if (Hooks.Patch(h, p, "ConfirmedPower", typeof(BcItems), postfix: nameof(Power_Postfix))) n++;
             if (Hooks.Patch(h, p, "ConfirmedResistanceCondtionList", typeof(BcItems), postfix: nameof(Protect_Postfix))) n++;
             Kit.Info($"[bc] items: {n} of 2 parameter hooks");
+            PrKit.Ff6.EarlyStatusEffects.Apply(h);       // the statuses given at a battle's start (Update, BcJunctionStart)
         }
 
         public static void Power_Postfix(PlayerCharacterParameter __instance, ref int __result)
