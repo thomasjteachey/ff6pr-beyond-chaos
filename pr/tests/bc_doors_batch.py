@@ -20,6 +20,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "tools")]
 import kitpath  # noqa: E402,F401
 import bc_entrances as B  # noqa: E402
 import door_check  # noqa: E402
+import moved_doors  # noqa: E402
 import room_doors as D  # noqa: E402
 from bc_tower_batch import FAIL, STEP, Walk, there  # noqa: E402
 from prkit import room_walk as W  # noqa: E402
@@ -135,7 +136,10 @@ class Doors:
         return out
 
     def scenes(self, key, pr):
-        return {w.scene for _, stop in self.check.moved.done[key][pr] for w in stop.ways if w.scene}
+        """The scripts that begin where a door's scene leads. The scene itself is a part of the door's own script."""
+        played = {w.scene for _, stop in self.check.moved.done[key][pr] for w in stop.ways if w.scene}
+        return {o["operands"]["sValues"][0] for name in played for o in moved_doors.PS.load(name)["Mnemonics"]
+                if o["mnemonic"] == "ChangeMap" and o["operands"]["sValues"][0]}
 
 
 def flags(d, sign="="):
@@ -165,9 +169,9 @@ def batch(seed, output=None):
                 steps += [f"story flags {flags(held)}", f"warp {ids[pr]} {point}", there(ids[pr]), f"fieldcell {x} {y}",
                           f"press {step} 20"]
                 if kind == "scene":
-                    scene = min(d.scenes(key, pr))
-                    steps += [f"until script {scene}\\D 30", "sleep 2", "endscript"]
-                    passes.append(f"script {scene}\\D")
+                    scene = f"script ({'|'.join(sorted(d.scenes(key, pr)))})\\D"
+                    steps += [f"until {scene} 30", "wait 60", "endscript"]          # before a fight of the scene's begins
+                    passes.append(scene)
                 else:
                     steps += [there(to, 60), "bcev"]
                     passes += [f"scene field; map {to};", near(d.check.world.room(to), to, cell)]
