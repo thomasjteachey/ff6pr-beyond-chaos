@@ -21,12 +21,23 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-08 Sprites and palettes | 10 | 85% | 8.48 | the townspeople in BC's palettes |
 | bc-09 Music | 10 | 100% | 10.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 62% | 7.50 | the three cave modes |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | nothing |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **108.5 = 83.4%** (2026-12-24, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **111.1 = 85.5%** (2026-12-26, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-26: **the cave modes** `ancientcave`, `speedcave` and `racecave` (workstream `caves`), chosen on the seed screen.
+  - One dungeon from the Falcon's deck to Kefka, as BC builds it: `tools/bc_caves.py` copies the game's rooms and joins them
+    by BC's doors, `bc_cave_people.py` makes the rest stops (inn, save, shops, arena, espers, friends, the fight against the
+    clock, new names, everyone's gear into the bag, racecave's change of parties), `bc_cave_story.py` the start, the wheel and
+    the end, `BcCaves.cs` the plugin's part (who starts, comes, runs away).
+  - racecave: the leaders stay in their parties, Formation only changes rows (`RowMenu`, kit), three last fights.
+  - Tests: `tests/test_bc_caves.py`; in game `tests/bc_caves_batch.py OUT.json SEED_DIR...` makes the batch from seeds.
+  - Two faults of every World of Ruin start (`worringtriad`, Dragon Hunt too), found here: the main menu never opened, and
+    every battle ran the first Magitek fight's script, so nobody left or joined after one. `bc_events.WOR_MOMENTARY`.
+  - A seed taken in without a restart kept the game's old experience curve and element and status groups (kit, `LiveData`).
+  - Not carried over: BC's byte at 0xA0F6F, which every cave's end jumps past, and $3EBD, which nothing here reads.
 - 2026-12-26: **Beyond Chaos's own logo**, on the title screen and in the title's demo (the user: "Make a logo"). BC's logo
   is 208x64 in two colours, made of the SNES title's tiles, so this one is drawn new, in the style of the remaster's.
   - `tools/bc_title_art.py` draws it from its own letter shapes and writes `plugin/BcPlugin/art/title_logo.png` (the title
@@ -296,7 +307,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 
 Beyond Chaos (CE 6.1.3, MIT, github.com/FF6BeyondChaos/BeyondChaosRandomizer) as a mod of its own,
 played like WC: seeds and flags chosen in the game, made in seconds, applied without a restart.
-Normal mode first; ancientcave / speedcave / racecave later.
+Normal mode first; ancientcave / speedcave / racecave since 2026-12-26.
 Separate from WC and BNW (own plugin `plugin/BcPlugin`, own Magicite folder `BeyondChaos`, own data
 folder `BepInEx/BeyondChaos`, own saves `ModSaves "BeyondChaos"`, own repo pinned to the kit).
 

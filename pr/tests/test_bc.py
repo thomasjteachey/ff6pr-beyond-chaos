@@ -74,12 +74,12 @@ class BcFlags(unittest.TestCase):
         self.assertEqual(set(self.doc["presets"]), set(config.SUPPORTED_PRESETS))
 
     def test_ported_modes(self):
-        """The screen offers Normal and the two race modes (in game: bc-race-3, 2026-11-26); the cave modes wait."""
+        """The screen offers all of BC's modes (in game: bc-race-3, 2026-11-26; bc-caves, 2026-12-26)."""
         import bc_flags_export as E
         ported = {m["name"] for m in self.doc["modes"] if m["ported"]}
         self.assertEqual(ported, E.PORTED_MODES)
-        self.assertEqual(ported, {"normal", "katn", "dragonhunt"})
-        self.assertEqual({m["name"] for m in self.doc["modes"]} - ported, {"ancientcave", "speedcave", "racecave"})
+        self.assertEqual(ported, {"normal", "katn", "dragonhunt", "ancientcave", "speedcave", "racecave"})
+        self.assertEqual({m["name"] for m in self.doc["modes"]}, ported)
 
     def test_flag_ports_match_audit(self):
         """Each flag's `port` on the screen (and in the guide and release notes) is the source audit's status

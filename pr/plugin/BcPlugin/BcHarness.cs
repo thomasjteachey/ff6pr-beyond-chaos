@@ -34,6 +34,9 @@ namespace BeyondChaos.PR
                 return err != null ? "error: " + err : $"{BcSeeds.Lib.LastApply}; {Check()}";
             }, "bcapply ID|none: apply an earlier seed (none: the game's own data) and check it");
             Harness.Register("bccheck", _ => Check(), "bccheck: the live rows and Magicite files against the active seed");
+            PrKit.Ff6.FieldEquip.RegisterHarness();
+            Harness.Register("bcmode", a => a.Length == 1 ? Plugin.Screen.ModeTest(a[0]) : "error: bcmode MODE",
+                "bcmode MODE: the seed screen, its Mode row changed as a player would until it is MODE");
             Harness.Register("bcscreen", _ => $"{Plugin.Screen.SelfTest()}; nav: {Plugin.Screen.NavTest()}", "bcscreen: the options screen's self-test");
             Harness.Register("bcgear", _ => { var said = FieldMenuEntry.OpenByLabel("Beyond Chaos"); return said + ": " + Plugin.Screen.ListRow("Party gear", ""); },
                 "bcgear: open the field menu's Beyond Chaos entry: the party's gear with usual names and espers");
@@ -77,6 +80,8 @@ namespace BeyondChaos.PR
             Harness.StateParts.Add(() => Plugin.BcMode ? BcGuide.State() : "guide off (no BC data)");
             BcSelfTests.Register();   // bc-battle: bcselftest (the battle side's in-battle checks), bcselftests
             BcEvents.Register();      // bc-events: bcev (the seed's event flags, map, party), bcflag
+            BcCaves.Register();       // the cave modes: bccave (parties, runaway)
+            PrKit.Ff6.HarnessStory.Register();   // storyparties and the like by our own kit, not another plugin's older copy
             BcChecks.Register();      // the kit's self-test runner: selftest SPEC ([SelfTest] methods in any BcPlugin file)
             Kit.Info("[bc] harness commands: bc, bcgen, bcapply, bccheck, bcscreen, bcguide, textwidth");
         }
@@ -388,7 +393,7 @@ namespace BeyondChaos.PR
                         !File.ReadAllBytes(live).AsSpan().SequenceEqual(File.ReadAllBytes(mine))) badFiles++;
                 }
             return $"check: {rows - bad}/{rows} rows as the seed's{(firstBad != null ? $" (first wrong: {firstBad})" : "")}, " +
-                   $"{files - badFiles}/{files} files in place";
+                   $"{files - badFiles}/{files} files in place; {LiveData.CheckLookups()}";
         }
     }
 }
