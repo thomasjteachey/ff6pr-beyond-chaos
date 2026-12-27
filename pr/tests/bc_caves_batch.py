@@ -24,6 +24,8 @@ NAME = "bc-caves"
 DECK, SUMMIT = 268, 571
 RICH = 300000
 WON = " every 0.8 repeat press action"      # `there` after a fight: through the victory screen
+# every enemy falls, and once more: Beyond Chaos gives Life 3 to any monster, and one it raised would fight on
+FALL = ["endfight", "sleep 8", "endfight"]
 # what a person's script does, by a word only it has; the first that fits
 KINDS = [("save", "KIT:save_here"), ("shop", "KIT:shop"), ("friend", "BC:ally"), ("inn", "RecoveryHP"), ("parties", "KIT:party_menu"),
          ("coliseum", "コロシアム開始"), ("unequip", "全員の装備を外す"), ("rename", "名前入力"), ("fight", "SetTimer"), ("esper", "GetItem")]
@@ -109,7 +111,7 @@ def runs(seed_dir):
     # what a run needs of New Game: the cave's own start, up to the first moment on the deck
     fresh = ["totitle", "newgamego", "skipmsg on", there(DECK, 180), "freefield"]
     begin("start")
-    owned = " ".join(map(str, sorted(starters)))
+    owned = " ".join(map(str, sorted({1, *starters})))      # Terra, who left, keeps her record; no menu offers her (the picture)
     request("start", "New Game: the Falcon's deck, the pilot alone, BC's starters at BC's levels, three espers, nothing else",
             fresh + ["sleep 2", "bcev", "bccave", "bcskills",
              f"shot {NAME}-{c.mode}-deck.png 1280"],
@@ -220,7 +222,7 @@ def runs(seed_dir):
     first, shortest = c.people["fight"][0], min(c.people["fight"], key=seconds)
     visit("fight", "room {m}: a fight against the clock, won",
           lambda o, p: ["bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
-                        "until battle phase Play 60", f"shot {NAME}-{c.mode}-soldiers.png 1280", "endfight", there("{m}", 90) + WON, "bccave"],
+                        "until battle phase Play 60", f"shot {NAME}-{c.mode}-soldiers.png 1280"] + FALL + [there("{m}", 90) + WON, "bccave"],
           lambda o, p: [f"enemies \\[monster ({foes[first[1]]}) "])
     visit("fight", f"room {{m}}: a fight against the clock, {seconds(shortest):.0f} seconds: the time runs out and the fight ends",
           lambda o, p: ["bckeep on", "bcanswer 0", "script {script}", "until scene battle 60", "until enemies \\[monster 60",
@@ -245,14 +247,14 @@ def runs(seed_dir):
     sets = c.rows("monster_set")[int(rows[m]["monster_set_id"])]
     pack = "|".join(map(str, c.monsters([int(v) for k, v in sets.items() if k[-1].isdigit() and k != "id" and int(v)])))
     fight = [f"fieldcell {x} {y}", "encounters cancel off next on", f"pace {keys} 24 30", "until scene battle 40", "until enemies \\[monster 60",
-             "until battle phase Play 60", "endfight", there(m, 90) + WON, "encounters cancel on next off", "bccave"]
+             "until battle phase Play 60"] + FALL + [there(m, 90) + WON, "encounters cancel on next off", "bccave"]
     others = [w for w in starters if w != who][:3]
     front = next(int(v) for k, v in sets.items() if k[-1].isdigit() and k != "id" and int(v))
     request("runaway", f"a battle in copied room {m} with BC's formations, {who} stays; after one that begins face to face he runs away "
             "and waits in the rest stops again",
             [f"story flags ScenarioFlag3:{96 + slot}=1", f"storyparties 1 {who},{others[0]} {others[1]} {others[2]}", f"warp {m} {point}", there(m),
              "bccave draw 255"] + fight +
-            ["bccave draw 0", f"battle {front} normal", "until battle phase Play 60", "endfight", there(m, 90) + WON, "bccave",
+            ["bccave draw 0", f"battle {front} normal", "until battle phase Play 60"] + FALL + [there(m, 90) + WON, "bccave",
              "bccave draw -1", f"eventstate ScenarioFlag3:{96 + slot}", "log"],
             [f"enemies \\[monster ({pack}) ", rf"cave: parties {who},{others[0]} \|", rf"cave: {who} ran away", rf"cave: parties {others[0]} \|", rf"ScenarioFlag3:{96 + slot} 0"])
 
