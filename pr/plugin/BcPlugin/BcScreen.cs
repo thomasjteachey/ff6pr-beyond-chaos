@@ -45,11 +45,52 @@ namespace BeyondChaos.PR
             return v.Count > 0;
         }
 
-        public override (string Name, string Value)[] ExtraArgs() => new[] { ("mode", modeName) };
+        public override (string Name, string Value)[] ExtraArgs() =>
+            new[] { ("mode", modeName) }.Concat(values != null && values.IsOn(Bingo.Flag) ? new[] { ("bingo", bingo.ToString()) } : new (string, string)[0]).ToArray();
+
+        protected override void SetExtra(string name, string value)
+        {
+            if (name == "mode" && Defs.Modes.Any(m => m.Name == value && m.Ported)) modeName = value;
+            else if (name == "bingo") bingo = Bingo.Parse(value);
+        }
 
         protected override void OnActiveSeed(SeedInfo s)
         {
-            if (s is BcSeeds.Seed b) modeName = b.Mode;
+            if (!(s is BcSeeds.Seed b)) return;
+            modeName = b.Mode;
+            bingo = Bingo.Parse(b.Bingo);
+        }
+
+        // --- what BC's own window asks when a seed has bingoboingo (its BingoPrompts) ---------------------------------
+        Bingo bingo = new Bingo();
+
+        protected override IEnumerable<Row> MoreFlagRows(FlagDef d)
+        {
+            if (d.Flag != Bingo.Flag) yield break;
+            foreach (var (letter, name) in Bingo.Kinds)
+                yield return new Row
+                {
+                    Label = $"{name} on the cards",
+                    Value = bingo.Has(letter) ? "On" : "Off",
+                    Help = "What a card's squares can ask for: at least one kind stays on.",
+                    Step = (_, __) => bingo.Toggle(letter),
+                    Activate = () => bingo.Toggle(letter),
+                };
+            yield return new Row
+            {
+                Label = "Size", Value = $"{bingo.Size} x {bingo.Size}", Help = "Squares along a card's side: 2 to 7.",
+                Step = (dir, _) => bingo.Size = System.Math.Clamp(bingo.Size + dir, 2, 7),
+            };
+            yield return new Row
+            {
+                Label = "Difficulty", Value = bingo.DifficultyName, Help = "Easy takes the squares from the easier half of the seed, Hard from the harder half.",
+                Step = (dir, _) => bingo.StepDifficulty(dir), Activate = () => bingo.StepDifficulty(1),
+            };
+            yield return new Row
+            {
+                Label = "Cards", Value = bingo.Cards.ToString(), Help = "How many cards to make, one a player: 1 to 99.",
+                Step = (dir, amount) => bingo.Cards = System.Math.Clamp(bingo.Cards + dir * amount, 1, 99),
+            };
         }
 
         protected override string SeedLabel(SeedInfo s) => s.SeedText;
@@ -94,6 +135,15 @@ namespace BeyondChaos.PR
         protected override List<Row> PageRows(int i) => i == 0 ? base.PageRows(0) : i == 1 ? GuideRows() : base.PageRows(i - 1);
         protected override Section PageSection(int i) => i <= 1 ? null : base.PageSection(i - 1);
 
+        // the field menu's entry: the party's gear at a glance (BC's party gear screen, with each one's usual name and
+        // esper), then the same guide
+        public void ShowSeed() => ShowPages(Title, new[]
+        {
+            PartyGearPage.Page("Party gear", who =>
+                BcSeeds.Active != null && BcSeeds.Active.UsualNames.TryGetValue(who.characterStatusId, out var usual) ? usual : ""),
+            new ListPage { Title = "Guide to this seed", Rows = GuideRows },
+        });
+
         List<Row> GuideRows()
         {
             var rows = new List<Row>();
@@ -103,6 +153,15 @@ namespace BeyondChaos.PR
                 rows.Add(new Row { Header = true, Label = s == null ? "No seed yet: generate one on the Seed page." : "This seed was made before guides: generate it again." });
                 return rows;
             }
+            bool known = s.Dir != null && System.IO.File.Exists(System.IO.Path.Combine(s.Dir, SeedContents.FileName));
+            rows.Add(new Row
+            {
+                Label = "Everything in this seed (spoilers)",
+                Disabled = !known,
+                Help = known ? "Beyond Chaos's own game guide: characters, commands, espers, item magic, the Colosseum, monsters, shops, treasure chests."
+                             : "This seed was made before its contents could be read here: generate it again (bc_log_pr.txt in its folder has them).",
+                Activate = () => OpenEverything(s),
+            });
             rows.Add(new Row { Header = true, Label = $"Seed {s.SeedText}: what's different (A or the help below explains each)" });
             foreach (var (title, lines) in s.Guide)
             {
@@ -110,6 +169,23 @@ namespace BeyondChaos.PR
                 rows.Add(new Row { Label = title, Help = text, Indent = 1, Activate = () => Say(text, 12) });
             }
             return rows;
+        }
+
+        // BC's game guide of the seed (tools/bc_contents.py), a page a section
+        void OpenEverything(BcSeeds.Seed s)
+        {
+            try { OpenContents($"Seed {s.SeedText}", SeedContents.Load(s.Dir)); }
+            catch (System.Exception e) { PrKit.Hooks.WarnOnce("seed-contents", e); Say("The seed's contents can't be read."); }
+        }
+
+        // tests: open it as A on the row does, and what it shows
+        public string ContentsTest()
+        {
+            var s = BcSeeds.Active;
+            if (s == null) return "no seed";
+            Show(true);
+            OpenEverything(s);
+            return Listing ? $"{listPages.Count} sections: {string.Join(", ", listPages.Select(p => $"{p.Title} {p.Rows().Count}"))}" : "nothing opened";
         }
 
         protected override string Blocked(FlagDef d)

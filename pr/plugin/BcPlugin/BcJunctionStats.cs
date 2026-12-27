@@ -76,10 +76,31 @@ namespace BeyondChaos.PR
         }
 
         internal static int RawLevel(BattleUnitData u) => Raw(() => u?.BattleUnitDataInfo?.Parameter?.ConfirmedLevel() ?? 0);
-        internal static void SetLevel(BattleUnitData u, int level) => For(u, c => { c.Level = Math.Max(1, Math.Min(99, level)); return true; });
-        internal static int Level(BattleUnitData u) => u?.BattleUnitDataInfo?.Parameter?.ConfirmedLevel() ?? 0;
+        internal static void SetLevel(BattleUnitData u, int level) => For(u, c => { c.Level = Math.Max(1, Math.Min(BcJunctionMath.MaxLevel, level)); return true; });
+
+        // the level for the battle; past 99 (Burst) the game itself sees it only while it works a hit out, so no
+        // screen or table meets a level it has no row for
+        internal static int Level(BattleUnitData u)
+        {
+            lock (changes)
+                foreach (var k in Keys(u))
+                    if (changes.TryGetValue(k, out var c) && c.Level.HasValue) return c.Level.Value;
+            return RawLevel(u);
+        }
         internal static void LowerMax(BattleUnitData u, int hp, int mp) => For(u, c => { c.MaxHpLess += hp; c.MaxMpLess += mp; return true; });
         internal static void Swap(BattleUnitData u, bool def, bool evade) => For(u, c => { if (def) c.SwapDef = !c.SwapDef; if (evade) c.SwapEvade = !c.SwapEvade; return true; });
+
+        // Quickening past its dearest cost: level, HP and MP, current and most, each to about 3/4 for the battle
+        internal static void Weaken(BattleUnitData u)
+        {
+            var p = u?.BattleUnitDataInfo?.Parameter;
+            if (p == null) return;
+            int hp = p.CurrentHP, mp = p.CurrentMP, maxHp = p.ConfirmedMaxHp(), maxMp = p.ConfirmedMaxMp();
+            LowerMax(u, maxHp - BcJunctionMath.ThreeQuarters(maxHp), maxMp - BcJunctionMath.ThreeQuarters(maxMp));
+            SetLevel(u, BcJunctionMath.ThreeQuarters(Level(u)));
+            p.CurrentHP = Math.Max(1, BcJunctionMath.ThreeQuarters(hp));
+            p.CurrentMP = BcJunctionMath.ThreeQuarters(mp);
+        }
 
         static bool Get(CharacterParameterBase p, out Change c)
         {
@@ -94,7 +115,8 @@ namespace BeyondChaos.PR
 
         public static void Level_Postfix(CharacterParameterBase __instance, ref int __result)
         {
-            if (Get(__instance, out var c) && c.Level.HasValue) __result = c.Level.Value;
+            if (Get(__instance, out var c) && c.Level.HasValue)
+                __result = BcJunctionDamage.Current != null ? c.Level.Value : Math.Min(99, c.Level.Value);
         }
 
         public static void MaxHp_Postfix(CharacterParameterBase __instance, ref int __result)
@@ -132,6 +154,10 @@ namespace BeyondChaos.PR
         public static void Evasion_Postfix(CharacterParameterBase __instance, ref int __result)
         {
             if (Get(__instance, out var c) && c.SwapEvade) __result = Raw(() => __instance.ConfirmedAbilityEvasionRate());
+            var hit = BcJunctionDamage.Current;
+            if (hit?.Kind == BcJunctionDamage.Kind.Fight && hit.C?.target?.Pointer == __instance?.Pointer && BcJunctionProcs.SureHit(hit.Attacker) ||
+                hit != null && BcJunction.Used("art_license") && BcJunctionMore.Licensed(BcJunctionActs.Current))
+                __result = BcJunctionMore.NeverEvades;
         }
 
         public static void AbilityEvasion_Postfix(CharacterParameterBase __instance, ref int __result)

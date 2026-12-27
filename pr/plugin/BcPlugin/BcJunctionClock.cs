@@ -12,6 +12,8 @@ namespace BeyondChaos.PR
     //   Time Font / Sink   every fighter's clock add ($3ADD) x1.25 per net living Font, x0.75 per net Sink, cap 255
     //                      (status timers and Poison/Regen ticks; not the ATB)
     //   Miasma             a Poisoned fighter's step: each living holder's 25% roll makes it a Poison step
+    //   Leech              a step of the table's Regen/Sap kind hurts a fighter that has neither while a living foe
+    //                      has Leech (BcJunctionTicks.Leech)
     //   Regenerator        a Regen holder's step: 50% a Regen step (after Miasma)
     //   Juggernaut / Burst each step, 50%: the battle level drifts up / down (BcJunctionMath.JuggernautStep/BurstStep)
     // BC replaces the 8-step table's slot where the step reads it (after the tick is sent): the kit's StepKind is
@@ -33,7 +35,8 @@ namespace BeyondChaos.PR
             clock.AddFilter = net == 0 ? null : (Func<int, int>)(add => { Filtered++; return BcJunctionMath.TimeAdd(add, net); });
             bool miasma = BcJunction.Used("miasma"), regen = BcJunction.Used("regenerator") && BcJunction.HasRaw(u, "regenerator");
             bool drift = BcJunction.HasRaw(u, "juggernaut") || BcJunction.HasRaw(u, "burst");
-            clock.StepKind = !(miasma || regen || drift) ? null : (Func<SnesStatusClock, char, char>)((c, kind) => Step(u, c, kind));
+            bool leech = BcJunction.Used("leech") && BcJunctionTicks.LeechHolders(u).Count > 0;
+            clock.StepKind = !(miasma || regen || drift || leech) ? null : (Func<SnesStatusClock, char, char>)((c, kind) => Step(u, c, kind));
         }
 
         static char Step(BattleUnitData u, SnesStatusClock c, char kind)
@@ -51,6 +54,7 @@ namespace BeyondChaos.PR
             int holders = poisoned && BcJunction.Used("miasma") ? BcJunction.Living().Count(h => BcJunction.HasRaw(h, "miasma")) : 0;
             int slot = kind == 'R' ? 0 : kind == 'P' ? 2 : 1;
             int now2 = BcJunctionMath.StepSlot(slot, poisoned, holders, regen, BcJunction.Rng.Next);
+            if (now2 == 0 && BcJunction.Used("leech") && (c.Statuses & (SnesStatus.Regen | SnesStatus.Sap)) == 0) BcJunctionTicks.Leech(u);
             if (now2 == slot) return kind;
             Forced++;
             return now2 == 0 ? 'R' : now2 == 2 ? 'P' : kind;

@@ -19,7 +19,7 @@ namespace BeyondChaos.PR
             public int[] Elements = Array.Empty<int>();
             public int[] Statuses = Array.Empty<int>();
             public int[] Protect = Array.Empty<int>();    // PR condition ids its statuses map to (Esper Defense)
-            public bool Foe, Lift;
+            public bool Foe, Lift, Heals, Drains;
             public List<(int Rate, int Ability, bool Foe)> Spells = new List<(int, int, bool)>();   // slots 1-5
         }
 
@@ -46,6 +46,7 @@ namespace BeyondChaos.PR
                                 ContentId = cid, Index = v.Int("esper"), Summon = v.Int("summon"),
                                 Elements = Ints(v, "elements"), Statuses = Ints(v, "statuses"), Protect = Ints(v, "protect"),
                                 Foe = v.Bool("foe"), Lift = v.Bool("lift"),
+                                Heals = v.Bool("heals"), Drains = v.Bool("drains"),
                             };
                             if (v.TryGetProperty("spells", out var sp) && sp.ValueKind == JsonValueKind.Array)
                                 foreach (var sx in sp.EnumerateArray())

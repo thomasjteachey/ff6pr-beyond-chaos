@@ -1,13 +1,4 @@
 {
  "about": "Findings of the beyond-chaos offline audit that are known, each with why. A finding that is fixed must leave this file: the audit lists it as FIXED until it does.",
- "accepted": {
-  "checks/generator/Traceback (most recent call last):": "OPEN BUG, found by this audit 2026-12-23: seed 4242424242 (Chaotic Player), flag j: bc_events.j asserts 'Phantom Forest: no PR door at Map_30421_1 (6, 8)' and the seed keeps the game's own forest; not fixed",
-  "checks/generator/WARNING: N port files no seed can change live (left out): ['battle_script/Assets": "untriaged: listed by the first audit run, 2026-12-23",
-  "checks/generator/WARNING: tables outside seed_live.MANAGED_TABLES: ['map'] (a later seed won't un": "untriaged: listed by the first audit run, 2026-12-23",
-  "checks/generator/bc_gifts: BN: BC's content type N isn't ported": "untriaged: listed by the first audit run, 2026-12-23",
-  "checks/generator/bc_gifts: BNBN: BC's content type N isn't ported": "untriaged: listed by the first audit run, 2026-12-23",
-  "checks/generator/j: failed, left as the game's own (Phantom Forest: no PR door at Map_N_N (N, N) ": "OPEN BUG, found by this audit 2026-12-23: seed 4242424242 (Chaotic Player), flag j: bc_events.j asserts 'Phantom Forest: no PR door at Map_30421_1 (6, 8)' and the seed keeps the game's own forest; not fixed",
-  "lint/script/Map_20071_14/sc_e_no_treasure_32.json:27:line": "OPEN BUG, found by this audit 2026-12-23: a gil gift in a scripted chest shows PRKIT_GIL_GIFT, which the seed's story_mes_en lacks (the porter writes it only into a full port); not checked in game, not fixed",
-  "lint/script/Map_20361_14/sc_e_no_treasure_32.json:27:line": "OPEN BUG, found by this audit 2026-12-23: a gil gift in a scripted chest shows PRKIT_GIL_GIFT, which the seed's story_mes_en lacks (the porter writes it only into a full port); not checked in game, not fixed"
- }
+ "accepted": {}
 }

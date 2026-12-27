@@ -2,13 +2,15 @@
 made both ways must give the same seed folder (as tools/wc_parity.py does for WC).
 
   python tools/bc_parity.py [--keep DIR] [--draws] [--live] SEED PRESET_OR_- [FLAGS...]
+  python tools/bc_parity.py [--keep DIR] --codes SEED     every option no preset has, a handful to a seed
 
 PRESET is one of BC's presets ("New Player", "Intermediate Player", ...: tools/bc_trace.py preset_flags) or
 - for none. Runs tools/bc_seed.py with FF6_BC_ROMFREE=0 and =1 and compares every file the plugin applies
 (master tables, messages, files/), bc_seed.json (all but its timestamps) and BC's own log (bc_log.txt, the
 game guide BC writes). --draws first compares BC's random draws stage by stage (tools/bc_trace.py, faster to
-read when something differs). Both seeds are made from one snapshot of the tools and pr/data (other sessions edit
-them all day; --live: from the tools as they are). Exit 0 when they're the same.
+read when something differs). --codes: the data a player's generator has (tools/bc_basedata.py) was traced on the
+presets, so an option outside them can read something it lacks. Both seeds are made from one snapshot of the tools
+and pr/data (other sessions edit them all day; --live: from the tools as they are). Exit 0 when they're the same.
 """
 import filecmp
 import json
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent import futures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -35,6 +38,11 @@ def snapshot(tmp):
     shutil.rmtree(snap, ignore_errors=True)
     shutil.copytree(HERE, os.path.join(snap, "tools"), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(ROOT, "data"), os.path.join(snap, "data"))
+    # the kit where the snapshot's kitpath looks for it, as in this repository (a bundle has its tools among ours)
+    if kitpath.TOOLS:
+        for folder in ("tools", "data"):
+            shutil.copytree(os.path.join(os.path.dirname(kitpath.TOOLS), folder), os.path.join(tmp, "kit", "pr", folder),
+                            ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
     os.makedirs(os.path.join(snap, "plugin", "BcPlugin"))
     shutil.copy2(os.path.join(ROOT, "plugin", "BcPlugin", "bc_flags.json"), os.path.join(snap, "plugin", "BcPlugin"))
     # FF6's resident waveforms as the player bundle has them (data/ff6_resident.json: bc_music.bundle_data): the
@@ -113,23 +121,87 @@ def draws(seed, preset, flags, tmp):
     return bc_trace.diff(*runs)
 
 
+def code_groups(doc, base="New Player", size=9):
+    """Every option of bc_flags.json that no preset has, on top of `base`: [flag lists for a seed], with what they need
+    and without what they rule out. An option with values gets one that isn't its default."""
+    flags = {v["code"]: v for v in doc["flags"].values()}
+    preset = lambda text: {t.split(":")[0]: t for t in text.split()}     # noqa: E731
+    used = set().union(*(preset(t) for t in doc["presets"].values()))
+
+    def text(code):
+        f = flags[code]
+        if f["type"] == "bool":
+            return code
+        if f["type"] == "int":
+            return f"{code}:{(int(f['min']) + int(f['max'])) // 2}"
+        return f"{code}:{next(c for c in f['choices'] if c != f['default'])}"
+
+    def clash(a, b):
+        return b in flags[a].get("conflicts", []) or a in flags[b].get("conflicts", [])
+
+    def needs(code):
+        return [k for r in flags[code].get("requires", []) for k in r]
+    groups = []
+    for code in (c for c in flags if c not in used):
+        want = [code] + needs(code)
+        for g in groups:
+            if len(g) < size and not any(clash(a, b) for a in want for b in g if a in flags and b in flags):
+                break
+        else:
+            groups.append(g := {})
+        for c in want:
+            g[c] = text(c)
+    out = []
+    for g in groups:
+        kept = {c: t for c, t in preset(doc["presets"][base]).items() if c not in g and not any(
+            clash(c, x) for x in g if c in flags and x in flags)}
+        out.append((sorted(g.values()), list(kept.values()) + list(g.values())))
+    return out
+
+
+def codes(seed, tmp):
+    """code_groups' seeds both ways: the number that failed or differ."""
+    with open(os.path.join(ROOT, "plugin", "BcPlugin", "bc_flags.json"), encoding="utf-8") as f:
+        groups = code_groups(json.load(f))
+    bad = 0
+    for i, (new, flags) in enumerate(groups):
+        a, b = os.path.join(tmp, f"rom{i}"), os.path.join(tmp, f"romfree{i}")
+        try:
+            with futures.ThreadPoolExecutor(2) as pool:
+                for done in [pool.submit(make, seed, "-", flags, a, False), pool.submit(make, seed, "-", flags, b, True)]:
+                    done.result()
+            diffs = compare(a, b)
+        except SystemExit as e:
+            diffs = [str(e)]
+        print(f"{'DIFFERS' if diffs else 'same'}: {' '.join(new)}" + "".join(f"\n    {d}" for d in diffs[:12]), flush=True)
+        bad += bool(diffs)
+        shutil.rmtree(a, ignore_errors=True)
+        shutil.rmtree(b, ignore_errors=True)
+    print(f"{len(groups) - bad} of {len(groups)} seeds the same with and without the ROM")
+    return bad
+
+
 def main(argv):
     global SNAP
-    keep, with_draws, live = None, False, False
-    while argv[:1] in (["--keep"], ["--draws"], ["--live"]):
+    keep, with_draws, live, sweep = None, False, False, False
+    while argv[:1] in (["--keep"], ["--draws"], ["--live"], ["--codes"]):
         if argv[0] == "--keep":
             keep, argv = argv[1], argv[2:]
         elif argv[0] == "--draws":
             with_draws, argv = True, argv[1:]
+        elif argv[0] == "--codes":
+            sweep, argv = True, argv[1:]
         else:
             live, argv = True, argv[1:]
-    seed, preset, flags = argv[0], argv[1], argv[2:]
+    seed, preset, flags = argv[0], "-" if sweep else argv[1], argv[2:]
     tmp = os.path.abspath(keep) if keep else tempfile.mkdtemp(prefix="bc_parity_")
     os.makedirs(tmp, exist_ok=True)
     a, b = os.path.join(tmp, "rom"), os.path.join(tmp, "romfree")
     if not live:
         SNAP = snapshot(tmp)
     try:
+        if sweep:
+            return 1 if codes(seed, tmp) else 0
         if with_draws and draws(seed, preset, flags, tmp):
             print("BC's draws differ")
             return 1

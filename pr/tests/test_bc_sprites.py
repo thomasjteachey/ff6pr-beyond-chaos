@@ -264,8 +264,54 @@ class Opera(unittest.TestCase):
         try:
             import pr_art
             w = pr_art.ArtWriter(out)
-            self.assertEqual({}, B.opera(w, {"opera": {0x1705C0: bytes(0x700)}}, None, NoArt(), log=lambda m: None))
+            pals = {"game": [[(0, 0, 0)] * 16] * 8, "bc": [[(0, 0, 0)] * 16] * 8}
+            rec = {"opera": {0x1705C0: bytes(0x700)}, "prop": (87, 1)}
+            self.assertEqual({}, B.opera(w, rec, pals, NoArt(), log=lambda m: None))
             self.assertEqual({}, w.art["atlases"])
+            self.assertNotIn("sheets", w.art)
+        finally:
+            shutil.rmtree(out)
+
+    def test_props_are_bcs(self):
+        """Every thing BC throws off the balcony has a picture, and only those."""
+        import re
+        import bc_sprites as B
+        src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "mods", "beyond-chaos",
+                           "src", "BeyondChaos", "musicinterface.py")
+        if not os.path.exists(src):
+            raise unittest.SkipTest("no BC source")
+        text = open(src, encoding="utf-8").read()
+        text = text[text.index("balcony = get_location(0xEC)"):text.index("# 4 ton weight\n")]
+        self.assertEqual(sorted(B.PROPS), sorted(int(n) for n in re.findall(r"^\s+\((\d+), 0x", text, re.M)))
+
+    def test_scenes(self):
+        """The singers and the thing on the opera's own sheets, from the player's game."""
+        import bc_sprites as B
+        import ff6_opera_art as O
+        try:
+            art = B.GameArt()
+            there = art.bundle(O.GROUP)
+        except (OSError, SystemExit, TypeError) as e:
+            raise unittest.SkipTest(f"no game here ({e})")
+        if not there:
+            raise unittest.SkipTest("no opera bundle here")
+        import pr_art
+        import pr_images
+        solid = bytes([0xFF] * 8 + [0] * 24) * 0x38          # every pixel index 3
+        game = [[(8 * i, 100, 8 * i) for i in range(16)] for _ in range(8)]
+        bc = [[(p * 30, 10, i * 10) for i in range(16)] for p in range(8)]
+        out = tempfile.mkdtemp()
+        try:
+            w = pr_art.ArtWriter(out)
+            rec = {"opera": {o: solid for o in B.OPERA_SHEETS}, "prop": (87, 5)}
+            done = B.opera(w, rec, {"game": game, "bc": bc}, art, log=lambda m: None)
+            self.assertEqual({r: g + O.SHEETS[r] for r, _, g, _ in B.OPERA_SHEETS.values()},
+                             {r: g for r, g in done.items() if r != "thing"})
+            self.assertEqual({t for ts in O.SHEETS.values() for t in ts} | {O.BOUQUET, O.FLASH, O.THROW}, set(w.art["sheets"]))
+            self.assertIn("MO_FF6_N048_C03", w.art["atlases"])
+            self.assertEqual("sheet_Default_00.png", w.art["sprites"][O.PICK_UP_ADDRESS]["png"])
+            for t, e in w.art["sheets"].items():
+                self.assertTrue(os.path.getsize(os.path.join(out, e["png"])), t)
         finally:
             shutil.rmtree(out)
 

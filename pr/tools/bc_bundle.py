@@ -63,6 +63,8 @@ BC_SKIP_DIRS = {"__pycache__", ".git", ".github", "gui_themes", "test", "tests"}
 # battle scripts and data; the maps' entities), whole folders so other flags reading other files there work
 VANILLA_DIRS = ["master", "message", "monster_ai", "battle_script", "battleextradata", "assetspath"]
 VANILLA_GLOBS = ["map_*/**/entity_default.json",
+                 # a seed's field scripts: the battle and warp scripts they name are looked up in the rooms' script lists
+                 "map_*/**/package.json",
                  # the world maps' encounter grids and ground types (port_encounter_rates: BC's encounter rules)
                  "map_10010/**/encount_grid.json", "map_10010/**/attribute.json",
                  "map_10020/**/encount_grid.json", "map_10020/**/attribute.json"]
@@ -97,14 +99,28 @@ def bc_source(dst, assets):
             break
 
 
+def bc_config(text):
+    """BC's config.ini for a player's machine: its versions, not the folders it was last used with on this PC (BC reads
+    those only to ask for a ROM; without the file it writes one as it starts)."""
+    import configparser
+    import io
+    c = configparser.ConfigParser()
+    c.read_string(text)
+    c.remove_section("Settings")
+    out = io.StringIO()
+    c.write(out)
+    return out.getvalue()
+
+
 def bc_home(dst, assets):
     """The folder BC works in (bc_run.HOME): the release's custom/ and remonsterate/, BC's config.ini."""
     import bc_run
     home = os.path.abspath(bc_run.HOME)
     os.makedirs(dst, exist_ok=True)
-    for f in ("config.ini",):
-        if os.path.exists(os.path.join(home, f)):
-            shutil.copy2(os.path.join(home, f), os.path.join(dst, f))
+    if os.path.exists(os.path.join(home, "config.ini")):
+        with open(os.path.join(home, "config.ini"), encoding="utf-8") as f, \
+                open(os.path.join(dst, "config.ini"), "w", encoding="utf-8") as g:
+            g.write(bc_config(f.read()))
     for d in ("custom", "remonsterate"):      # (not our caches there: bc_remon's, made on each machine)
         GB.copytree(os.path.join(home, d), os.path.join(dst, d), skip_dirs={"__pycache__"},
                     skip_files=[".image_sizes.json*", ".prepared_images.pickle*"])
@@ -158,6 +174,24 @@ def data_files(gen):
     return f"data: {', '.join(taken)}"
 
 
+def vanilla_files():
+    """The game's files beside VANILLA_DIRS that the generator reads, relative to prdata.VANILLA: VANILLA_GLOBS, every
+    map file a seed can change (the generator edits its own copies), the monster boxes' scripts, what `d`
+    and `strangejourney` read."""
+    import bc_events
+    import bc_entrances
+    import bc_tower
+    import ff6snes
+    import prdata as P
+    import seed_live
+    out = {os.path.relpath(f, P.VANILLA).replace(os.sep, "/")
+           for pattern in VANILLA_GLOBS for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True)}
+    out |= {rel for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files()
+            + bc_events.READS + bc_tower.game_files() + bc_entrances.game_files(ff6snes.rom_bytes(P.VANILLA_ROM))
+            if os.path.exists(os.path.join(P.VANILLA, *rel.split("/")))}
+    return sorted(out)
+
+
 def build(out=OUT, dev=False, assets=ASSETS):
     t0 = time.time()
     plugin, magicite = os.path.join(out, "plugin"), os.path.join(out, "magicite", L.MOD)
@@ -187,19 +221,10 @@ def build(out=OUT, dev=False, assets=ASSETS):
     shutil.copy2(os.path.join(PR, "plugin", "BcPlugin", "bc_flags.json"), os.path.join(gen, "bc_flags.json"))
     for d in VANILLA_DIRS:
         GB.copytree(os.path.join(P.VANILLA, d), os.path.join(gen, "vanilla", d), skip_dirs={"__pycache__"})
-    for pattern in VANILLA_GLOBS:
-        for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True):
-            rel = os.path.relpath(f, P.VANILLA)
-            os.makedirs(os.path.dirname(os.path.join(gen, "vanilla", rel)), exist_ok=True)
-            shutil.copy2(f, os.path.join(gen, "vanilla", rel))
-    # every map file a seed can change (the generator edits its own copies), the monster boxes' scripts
-    import seed_live
-    for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files():
-        srcf = os.path.join(P.VANILLA, *rel.split("/"))
-        if os.path.exists(srcf):
-            dst = os.path.join(gen, "vanilla", *rel.split("/"))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(srcf, dst)
+    for rel in vanilla_files():
+        dst = os.path.join(gen, "vanilla", *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(P.VANILLA, *rel.split("/")), dst)
     import port_chests   # the chest folders' sizes (its matcher's tie-break; the bundle has no tilemaps)
     import idmap         # the SNES formation -> PR party map (idmap.party reads every event script: precomputed)
     tools = os.path.join(gen, "tools")
