@@ -231,16 +231,20 @@ def pack(port_dir, out, log, keep=False):
 
 def check_bundle():
     """Run from a player bundle (generator/bundle.json beside tools/): its tools must be the ones it was built with,
-    or its data may not match them (a newer tool expecting a file the bundle lacks)."""
+    or its data may not match them (a newer tool expecting a file the bundle lacks). Only the scripts the bundle names
+    count: a zip unpacked over an older version leaves the scripts that version had and this one dropped, and nothing
+    here loads those (0.1.18 over 0.1.17 made no seed at all, 2026-12-27)."""
     import json
     path = os.path.join(ROOT, "bundle.json")
     if not os.path.exists(path):
         return
     try:
-        want = json.load(open(path, encoding="utf-8")).get("tools")
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
     except (OSError, ValueError):
         return
-    if want and bc_run.tools_stamp(HERE) != want:
+    want = doc.get("tools")
+    if want and bc_run.tools_stamp(HERE, doc.get("tool_files")) != want:
         raise SystemExit("error: this generator's tool scripts aren't the ones its bundle was built with (bundle.json "
                          "'tools'): its data may not match them. Rebuild the bundle (tools/bc_bundle.py), or reinstall "
                          "the mod's zip.")
