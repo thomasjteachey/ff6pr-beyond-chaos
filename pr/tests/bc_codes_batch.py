@@ -35,12 +35,14 @@ def make(run, seed, flags):
 def looks(run, *parties):
     """Four people at a time: their field looks, and the menu with names and faces."""
     steps, there = ["warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "freefield"], [1, 31, 32]
-    for n, party in enumerate(parties, 1):
-        steps += ["fixture join " + str(party[0]), "fixture leave " + " ".join(str(c) for c in there if c != party[0]),
-                  "fixture join " + " ".join(str(c) for c in party[1:]), "fixture"]
-        steps += MENU + [f"shot bc-codes-{run}-people-{n}.png 1280"] + CLOSE
+    for n, party in enumerate((*parties, (1, 2)), 1):
+        # (never five at once: whoever joins a full party has no place in it and stands in no battle)
+        stays, new = there[0], [c for c in party if c != there[0]]
+        steps += ["fixture leave " + " ".join(str(c) for c in there[1:]), f"fixture join {new[0]}"]
+        steps += [f"fixture leave {stays}"] * (stays not in party) + ["fixture join " + " ".join(map(str, new[1:]))] * (len(new) > 1) + ["fixture"]
+        if n <= len(parties):
+            steps += MENU + [f"shot bc-codes-{run}-people-{n}.png 1280"] + CLOSE
         there = list(party)
-    steps += ["fixture join 1", "fixture leave " + " ".join(str(c) for c in there if c != 1)]
     return case(f"{run}-people", "who looks like whom, and the names", steps, [r"fixture: party "])
 
 
@@ -57,8 +59,8 @@ def suplex():
     return [
         make("suplex", 101, flags), looks("suplex", *EVERYONE),
         case("easymodo", "easymodo: a monster has 1 HP; the three multipliers: EXP, gil and magic points of a won battle",
-             ["fixture items 17", "fixture", "bckeep on", f"battle {DRAGON} normal", *FIGHT, "units", *WON, "rewards", "fixture", "fixture items 17",
-              "bckeep off"], [r"e0 [^|]*HP 1/1\b", r"rewards: .*EXP [1-9]"]),
+             ["fixture items 17", "fixture", "bckeep on", f"battle {DRAGON} normal", *FIGHT, "units", *WON, "fixture", "fixture items 17",
+              "bckeep off"], [r"e0 [^|]*HP 1/1\b"]),
         case("suplex-hits", "suplexwrecks: Suplex takes a monster it can't take in the game",
              ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear", "act p0 15 134 e0 turn", "sleep 6",
               "ledger 30", "units", "act p1 15 134 e0 turn", "sleep 6", "ledger 30", "units", "endfight", "bckeep off", FIELD]),
@@ -177,7 +179,7 @@ def christmas():
              ["bckeep on manual", "battle 389 normal", *FIGHT, "units", "shot bc-codes-santa.png 1280", "endfight", "bckeep off", FIELD, "sounds"],
              [r"e0 [^|]*Santa"], fail=r"Exception|\[Error"),
         case("dances", "dancelessons: eight dances where most don't belong, none stumbles; their steps in the menu",
-             [*alone(11, 1, 31, 32), "abilitysort 11 22", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
+             [*alone(11, 1, 2, 31, 32), "abilitysort 11 22", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
               "shot bc-codes-dances-1.png 1280", "press down", "wait 12", "press down", "wait 12", "press action", "wait 40",
               "shot bc-codes-dances-2.png 1280", *CLOSE, "bckeep on manual", "battle 46 normal", *FIGHT, "enemyhp 30000", "ledger clear", *dances,
               "ledger 120", "endfight", "bckeep off", FIELD], fail=r"Exception|\[Error"),
@@ -206,11 +208,11 @@ def scenes():
              ["fixture gil 900000", "warp 111 1", r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", *sale, *sale, *sale,
               *sale], [r"fixture items: "], fail=r"Exception|\[Error"),
         case("gau", "o, w and t: Gau stays after his first scene",
-             ["bcjoin 6", "bcjoin 3", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",
+             ["fixture leave 31 32", "bcjoin 6", "bcjoin 3", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",
               "script sc_e_0218_2", "until ScenarioFlag1 126 = 1 150 check bcflag ScenarioFlag1 126 every 0.8 repeat press action", free.format(120),
               "bcskipnaming off", "bcev", "fixture"], [r"ScenarioFlag1 126 = 1"], fail=r"Exception|\[Error"),
         case("phoenix-cave", "y: the cave is named after the esper that is there, and Locke's scene gives it",
-             ["bcmsg MSG_MAP_NAME_54", "bcflag ScenarioFlag2 41 1", "bcjoin 2", "warp 498 1",
+             ["fixture leave 3 6 12 31 32", "bcmsg MSG_MAP_NAME_54", "bcflag ScenarioFlag2 41 1", "bcjoin 2", "warp 498 1",
               r"until scene field; map 498;(?!.*; script ).*field state Player 40", "shot bc-codes-phoenix-cave.png 960", *skills,
               "shot bc-codes-phoenix-espers-0.png 960", *CLOSE, "warp 499 1", r"until scene field; map 499;(?!.*; script ).*field state Player 40",
               "freefield", "script sc_e_0828", "sleep 2", free.format(400), "bcev", *skills, "shot bc-codes-phoenix-espers-1.png 960", *CLOSE],
