@@ -230,7 +230,7 @@ def scenes():
             r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", "bcflag ScenarioFlag1 203 1",
             "bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 17"]
     return [
-        make("scenes", HALLOWEEN, "e m o s t w y makeover"),
+        make("scenes", HALLOWEEN, "e m o s t w y makeover novanilla"), looks("scenes", *EVERYONE),
         case("ghosts", "halloween: lines that say the Phantom Train's", [f"bcmsg {t}" for t in ghosts], 
              [rf"msg {t} = [ .]*{w}" for t, w in ghosts.items()]),
         case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid",

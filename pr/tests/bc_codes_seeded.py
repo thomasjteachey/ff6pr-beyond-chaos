@@ -97,13 +97,15 @@ def breaks(folder, *contents):
 
 
 def guests(name, folder, ids=(15, 16, 17)):
-    """Three guests join: the commands the seed gave them, in their row and in a battle's menu."""
+    """Three guests join: the first one's commands in a battle are the seed's (the picture; bcskills lists the fourteen only)."""
+    commands = json.load(open(os.path.join(folder, "bc_seed.json"), encoding="utf-8"))["commands"]
     status = rows(folder, "character_status")
-    wants = [rf"\b{i}:Lv\d+\[{','.join(c for c in (status[str(i)][f'command_id{k}'] for k in range(1, 7)) if c not in ('0', '3'))}[,\d]*\]" for i in ids]     # (the game adds Row and Defend before Items, 3)
+    has = [commands[c]["name"] for c in (status[str(ids[0])][f"command_id{k}"] for k in range(1, 7)) if c in commands]
     party = " ".join(map(str, ids))
-    return case(f"{name}-guests", "o: the guests' own commands", ["tofield", f"fixture join {party}", "fixture leave 1 31 32", "fixture", "bcskills",
+    return case(f"{name}-guests", f"o: the guests' own commands ({', '.join(has)})", ["tofield", f"fixture join {party}", "fixture leave 1 31 32",
                 "turbo off", f"battle {CALM} normal", *FIGHT, r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "wait 60",
-                f"shot bc-codes-{name}-guests.png 960", "endfight", "turbo on", FIELD, "fixture join 1", f"fixture leave {party}"], wants)
+                f"shot bc-codes-{name}-guests.png 960", "endfight", "turbo on", FIELD, "fixture join 1", f"fixture leave {party}"],
+                [rf"fixture: party [^\n]*{ids[0]} "])
 
 
 def batch(seeds, lane):
