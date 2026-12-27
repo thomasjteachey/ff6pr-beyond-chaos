@@ -108,7 +108,7 @@ def chaos():
              "randomboost:3 questionablecontent capslockoff")
     zone = []
     for n in range(8):
-        zone += ["encounters cancel off next on", "pace left right 24 30", r"until scene battle 40", "until battle phase Play 60", "units",
+        zone += ["encounters cancel off next on", "pace up down 24 30", r"until scene battle 40", "until battle phase Play 60", "units",
                  "encounters cancel on next off", "endfight", FIELD]
     return [
         make("chaos", 102, flags), looks("chaos", *EVERYONE), fighters("chaos"),
