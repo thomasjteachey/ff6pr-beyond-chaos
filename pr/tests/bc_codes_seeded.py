@@ -16,7 +16,7 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 import kitpath  # noqa: E402,F401
 import prdata as P  # noqa: E402
 import port_chests as PC  # noqa: E402
-from bc_codes_batch import CLOSE, DRAGON, FIELD, FIGHT, MENU, case, chaos, combos, make, nine  # noqa: E402
+from bc_codes_batch import CALM, CLOSE, FIELD, FIGHT, MENU, case, chaos, combos, make, nine  # noqa: E402
 
 MASTER = "master/Assets/GameAssets/Serial/Data/Master"
 SOFT = r"Exception|\[Error"
@@ -42,7 +42,7 @@ def start(name, lane):
 def commands(name, folder, only=None, why="each new command, used once"):
     """Uses the seed's commands one after the other in one fight; the first queued acts and the hits are in the ledger."""
     info = json.load(open(os.path.join(folder, "bc_seed.json"), encoding="utf-8"))
-    steps, wants = ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "ledger clear"], []
+    steps, wants = ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "ledger clear"], []
     for n, c in sorted(info["commands"].items(), key=lambda kv: int(kv[0])):
         if only and int(n) not in only:
             continue
@@ -85,7 +85,7 @@ def breaks(folder, *contents):
     tables = {"2": rows(folder, "weapon"), "3": rows(folder, "armor")}
     for c in contents:
         gear = tables[content[str(c)]["type_id"]][content[str(c)]["type_value"]]
-        steps += [f"fixture give {c} 2", f"fixture items {c}", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000",
+        steps += [f"fixture give {c} 2", f"fixture items {c}", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
                   r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20", f"battleitem pick {c}", "wait 20",
                   "ledger clear", "battleitem target e0", "sleep 7", f"shot bc-codes-break-{c}.png 960", "units", "ledger 60", "endfight", FIELD,
                   f"fixture items {c}"]
@@ -101,7 +101,7 @@ def guests(name, folder, ids=(15, 16, 17)):
     wants = [rf"\b{i}:Lv\d+\[{','.join(c for c in (status[str(i)][f'command_id{k}'] for k in range(1, 7)) if c not in ('0', '3'))}[,\d]*\]" for i in ids]     # (the game adds Row and Defend before Items, 3)
     party = " ".join(map(str, ids))
     return case(f"{name}-guests", "o: the guests' own commands", ["tofield", f"fixture join {party}", "fixture leave 1 31 32", "fixture", "bcskills",
-                "turbo off", f"battle {DRAGON} normal", *FIGHT, r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "wait 60",
+                "turbo off", f"battle {CALM} normal", *FIGHT, r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "wait 60",
                 f"shot bc-codes-{name}-guests.png 960", "endfight", "turbo on", FIELD, "fixture join 1", f"fixture leave {party}"], wants)
 
 

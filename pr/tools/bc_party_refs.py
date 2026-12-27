@@ -4,7 +4,7 @@ monster_party.csv (the full table: vanilla's rows plus the seed's). The PR dropp
 making it would start a battle the game can't build (the NP seed's chest 207 -> party 507, 2026-11-21).
 
 Where a seed names a party:
-  monster_set.csv      random encounters (monster_set1..6)
+  monster_set.csv      random encounters (monster_set1..16)
   scripts              Encount / EncountBoss in every script the seed writes (event battles, monster boxes,
                        bc_events' scenes); the game's own scripts name vanilla parties, which every seed keeps
   the Veldt            misc serial_misc_assets beast_field_encount_table (port_veldt)
@@ -48,7 +48,7 @@ def refs(seed_dir):
     if os.path.exists(path):
         with open(path, encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f):
-                for k in range(1, 7):
+                for k in range(1, 17):
                     add(r.get(f"monster_set{k}"), f"monster_set {r['id']}")
     for path in glob.glob(os.path.join(seed_dir, "**", "*.json"), recursive=True):
         rel = os.path.relpath(path, seed_dir).replace("\\", "/")

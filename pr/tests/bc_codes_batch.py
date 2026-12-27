@@ -14,10 +14,12 @@ import sys
 FAIL = r"Exception|\[Error|error:|did NOT get|FAILED"
 FIELD = r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 90 every 0.8 repeat press action"
 FIGHT = ["until scene battle 60", "until battle phase Play 60"]
-MENU = ["press menu", "until field state Menu 15", "wait 60"]
+MENU = ["until field state Menu 30 every 2 repeat press menu", "wait 60"]
 CLOSE = ["press cancel", "wait 12"] * 5 + ["freefield"]
 WON = ["until end judgment Win 120 every 2 repeat enemyhp 1", FIELD]
-DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex misses
+DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex misses; it makes zombies of the party: last in its seed
+HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misses
+CALM = 46             # party 46: monsters that do little
 FIRE_ROD = 147        # content ids
 CURSED, PALADIN = 213, 214
 
@@ -58,30 +60,33 @@ def suplex():
              "naturalstats")
     return [
         make("suplex", 101, flags), looks("suplex", *EVERYONE),
-        case("easymodo", "easymodo: a monster has 1 HP; the three multipliers: EXP, gil and magic points of a won battle",
-             ["fixture items 17", "fixture", "bckeep on", f"battle {DRAGON} normal", *FIGHT, "units", *WON, "fixture", "fixture items 17",
-              "bckeep off"], [r"e0 [^|]*HP 1/1\b"]),
-        case("suplex-hits", "suplexwrecks: Suplex takes a monster it can't take in the game",
-             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear", "act p0 15 134 e0 turn", "sleep 6",
-              "ledger 30", "units", "act p1 15 134 e0 turn", "sleep 6", "ledger 30", "units", "endfight", "bckeep off", FIELD]),
         case("blitz-inputs", "l: the seed's inputs, in the menu and asked for by the game",
-             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "bcselftest start Blitz",
+             ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "bcselftest start Blitz",
               "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, *MENU, "press down", "wait 10", "press action",
               "wait 30", "press action", "wait 60", "shot bc-codes-suplex-skills-1.png 1280", "press down", "wait 10", "press action", "wait 40",
               "shot bc-codes-suplex-skills-2.png 1280", *CLOSE], [r"bcselftest done: \d+ passed, 0 failed"]),
         case("nobreaks", "nobreaks: a rod can't be used in a battle",
-             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000",
+             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
               f"battleitem pick {FIRE_ROD}", "wait 20", "shot bc-codes-nobreaks.png 960", "endfight", "bckeep off", FIELD,
               f"fixture items {FIRE_ROD}"], fail=r"Exception|\[Error"),
         case("naturalstats", "naturalstats: a level with an esper worn adds nothing of the esper's",
              ["giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40",
-              "press action", "wait 40", "shot bc-codes-naturalstats-esper.png 1280", *CLOSE, "bcespertest"], fail=r"Exception|\[Error"),
+              "press action", "wait 40", "shot bc-codes-naturalstats-esper.png 1280", *CLOSE, "esperlevels"],
+             [r"esperlevels: 0 of \d+ espers"], fail=r"Exception|\[Error"),
         case("music", "johnnyachaotic: what plays where",
              ["sounds", "warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "warp 19 1",
               r"until scene field; map 19;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "warp 279 1",
-              r"until scene field; map 279;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "tofield", f"battle {DRAGON} normal",
+              r"until scene field; map 279;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "tofield", f"battle {CALM} normal",
               *FIGHT, "sleep 2", "sounds", "endfight", FIELD], [r"sounds: "]),
+        case("suplex-hits", "suplexwrecks: Suplex takes a monster it can't take in the game (its flag is cleared on every one)",
+             ["bckeep on manual", f"battle {HEAVY} normal", *FIGHT, "enemyhp 30000", "ledger clear",
+              *["act p0 15 134 e0 turn", "sleep 5"] * 6, "ledger 60", "units", "endfight", FIELD,
+              f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear", "act p0 15 134 e0 turn", "sleep 6",
+              "ledger 30", "units", "endfight", "bckeep off", FIELD], [r"E,47,\d+,[^,]*,hit,"]),
+        case("easymodo", "easymodo: a monster has 1 HP; the three multipliers: EXP, gil and magic points of a won battle",
+             ["fixture items 17", "fixture", "bckeep on", f"battle {DRAGON} normal", *FIGHT, "units", *WON, "fixture", "fixture items 17",
+              "bckeep off"], [r"e0 [^|]*HP 1/1\b"]),
     ]
 
 
@@ -89,12 +94,13 @@ def chaos():
     flags = ("b e f i o q s t w kupokupo metronome supernatural naturalmagic unbreakable canttouchthis bsiab cursedencounters "
              "randomboost:3 questionablecontent capslockoff")
     zone = []
-    for n in range(6):
-        zone += ["pace left right 24 30", r"until scene battle 40", "until battle phase Play 60", "units", "endfight", FIELD]
+    for n in range(8):
+        zone += ["encounters cancel off next on", "pace left right 24 30", r"until scene battle 40", "until battle phase Play 60", "units",
+                 "encounters cancel on next off", "endfight", FIELD]
     return [
         make("chaos", 102, flags), looks("chaos", *EVERYONE),
         case("unbreakable", "unbreakable: a rod used up in a battle is still there",
-             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000",
+             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
               f"battleitem pick {FIRE_ROD}", "wait 20", "ledger clear", "battleitem target e0", "sleep 8", "ledger 30", "units", "endfight",
               "bckeep off", FIELD, f"fixture items {FIRE_ROD}"]),
@@ -103,14 +109,14 @@ def chaos():
               "aicast 1 p0", "sleep 12", "ledger 60", "units", "aicast off", "endfight", FIELD, *MENU, "press down", "press down", "press down",
               "wait 10", "press action", "wait 20", "press action", "wait 60", "shot bc-codes-canttouchthis.png 1280", *CLOSE,
               "fixture join 31 32"], fail=r"Exception|\[Error"),
-        case("cursedencounters", "f and cursedencounters: six random battles of one place, of the 16 the seed gives it",
-             ["warp 219 1", r"until scene field; map 219;(?!.*; script ).*field state Player 40", "freefield", "encounters cancel off",
-              "encounters", *zone, "encounters cancel on"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
+        case("cursedencounters", "f and cursedencounters: eight random battles of one place, of the 16 the seed gives it",
+             ["warp 542 17", r"until scene field; map 542;(?!.*; script ).*field state Player 40", "freefield", *zone, "encounters"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
         case("supernatural", "supernatural and naturalmagic: who knows which spells without an esper",
              ["fixture level party 40", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 8", "bcjoin 9", "sleep 3", "bcskills",
-              "fixture spells", "giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
-              "shot bc-codes-chaos-skills.png 1280", "press action", "wait 40", "shot bc-codes-naturalmagic-espers.png 1280", *CLOSE],
-             fail=r"Exception|\[Error"),
+              *[f"fixture abilities {c}" for c in (1, 2, 5, 6)], "giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
+              "shot bc-codes-chaos-skills.png 1280", "press action", "wait 40", "shot bc-codes-naturalmagic-espers.png 1280", "press action",
+              "wait 40", "shot bc-codes-naturalmagic-esper.png 1280", *CLOSE],
+             [r"fixture abilities: 2 \["], fail=r"Exception|\[Error"),
         case("marks", "questionablecontent: a changed item has a ? after its name, and its description says what changed",
              ["fixture give 94 1", "fixture give 95 1", "fixture give 96 1", "fixture give 97 1", "fixture give 98 1", "fixture give 99 1",
               "fixture give 201 1", "fixture give 202 1", "fixture give 300 1", "fixture give 301 1", *MENU, "press action", "wait 60",
@@ -122,17 +128,17 @@ def chaos():
 def nine():
     flags = ("b e o w t m s makeover bravenudeworld novanilla endless9 replaceeverything nocombos penultima cursepower:3 mpparty "
              "levelcap cap_type:chaos cap_min:5 cap_max:60")
-    won = ["bckeep on", f"battle {DRAGON} normal", *FIGHT, *WON, "bckeep off"]
+    won = ["bckeep on", f"battle {CALM} normal", *FIGHT, *WON, "bckeep off"]
     return [
         make("nine", 103, flags), looks("nine", *EVERYONE),
         case("levelcap", "cap_type chaos: each character stops at a level of his own",
-             ["fixture join 2 5", "fixture level party 99", "fixture", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "units",
+             ["fixture join 2 5", "fixture level party 99", "fixture", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "units",
               "bcselftest start levelcap", "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, "fixture leave 2 5"],
              [r"bcselftest done: \d+ passed, 0 failed"]),
         case("cursepower", "cursepower:3: the Cursed Shield is the Paladin's Shield after its third battle",
              [f"equip 0 {CURSED} 2", "fixture", *won, "fixture", *won, "fixture", *won, "fixture"], [rf"equip \[[^\]]*\b{CURSED}\b", rf"equip \[[^\]]*\b{PALADIN}\b"]),
         case("mpparty", "mpparty: MP full again once a party was formed",
-             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "unithp p0 100 1", "endfight", "bckeep off", FIELD, "fixture", "warp 571 1",
+             ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "unithp p0 100 1", "endfight", "bckeep off", FIELD, "fixture", "warp 571 1",
               r"until map 571;.*field state Player 40", "freefield", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 9", "script sc_e_1003_3",
               r"until calls \[[^\]]*パーティ編成：ラストバトル 20 check bcev", "wait 60", "shot bc-codes-mpparty-1.png 960", "press start", "wait 40",
               "shot bc-codes-mpparty-2.png 960", "press action", "wait 40", "shot bc-codes-mpparty-3.png 960", "press action", "wait 60", "fixture",
