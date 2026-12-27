@@ -136,8 +136,9 @@ def requests(way, who, hub, start, run):
         do += [f"story join {GAU}"] if n and steps[n - 1][2] == VELDT else []      # so the later cases don't hang on that one
         if script == VELDT:                             # the wild boy shows up after a fight there, by chance, and is fed
             do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), f"fixture give {DRIED_MEAT} 9", "veldtopen", "encounters cancel off"]
-            for _ in range(4):
-                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "endfight", "sleep 3",
+            for n_th in range(4):
+                do += ["veldtgau onfoot"] if n_th else []
+                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "veldtgau ask", "endfight", "sleep 3",
                        r"until battle phase WinResult|enemies \[[^\]]*monster \d+ [1-9]|scene field 60",
                        f"act p1 {ITEM} item:{DRIED_MEAT} e0 while-active", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
             do += ["encounters cancel on", "bcev", "eventstate ScenarioFlag1:126"]
