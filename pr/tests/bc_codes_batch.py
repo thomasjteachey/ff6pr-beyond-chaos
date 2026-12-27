@@ -9,6 +9,7 @@ Strago's command away). What only the seed knows (which command became what, who
 seed's own folder afterwards, so the patterns here ask for what holds whatever the seed drew.
 """
 import json
+import re
 import sys
 
 FAIL = r"Exception|\[Error|error:|did NOT get|FAILED"
@@ -209,8 +210,9 @@ def christmas():
               "bckeep on manual", *dances, "bckeep off", FIELD], fail=r"Exception|\[Error"),
         case("tool-attacks", "Bio Blaster and Flash away from Edgar's tools (bc_seed.TOOL_ATTACKS): their look, their damage and status",
              ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "units", "ledger clear"]
-             + [s for a in (6125, 6126) for s in (f"act p0 7 {a} e0 turn", "sleep 1.2", f"shot bc-codes-tool-{a}.png 1280", "sleep 5", "ledger 20", "units")]
-             + ["endfight", "bckeep off", FIELD], [r",7,6125,13,6,20,[^\\]{0,80}hit,Hit,[1-9]\d*,hp,", r",7,6126,13,0,42,[^\\]{0,80}(Hit|Miss),"], fail=r"Exception|\[Error"),
+             + [s for a in (6125, 6126) for s in (f"act p0 7 {a} e0 turn", f"until ,act,[^\\\\]*,7,{a}, 15 check ledger 8", "sleep 0.8",
+                                                 f"shot bc-codes-tool-{a}.png 1280", "sleep 0.8", f"shot bc-codes-tool-{a}-2.png 1280", f"until ,hit,[^\\\\]*,7,{a}, 15 check ledger 8", "units")]
+             + ["endfight", "bckeep off", FIELD], [r",7,6125,13,6,20,[^\\]{0,80}hit,Hit,[1-9]\d*,hp,", r",7,6126,13,0,42,[^\\]{0,80}hit,Hit,[1-9]\d*,hp,"], fail=r"Exception|\[Error"),
         case("lores", "alphalores: Strago's Lores in the order of their names",
              [*alone(8, 11), "storyteach 8 143", "storyteach 8 150", "storyteach 8 151", "storyteach 8 145", "storyteach 8 160", "storyteach 8 155",
               "abilitysort 8 17", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press down", "wait 12",
@@ -221,6 +223,11 @@ def christmas():
               "wait 12", "press down", "wait 12", "press action", "wait 40", "shot bc-codes-rages.png 1280", "abilitysort", *CLOSE],
              fail=r"Exception|\[Error"),
     ]
+
+
+# what a level with each esper worn adds in the Halloween seed (its bc_log.txt), the plain stats only
+BONUSES = {66: "magic +1", 67: "speed +1", 64: "stamina +1", 70: "strength +1", 69: "magic +1", 73: "strength +1", 77: "stamina +2", 84: "magic +2",
+           75: "strength +2", 72: "stamina +2", 71: "magic +1", 74: "strength +2", 68: "speed +1", 78: "speed +2", 83: "speed +2"}
 
 
 def scenes():
@@ -234,6 +241,8 @@ def scenes():
             "bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 287 288"]
     return [
         make("scenes", HALLOWEEN, "e m o s t w y makeover novanilla"), looks("scenes", *EVERYONE),
+        case("esper-bonuses", "e: a level with an esper worn adds what the seed says, once", ["giveespers all", "freefield", "esperlevels", "esperlevels game"],
+             [rf"^esperlevels: .*[( ]{k}: {re.escape(v)}(;|\))" for k, v in BONUSES.items()]),
         case("ghosts", "halloween: lines that say the Phantom Train's", [f"bcmsg {t}" for t in ghosts], 
              [rf"msg {t} = [ .]*{w}" for t, w in ghosts.items()]),
         case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid (287 Cherub Down, 288 Cure Ring)",
