@@ -159,7 +159,8 @@ def nine():
              [f"equip 0 {CURSED} 2", "fixture", *won, "fixture", *won, "fixture", *won, "fixture"], [rf"equip \[[^\]]*\b{CURSED}\b", rf"equip \[[^\]]*\b{PALADIN}\b"]),
         case("mpparty", "mpparty: HP and MP full again once a party was formed",
              ["bcjoin 2", "bcjoin 5", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "unithp p0 5 1", "endfight", "bckeep off", FIELD, "fixture",
-              "script sc_e_FAoutboard", "until party menu open 60 check partymenu", "sleep 2", "shot bc-codes-mpparty.png 960", "partymenu close",
+              "warp 121 1", r"until scene field; map 121;(?!.*; script ).*field state Player 40", "bcanswer 0",      # the Blackjack's parlor
+              "script sc_e_0462", "until party menu open 60 check partymenu", "sleep 2", "shot bc-codes-mpparty.png 960", "partymenu close",
               "sleep 2", "fixture", "totitle"],
              [r"MP 1/\d{2,}", r"party \d+ [^;]*HP (\d+)/\1 MP (\d{2,})/\2\b"], fail=r"Exception|\[Error"),
     ]

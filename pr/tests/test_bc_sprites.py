@@ -229,6 +229,16 @@ class ThemedModes(unittest.TestCase):
         p = B.plan(cap, bytes(0x300000))
         self.assertEqual({("vanilla", 5)}, {v["art"] for s, v in p.items() if s in ids})
 
+    def test_makeover_gives_way(self):
+        """With makeover too, BC draws custom sheets and writes none of them; on its own makeover's are used."""
+        import bc_sprites as B
+        ids = list(range(14))
+        tree = {"file": "tree.bin", "name": "Tree", "portrait": None, "portrait_pal": None, "fallback_portrait": 14}
+        for makeover, art in ((False, ("vanilla", 18)), (True, ("custom", "tree.bin"))):
+            cap = {"sprites": {"change_to": {c: 18 for c in ids}, "char_ids": ids, "swap_to": {c: tree for c in ids},
+                               "portraits": {"makeover": makeover}}}
+            self.assertEqual({art}, {v["art"] for s, v in B.plan(cap, bytes(0x300000)).items() if s in ids})
+
 
 class Opera(unittest.TestCase):
     """alasdraco's singers (bc_sprites.opera): BC's sheet offsets and the NPC poses as BC lays them out."""
