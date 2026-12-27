@@ -90,7 +90,7 @@ def breaks(folder, *contents):
                   r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20", f"battleitem pick {c}", "wait 20",
                   "ledger clear", "battleitem target e0", "sleep 7", f"shot bc-codes-break-{c}.png 960", "units", "ledger 60", "endfight", FIELD,
                   f"fixture items {c}"]
-        wants += [rf",act,,P,\d+,[^\n]*?,3,{gear['trigger_ability_id']},", rf"fixture items: gil \d+ {c}x{1 if gear['destroy_rate'] == '100' else 2}\b"]
+        wants += [rf",act,,P,\d+,[^\n]*?,3,{gear['trigger_ability_id']},", rf"fixture items: gil \d+ {c}x{'[14]' if gear['destroy_rate'] == '100' else '[25]'}\b"]   # (a new game's bag holds three of some)
     return case("boogaloo-breaks", "electricboogaloo: a knife casts an enemy's skill, a shield an esper, a sword a Bushido technique; "
                 "i: a relic and the Sprint Shoes theirs",
                 [*steps, "bckeep off", "turbo on", *OPENING], wants)
