@@ -17,6 +17,52 @@ static class Program
         Console.WriteLine("FAIL " + what);
     }
 
+    // a seed's contents as the seed screen lists them (the kit's SeedContents; the file is tools/bc_contents.py's)
+    static void Contents()
+    {
+        var c = SeedContents.Parse("[{\"title\":\"Shops\",\"entries\":[{\"title\":\"Vector weapons\",\"value\":\"3 items\"," +
+                                   "\"lines\":[\"Kotetsu\\t2800\",\"Half price for Edgar.\"]},{\"title\":\"Jidoor\"}]}]");
+        string Shown() => string.Join("; ", SeedContents.List(c.Sections[0]).Select(r => $"{(r.Entry == null ? "  " : "")}{r.Label}={r.Value}"));
+        Check(c.Sections.Count == 1 && c.Sections[0].Title == "Shops", "contents: one section");
+        Check(Shown() == "Vector weapons=3 items; Jidoor=", $"contents: closed entries only: {Shown()}");
+        c.Sections[0].Entries[0].Open = true;
+        Check(Shown() == "Vector weapons=3 items;   Kotetsu=2800;   Half price for Edgar.=; Jidoor=", $"contents: an open entry's lines under it: {Shown()}");
+        Check(SeedContents.Load(System.IO.Path.GetTempPath()) == null, "contents: none in a seed made before them");
+    }
+
+    // the player's own flag sets (the kit's SavedFlagSets): kept over a restart, replaced by name, never written over a
+    // file that can't be read
+    static void FlagSets()
+    {
+        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"bc-flagsets-{System.Guid.NewGuid():N}", "flagsets.json");
+        try
+        {
+            var sets = new SavedFlagSets(file);
+            Check(sets.Save("  Mine ", "b c", new[] { ("mode", "normal") }) == null && sets.Save("Race", "b", null) == null, "flag sets: saved");
+            Check(sets.Save("MINE", "b c d", new[] { ("mode", "katn") }) == null, "flag sets: saved over");
+            Check(sets.Save("  ", "b", null) != null, "flag sets: a name is needed");
+            var again = new SavedFlagSets(file);
+            Check(string.Join("; ", again.Items.Select(x => $"{x.Name}={x.Flags} {string.Join(",", x.Extra.Select(e => e.Key + ":" + e.Value))}")) ==
+                  "MINE=b c d mode:katn; Race=b ", "flag sets: read back");
+            Check(again.Delete("mine") == null && again.Delete("mine") != null && new SavedFlagSets(file).Items.Count == 1, "flag sets: deleted");
+            System.IO.File.WriteAllText(file, "[{\"name\": \"Half");
+            var broken = new SavedFlagSets(file);
+            Check(broken.Error != null && broken.Save("New", "b", null) != null && System.IO.File.ReadAllText(file).EndsWith("Half"), "flag sets: a broken file is left alone");
+        }
+        finally { if (System.IO.Directory.Exists(System.IO.Path.GetDirectoryName(file))) System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(file), true); }
+    }
+
+    static void BingoAnswers()
+    {
+        var b = new BeyondChaos.PR.Bingo();
+        Check(b.ToString() == "aims,5,n,1", "bingo: BC's defaults");
+        foreach (var kind in "aims") b.Toggle(kind);
+        Check(b.ToString() == "s,5,n,1", "bingo: the last kind stays");
+        b.Toggle('a'); b.StepDifficulty(1); b.Size = 7; b.Cards = 12;
+        Check(b.ToString() == "as,7,h,12" && BeyondChaos.PR.Bingo.Parse(b.ToString()).ToString() == "as,7,h,12", "bingo: there and back");
+        Check(BeyondChaos.PR.Bingo.Parse("z,40,q,0").ToString() == "aims,7,n,1" && BeyondChaos.PR.Bingo.Parse(null).ToString() == "aims,5,n,1", "bingo: nonsense");
+    }
+
     static int Main(string[] args)
     {
         var path = args.Length > 0 ? args[0] : Path.Combine("..", "BcPlugin", "bc_flags.json");
@@ -27,6 +73,9 @@ static class Program
         var cases = new List<(string Name, string Flags)>();
 
         // the kit's rage rules (BcSkills: `o`/`w` teach a won battle's rages): ability 799 + PR monster 1..255
+        Contents();
+        FlagSets();
+        BingoAnswers();
         Check(PrKit.Ff6.SnesRagesRules.RageAbility(1) == 800 && PrKit.Ff6.SnesRagesRules.RageAbility(255) == 1054, "rage abilities 800..1054");
         Check(PrKit.Ff6.SnesRagesRules.RageAbility(0) == 0 && PrKit.Ff6.SnesRagesRules.RageAbility(256) == 0, "no rage for 0 or past 255");
         // bc-15's battle 1 (party 1: one monster 26) teaches rage 825, in range; bc-15b's battle 207 (Ahriman 252) 1051

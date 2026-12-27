@@ -427,17 +427,18 @@ def sites(d, least=1):
 def port_trace(out, seed, preset, flags, romfree):
     """tools/bc_seed.py in this process, every ROM it reads (vanilla's, BC's output) traced by function."""
     import tempfile
-    import port_trace
+    from traced_bytes import TracedBytes as PortBytes      # the kit's
     import ff6snes as S
     import prdata as P
-    port_trace.TracedBytes.log = collections.defaultdict(set)
+    PortBytes.LOG.clear()
+    PortBytes.FOLDERS.add(os.path.normcase(HERE))
     original = S.rom_bytes
 
     def rom_bytes(path):
         data = original(path)
-        if isinstance(data, port_trace.TracedBytes):
+        if isinstance(data, PortBytes):
             return data
-        tb = port_trace.TracedBytes(data)
+        tb = PortBytes(data)
         tb.label = "vanilla" if os.path.abspath(path) == os.path.abspath(P.VANILLA_ROM) else "bc"
         return tb
 
@@ -450,7 +451,7 @@ def port_trace(out, seed, preset, flags, romfree):
 
     def traced_run(*a, **kw):
         data, spoiler = run(*a, **kw)
-        tb = port_trace.TracedBytes(data)
+        tb = PortBytes(data)
         tb.label = "bc"
         return tb, spoiler
 
@@ -464,7 +465,7 @@ def port_trace(out, seed, preset, flags, romfree):
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
     res = {}
-    for (lab, who), addrs in sorted(port_trace.TracedBytes.log.items()):
+    for (lab, who), addrs in sorted(PortBytes.LOG.items()):
         regs = merge([(x, x + 1) for x in addrs], gap=16)
         res.setdefault(lab, {})[who] = {"bytes": len(addrs), "regions": [[hex(a), hex(b)] for a, b in regs]}
     with open(out, "w", encoding="utf-8") as f:

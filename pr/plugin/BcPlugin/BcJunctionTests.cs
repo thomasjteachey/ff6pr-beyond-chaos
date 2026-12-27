@@ -31,7 +31,7 @@ namespace BeyondChaos.PR
             BcJunctionActs.After.Add(("test-log", (act, units) =>
             {
                 if (!logging) return;
-                Landed.Add(new Log { Act = act, Units = units, Time = UnityEngine.Time.realtimeSinceStartup });
+                Landed.Add(new Log { Act = act, Units = units, Time = Now });
                 if (Landed.Count > 400) Landed.RemoveRange(0, 100);
             }));
             Core();
@@ -125,7 +125,7 @@ namespace BeyondChaos.PR
                     BcJunction.Grant(p1, "regenerator", "juggernaut");
                     BcJunction.Grant(p2, "auto_reraise", "burst");
                     BcJunction.Grant(p3, "plague");
-                    foreach (var u in new[] { p0, p1, p2, p3 }.Distinct()) BcJunctionStart.For(u, atb, all);
+                    foreach (var u in new[] { p0, p1, p2, p3 }.Distinct()) BcJunctionStart.For(u, who => atb?.ChangeATBGaugeByUnitData(who, 100f), all);
                     float gauge = BcJunctionStart.Gauge(p0);
                     bool regen = BcJunction.HasStatus(p1, ConditionType.Regeneration);
                     bool reraise = BcJunction.HasStatus(p2, ConditionType.Reraise);
@@ -134,12 +134,13 @@ namespace BeyondChaos.PR
                     int jl = BcJunctionStart.LevelOf(p1), bl = BcJunctionStart.LevelOf(p2);
                     End();
                     var bad = new List<string>();
+                    if (BcJunctionStart.Starts == 0) bad.Add("this battle's own opening never came through");
                     if (gauge < 99) bad.Add($"gauge {gauge}");
                     if (!regen) bad.Add("no Regen");
                     if (!reraise) bad.Add("no Reraise");
                     if (!doom) bad.Add("monster has no Doom");
                     if (jl != (lv1 + 1) / 2) bad.Add($"Juggernaut level {lv1} -> {jl}");
-                    int want = Math.Min(99, lv2 + (lv2 + 1) / 2);   // BC: 127; the PR's levels stop at 99
+                    int want = Math.Min(BcJunctionMath.MaxLevel, lv2 + (lv2 + 1) / 2);
                     if (p2 != p1 && bl != want) bad.Add($"Burst level {lv2} -> {bl} (want {want})");
                     return bad.Count == 0 ? $"ok: gauge {gauge}, Regen, Reraise, Doom, levels {lv1}->{jl}, {lv2}->{bl}" : "FAILED: " + string.Join(", ", bad);
                 },
@@ -175,10 +176,11 @@ namespace BeyondChaos.PR
 
         // --- helpers ------------------------------------------------------------------------------------
 
-        internal static float Now => UnityEngine.Time.realtimeSinceStartup;
+        internal static float Now => BcSelfTests.Now;
 
         internal static void Begin()
         {
+            BcSelfTests.Quiet = true;
             logging = true;
             BcJunction.Testing = true;
             BcJunctionDamage.Logging = true;
@@ -206,7 +208,7 @@ namespace BeyondChaos.PR
         static readonly ConditionType[] Scratch =
         {
             ConditionType.Doom, ConditionType.Heist, ConditionType.Regeneration, ConditionType.Reraise, ConditionType.Sleep,
-            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent,
+            ConditionType.Confusion, ConditionType.Zombie, ConditionType.Vanish, ConditionType.Transparent, ConditionType.Slip,
         };
 
         internal static void Tidy()

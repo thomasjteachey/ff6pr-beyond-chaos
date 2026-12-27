@@ -38,7 +38,6 @@ namespace BeyondChaos.PR
         internal static readonly int[] SummonOf =      // by SNES esper index
             { 88, 92, 93, 90, 107, 96, 95, 99, 91, 103, 106, 111, 115, 112, 109, 114, 113, 89, 101, 98, 97, 102, 100, 94, 105, 108, 110 };
         internal const int ItemsCommand = 3, ThrowCommand = 13;
-        internal static int Caught;
 
         internal static void Register()
         {
@@ -116,24 +115,31 @@ namespace BeyondChaos.PR
                 int g = BcJunctionField.GaiaElementBit();
                 if (g >= 0 && ElementBits(c).Contains(g)) c.Scale("gaia_boost", 1.5);
             }
-            // 9 Atma Force: x1.5 x the side's HP fraction (BC: expected HP by level; here the side's max HP)
+            // 9 Atma Force: x1.5 x the side's HP / the HP it should have: monsters their max HP; characters what their
+            //   levels alone give, an empty slot counting as the attacker's
             if (Has(a, "atma_force"))
             {
                 long cur = 0, max = 0;
-                foreach (var u in BcJunction.IsPlayer(a) ? BcJunction.Party() : BcJunction.Enemies())
+                bool party = BcJunction.IsPlayer(a);
+                var growth = BcJunctionData.HpGrowth;
+                bool byLevel = party && growth.Length > 0;
+                int present = 0;
+                foreach (var u in party ? BcJunction.Party() : BcJunction.Enemies())
                 {
                     var p = u.BattleUnitDataInfo?.Parameter;
                     if (p == null || u.IsRemove) continue;
+                    present++;
                     cur += Math.Max(0, p.CurrentHP);
-                    max += Math.Max(1, p.ConfirmedMaxHp());
+                    max += byLevel ? BcJunctionMath.ExpectedHp(BcJunctionStats.Level(u), growth) : Math.Max(1, p.ConfirmedMaxHp());
                 }
+                if (byLevel) max += (4 - Math.Min(4, present)) * BcJunctionMath.ExpectedHp(BcJunctionStats.Level(a), growth);
                 if (max > 0) c.Scale("atma_force", BcJunctionMath.AtmaForce(cur, max));
             }
         }
 
         static void Crit(Calc c)
         {
-            if (c.Hit == HitType.Critical && c.Attacker != null && Has(c.Attacker, "boost_crit")) c.Scale("boost_crit", 1.5);
+            if ((c.Hit == HitType.Critical || c.Critical) && c.Attacker != null && Has(c.Attacker, "boost_crit")) c.Scale("boost_crit", 1.5);
         }
 
         // --- damage_trigger -----------------------------------------------------------------------------

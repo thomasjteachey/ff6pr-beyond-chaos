@@ -42,16 +42,28 @@ namespace BeyondChaos.PR
             public HitType Hit = HitType.Non;
             public int Damage => Math.Max(0, HpBefore - HpAfter);
             public int Healed => Math.Max(0, HpAfter - HpBefore);
+            public int MpLost => Math.Max(0, MpBefore - MpAfter);
             // HP to 0 counts: the PR gives Wound after HitCalc (BcJunctionMath.Fell)
             public bool Died => BcJunctionMath.Fell(HpBefore, HpAfter, Before.Contains(ConditionType.UnableFight), After.Contains(ConditionType.UnableFight));
             public bool Gained(ConditionType t) => !Before.Contains(t) && After.Contains(t);
             public bool Lost(ConditionType t) => Before.Contains(t) && !After.Contains(t);
             public bool Targeted => Result != null;
+
+            internal void ReadAfter()
+            {
+                var p = Unit.BattleUnitDataInfo?.Parameter;
+                if (p == null) return;
+                HpAfter = p.CurrentHP;
+                MpAfter = p.CurrentMP;
+                After = Conditions(Unit);
+            }
             public bool Missed => Hit == HitType.Miss;
         }
 
-        // handlers: before (may change the act's targets or results' inputs), after (the outcome)
+        // handlers: before (may change the act's targets or results' inputs), settle (what an effect adds to the hit
+        // itself: HP, MP, statuses, a fall), after (answers to the outcome, settled)
         internal static readonly List<(string Name, Action<Act> Run)> Before = new List<(string, Action<Act>)>();
+        internal static readonly List<(string Name, Action<Act, List<Landed>> Run)> Settle = new List<(string, Action<Act, List<Landed>>)>();
         internal static readonly List<(string Name, Action<Act, List<Landed>> Run)> After = new List<(string, Action<Act, List<Landed>>)>();
 
         internal static int Seen, Errors;
@@ -113,11 +125,7 @@ namespace BeyondChaos.PR
                 var results = __instance.GetICalcResult();
                 foreach (var l in __state.Units)
                 {
-                    var p = l.Unit.BattleUnitDataInfo?.Parameter;
-                    if (p == null) continue;
-                    l.HpAfter = p.CurrentHP;
-                    l.MpAfter = p.CurrentMP;
-                    l.After = Conditions(l.Unit);
+                    l.ReadAfter();
                     if (results != null && results.ContainsKey(l.Unit))
                     {
                         l.Result = results[l.Unit];
@@ -125,6 +133,12 @@ namespace BeyondChaos.PR
                     }
                 }
                 RouteConvertedHits(__state.Act, __state.Units);
+                foreach (var (name, run) in Settle)
+                {
+                    try { run(__state.Act, __state.Units); }
+                    catch (Exception e) { Errors++; Hooks.WarnOnce("bc-junction-settle-" + name, e); }
+                }
+                foreach (var l in __state.Units) l.ReadAfter();
                 BcJunction.Invalidate();
                 foreach (var (name, run) in After)
                 {
@@ -136,14 +150,14 @@ namespace BeyondChaos.PR
         }
 
         // PR's battle functions pick the HP/MP application path before the formula returns. Changing
-        // CalcResult's HitType changes the number shown, but not that path. Move the applied amount
-        // here, after UpdateParameterSub, before the junction after-hit/death handlers inspect it.
+        // CalcResult's HitType changes neither that path nor, for a RecoveryFunction (which sets the type again),
+        // the number shown. Move the applied amount here, after UpdateParameterSub, before the junction
+        // after-hit/death handlers inspect it, and give the shown number its new kind (Show).
         static void RouteConvertedHits(Act act, List<Landed> units)
         {
             foreach (var l in units)
             {
                 var calcs = act.Calcs.Where(c => c.Target?.Pointer == l.Unit.Pointer).ToList();
-                if (calcs.Count == 0) { RouteFullRecovery(act, l); continue; }
                 if (calcs.Count > 1) { RouteMultiple(act, l, calcs); continue; }
                 var changed = calcs.Where(c => c.HitAfter.HasValue && c.HitAfter.Value != c.Hit && c.ValueAfter > 0).ToList();
                 if (changed.Count != 1 || calcs.Count != 1) continue;
@@ -151,14 +165,16 @@ namespace BeyondChaos.PR
                 var p = l.Unit.BattleUnitDataInfo?.Parameter;
                 if (p == null) continue;
                 int hp = l.HpAfter, mp = l.MpAfter, amount = c.ValueAfter;
-                bool hpDamage = c.Hit == HitType.Hit || c.Hit == HitType.Critical;
-                bool hpHeal = c.Hit == HitType.Recovery;
-                bool mpDamage = c.Hit == HitType.MPHit;
-                bool mpHeal = c.Hit == HitType.MPRecovery;
-                bool toHpDamage = c.HitAfter == HitType.Hit || c.HitAfter == HitType.Critical;
-                bool toHpHeal = c.HitAfter == HitType.Recovery;
-                bool toMpDamage = c.HitAfter == HitType.MPHit;
-                bool toMpHeal = c.HitAfter == HitType.MPRecovery;
+                var resources = RecoveryResources(act, calcs);
+                HitType was = ResourceHit(c.Hit, resources, 0), now = ResourceHit(c.HitAfter.Value, resources, 0);
+                bool hpDamage = was == HitType.Hit || was == HitType.Critical;
+                bool hpHeal = was == HitType.Recovery;
+                bool mpDamage = was == HitType.MPHit;
+                bool mpHeal = was == HitType.MPRecovery;
+                bool toHpDamage = now == HitType.Hit || now == HitType.Critical;
+                bool toHpHeal = now == HitType.Recovery;
+                bool toMpDamage = now == HitType.MPHit;
+                bool toMpHeal = now == HitType.MPRecovery;
                 if (!(hpDamage || hpHeal || mpDamage || mpHeal) ||
                     !(toHpDamage || toHpHeal || toMpDamage || toMpHeal)) continue;
                 if (hpDamage) hp = Math.Min(l.MaxHp, hp + Math.Min(amount, Math.Max(0, l.HpBefore - hp)));
@@ -170,7 +186,21 @@ namespace BeyondChaos.PR
                 else if (toMpDamage) mp = Math.Max(0, mp - amount);
                 else if (toMpHeal) mp = Math.Min(p.ConfirmedMaxMp(), mp + amount);
                 Commit(l, hp, mp);
+                Show(l, was, now);
             }
+        }
+
+        // the number shown for a hit an effect turned into another kind (a heal that hurts)
+        static void Show(Landed l, HitType was, HitType now)
+        {
+            var r = l.Result?.TryCast<CalcResult>();
+            if (r == null || was == now) return;
+            if (r.GetHitType() == was)
+            {
+                r.SetStatus(r.GetValue(false), now, r.GetHitCount(), r.GetConditions());
+                l.Hit = now;
+            }
+            else if (r.GetSubHitType() == was) r.SetSubStatus(r.GetSubValue(false), now);
         }
 
         // Multi-function abilities can work out HP and MP in the same HitCalc. Only reroute
@@ -181,7 +211,7 @@ namespace BeyondChaos.PR
             if (!calcs.Any(c => c.HitAfter.HasValue && c.HitAfter.Value != c.Hit && c.ValueAfter > 0)) return;
             var p = l.Unit.BattleUnitDataInfo?.Parameter;
             if (p == null) return;
-            var resources = RecoveryResources(act.Ability, calcs);
+            var resources = RecoveryResources(act, calcs);
             int maxMp = p.ConfirmedMaxMp(), hp = l.HpBefore, mp = l.MpBefore;
             for (int i = 0; i < calcs.Count; i++)
                 if (!Apply(ref hp, ref mp, l.MaxHp, maxMp, ResourceHit(calcs[i].Hit, resources, i), calcs[i].ValueAfter)) return;
@@ -191,20 +221,26 @@ namespace BeyondChaos.PR
             for (int i = 0; i < calcs.Count; i++)
                 if (!Apply(ref hp, ref mp, l.MaxHp, maxMp, ResourceHit(calcs[i].HitAfter ?? calcs[i].Hit, resources, i), calcs[i].ValueAfter)) return;
             Commit(l, hp, mp);
+            for (int i = 0; i < calcs.Count; i++)
+                Show(l, ResourceHit(calcs[i].Hit, resources, i), ResourceHit(calcs[i].HitAfter ?? calcs[i].Hit, resources, i));
         }
 
-        // RecoveryFunction can return HitType.Recovery for both HP and MP functions;
-        // FunctionGroup's value2 selects the resource. Use it only when its formula
-        // recovery entries line up exactly with the calculated results.
-        static int[] RecoveryResources(Ability ability, List<BcJunctionDamage.Calc> calcs)
+        // RecoveryFunction can return HitType.Recovery for both HP and MP functions; FunctionGroup's value2 selects the
+        // resource (value1: the act's own amount or a formula's). Use it only when its recovery entries line up exactly
+        // with the calculated results.
+        static int[] RecoveryResources(Act act, List<BcJunctionDamage.Calc> calcs)
         {
-            if (ability == null || calcs.Any(c => c.Kind != BcJunctionDamage.Kind.Heal)) return null;
-            var g = MasterManager.Instance?.GetData<FunctionGroup>(ability.BattleFunctionGroupId);
+            if (calcs.Any(c => c.Kind != BcJunctionDamage.Kind.Heal)) return null;
+            var m = MasterManager.Instance;
+            var items = act.Data?.itemList;
+            var content = act.Ability == null && items != null && items.Count > 0 ? m?.GetData<Content>(items[0]?.ContentId ?? 0) : null;
+            int group = act.Ability?.BattleFunctionGroupId ?? (content == null ? 0 : m.GetData<Item>(content.TypeValue)?.BattleFunctionGroupId ?? 0);
+            var g = group > 0 ? m?.GetData<FunctionGroup>(group) : null;
             if (g == null) return null;
             var modes = new[] { (g.Function1Id, g.Function1Value1, g.Function1Value2),
                                 (g.Function2Id, g.Function2Value1, g.Function2Value2),
                                 (g.Function3Id, g.Function3Value1, g.Function3Value2) };
-            var resources = modes.Where(m => m.Item1 == 1 && m.Item2 == 2).Select(m => m.Item3).ToArray();
+            var resources = modes.Where(f => f.Item1 == 1 && f.Item2 is 1 or 2).Select(f => f.Item3).ToArray();
             return resources.Length == calcs.Count && resources.All(r => r == 2 || r == 3) ? resources : null;
         }
 
@@ -214,24 +250,6 @@ namespace BeyondChaos.PR
             if (hit == HitType.Recovery) return HitType.MPRecovery;
             if (hit == HitType.Hit || hit == HitType.Critical) return HitType.MPHit;
             return hit;
-        }
-
-        // The game's full-restore RecoveryFunction mode bypasses CalcControllerProvider:
-        // ability 765 uses one such function for HP and one for MP. Reverse treats each
-        // full restore as damage to that resource, guarded by the observed max recovery.
-        static void RouteFullRecovery(Act act, Landed l)
-        {
-            if (!l.Targeted || !BcJunction.Has(act.Attacker, "reverse") || l.HpBefore <= 0) return;
-            var p = l.Unit.BattleUnitDataInfo?.Parameter;
-            var g = act.Ability == null ? null : MasterManager.Instance?.GetData<FunctionGroup>(act.Ability.BattleFunctionGroupId);
-            if (p == null || g == null) return;
-            var modes = new[] { (g.Function1Id, g.Function1Value1, g.Function1Value2),
-                                (g.Function2Id, g.Function2Value1, g.Function2Value2),
-                                (g.Function3Id, g.Function3Value1, g.Function3Value2) };
-            var full = modes.Where(m => m.Item1 == 1 && m.Item2 == 1).Select(m => m.Item3).ToArray();
-            if (full.Length != 2 || full[0] != 2 || full[1] != 3 ||
-                l.HpAfter != l.MaxHp || l.MpAfter != p.ConfirmedMaxMp()) return;
-            Commit(l, 0, 0);
         }
 
         static bool Apply(ref int hp, ref int mp, int maxHp, int maxMp, HitType hit, int amount)
@@ -266,6 +284,22 @@ namespace BeyondChaos.PR
                 BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(l.Unit, ConditionType.UnableFight);
                 l.After = Conditions(l.Unit);
             }
+        }
+
+        // HP or MP an effect gives or takes outside the act's own numbers (at 0 HP the fighter falls)
+        internal static void ChangeHp(BattleUnitData u, int by)
+        {
+            var p = u?.BattleUnitDataInfo?.Parameter;
+            if (p == null || by == 0) return;
+            p.CurrentHP = Math.Max(0, Math.Min(Math.Max(p.CurrentHP, p.ConfirmedMaxHp()), p.CurrentHP + by));
+            if (p.CurrentHP == 0 && !BcJunction.HasStatus(u, ConditionType.UnableFight))
+                BattlePlugManager.Instance()?.BattleConditionController?.InterruptAddCondition(u, ConditionType.UnableFight);
+        }
+
+        internal static void ChangeMp(BattleUnitData u, int by)
+        {
+            var p = u?.BattleUnitDataInfo?.Parameter;
+            if (p != null && by != 0) p.CurrentMP = Math.Max(0, Math.Min(p.ConfirmedMaxMp(), p.CurrentMP + by));
         }
 
         static List<Landed> Snapshot()
