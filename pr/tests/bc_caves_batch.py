@@ -290,9 +290,14 @@ def runs(seed_dir):
                 steps + ["until script sc_e_1006 120 repeat press action", "sleep 3", f"shot {NAME}-{c.mode}-ending.png 1280", "bckeep off", "endscript"],
                 passes + ["script sc_e_1006"])
     else:
-        request("end", "past the last room: nobody says a word, the lineup, and Kefka",
+        request("end", "past the last room: nobody says a word, the lineup, Kefka's four fights, and the ending",
                 enter + ["partymenu close", "until scene battle 120", "until enemies \\[monster 90", "sleep 2",
-                         f"shot {NAME}-{c.mode}-kefka.png 1280", "bckeep off"], ["party menu open", "enemies \\[monster "])
+                         f"shot {NAME}-{c.mode}-kefka.png 1280",
+                         # one fight of the row at a time, each after a few acts: with none played yet the game's own
+                         # step to the next fight throws once
+                         "sleep 10", "until script sc_e_1006 300 every 10 repeat endfight",
+                         "sleep 3", f"shot {NAME}-{c.mode}-ending.png 1280", "bckeep off", "endscript"],
+                ["party menu open", "enemies \\[monster ", "script sc_e_1006"])
     request("undo", "no seed: the copied rooms go, New Game is the game's again",
             ["totitle", "bcapply none", "bccheck", "boot", f"warp {FIRST_ROOM}", there(FIRST_ROOM), "bccave"], ["cave: none"])
     return [{"name": f"{NAME}-{c.mode}-{n}", "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 15, "requests": r}

@@ -21,7 +21,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-08 Sprites and palettes | 10 | 84% | 8.38 | the townspeople in BC's palettes |
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | the ancient cave's way, fights and end played in game |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | nothing |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 80% | 6.40 | in game: batch `bc-divergent` |
 | **Total** (weighted: points / 130 weights) | **130** | | **117.5 = 90.4%** (2026-12-27, measured from the audit's rows) | |
 
