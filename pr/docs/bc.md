@@ -15,7 +15,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
 | bc-04 Item specials: procs, breaks, relic bits | 6 | 94% | 5.66 | in-game checks |
 | bc-05 Names and explanations in the PR's own words | 4 | 89% | 3.56 | in-game checks |
-| bc-06 Small codes that are plugin code | 8 | 91% | 7.30 | in-game checks |
+| bc-06 Small codes that are plugin code | 8 | 93% | 7.44 | in-game checks |
 | bc-11 Junction effects | 8 | 100% | 8.00 | in game: batch `bc-junctions`; 12 effects keep a stated limit (`data/bc_junction_status.json`) |
 | bc-07 Light events | 8 | 94% | 7.56 | in-game checks |
 | bc-08 Sprites and palettes | 10 | 85% | 8.48 | the townspeople in BC's palettes |
@@ -23,7 +23,7 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | nothing |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **111.1 = 85.5%** (2026-12-26, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **113.1 = 87.0%** (2026-12-26, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 

@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 and, the caves, 2026-12-26 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**89.3% by feature and 85.5% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**90.7% by feature and 87.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -389,11 +389,11 @@ The Note column counts the preset's flags that aren't fully carried.
 <!-- figures:features -->
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
-| (a) flags | 23 | 16 | 5 | 1 | 0 | 0 | 1 | 20.4/22 = 92.7% |
-| (b) codes (excluding the caves) | 94 | 39 | 49 | 1 | 1 | 0 | 4 | 78.6/90 = 87.3% |
+| (a) flags | 23 | 17 | 4 | 1 | 0 | 0 | 1 | 20.6/22 = 93.6% |
+| (b) codes (excluding the caves) | 94 | 48 | 40 | 1 | 1 | 0 | 4 | 80.4/90 = 89.3% |
 | (c) modes | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 6.0/6 = 100.0% |
 | (e) always-on steps | 26 | 9 | 7 | 0 | 0 | 0 | 10 | 14.6/16 = 91.3% |
-| **Total** | **149** | 70 | 61 | 2 | 1 | 0 | 15 | **119.6/134 = 89.3%** |
+| **Total** | **149** | 80 | 51 | 2 | 1 | 0 | 15 | **121.6/134 = 90.7%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -435,7 +435,7 @@ the effort each area takes.
 | bc-03 Custom commands | 12 | 8 | 2 | 6 | 0 | 0 | 0 | 0 | 6.8/8 = 85.0% | 10.20 |
 | bc-04 Item specials | 6 | 7 | 5 | 2 | 0 | 0 | 0 | 0 | 6.6/7 = 94.3% | 5.66 |
 | bc-05 Names and explanations | 4 | 12 | 4 | 5 | 0 | 0 | 0 | 3 | 8.0/9 = 88.9% | 3.56 |
-| bc-06 Small codes | 8 | 28 | 15 | 7 | 1 | 0 | 0 | 5 | 21.0/23 = 91.3% | 7.30 |
+| bc-06 Small codes | 8 | 28 | 17 | 5 | 1 | 0 | 0 | 5 | 21.4/23 = 93.0% | 7.44 |
 | bc-07 Light events | 8 | 19 | 13 | 5 | 0 | 0 | 0 | 1 | 17.0/18 = 94.4% | 7.56 |
 | bc-08 Sprites | 10 | 21 | 7 | 13 | 1 | 0 | 0 | 0 | 17.8/21 = 84.8% | 8.48 |
 | bc-09 Music | 10 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2.0/2 = 100.0% | 10.00 |
@@ -443,7 +443,7 @@ the effort each area takes.
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 8.0/8 = 100.0% | 12.00 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **111.1/130 = 85.5%** |
+| **Total** | **130** | **149** | | | | | | | | **113.1/130 = 87.0%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
