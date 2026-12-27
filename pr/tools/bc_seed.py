@@ -523,7 +523,8 @@ def main():
                       ("coliseum", lambda: seed_info.coliseum(P.VANILLA_ROM, rom, hidden=(lambda b: b != 0)
                                                               if "fightclub" in eff.split() else (lambda b: False))),
                       (None, lambda: seed_info.monster_chests(P.VANILLA_ROM, rom, out,
-                                                                     lambda m: log.write(m + "\n"), make_missing=True))):
+                                                                     lambda m: log.write(m + "\n"), make_missing=True,
+                                                                     files=files))):
         try:
             if key:
                 info[key] = make()

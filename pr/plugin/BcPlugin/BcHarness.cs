@@ -22,6 +22,7 @@ namespace BeyondChaos.PR
         internal static void Register()
         {
             PrKit.Ff6.HarnessBattle.Register();   // the kit's battle probes (units, unithp, cond, act) and giveespers
+            PrKit.Ff6.HarnessShop.Register();     // shopopen, shoplist, shopbuy
             Harness.Register("bc", _ => Status(), "bc: Beyond Chaos's data, active seed and generator");
             Harness.Register("bcgen", Gen, "bcgen SEED [MODE] [PRESET...]: start a Beyond Chaos seed in game (answers at once); `bc` reports it made, applied and checked, or the error");
             Harness.Register("bcapply", a =>

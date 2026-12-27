@@ -21,6 +21,7 @@ DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex mis
 HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misses
 CALM = 46             # party 46: monsters that do little
 FIRE_ROD = 147        # content ids
+XMAS, HALLOWEEN = 1009281600, 1004529600      # BC turns the holidays on by the seed's date (its number as a Unix time)
 CURSED, PALADIN = 213, 214
 LOCKE = ["fixture join 2", "fixture leave 1 31 32"]      # Locke alone: the opening's three sit in Magitek armor (no Items)
 OPENING = ["fixture join 1", "fixture leave 2", "fixture join 31 32"]
@@ -193,20 +194,20 @@ def combos():
 
 
 def christmas():
-    flags = "c f g j s z partyparty makeover cloneparty christmas alphalores dancelessons"
+    flags = "c f g j s z partyparty makeover cloneparty alphalores dancelessons"
     dances = []
     for d in range(164, 172):
-        dances += [f"act p0 22 {d} p0 turn", "sleep 5"]
+        dances += [f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "ledger clear", f"act p0 22 {d} p0 turn", "sleep 6", "ledger 20", "endfight", FIELD]
     return [
-        make("christmas", 105, flags), looks("christmas", *EVERYONE), fighters("christmas"),
+        make("christmas", XMAS, flags), looks("christmas", *EVERYONE), fighters("christmas"),
         case("santa", "christmas: Kefka is Santa, in his battle and in the story",
-             ["bckeep on manual", "battle 389 normal", *FIGHT, "units", "shot bc-codes-santa.png 1280", "endfight", "bckeep off", FIELD, "sounds"],
-             [r"e0 [^|]*Santa"], fail=r"Exception|\[Error"),
-        case("dances", "dancelessons: eight dances where most don't belong, none stumbles; their steps in the menu",
-             [*alone(11, 1, 2, 31, 32), "abilitysort 11 22", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
-              "shot bc-codes-dances-1.png 1280", "press down", "wait 12", "press down", "wait 12", "press action", "wait 40",
-              "shot bc-codes-dances-2.png 1280", *CLOSE, "bckeep on manual", "battle 46 normal", *FIGHT, "enemyhp 30000", "ledger clear", *dances,
-              "ledger 120", "endfight", "bckeep off", FIELD], fail=r"Exception|\[Error"),
+             ["bcmsg MSG_MON_NAME_275", "bcmsg E0029_00_034_a_03", "bccha E0017_01_179_a_01", "bckeep on manual", "battle 506 normal", *FIGHT, "units",
+              "shot bc-codes-santa.png 1280", "endfight", "bckeep off", FIELD, "sounds"],
+             [r"msg MSG_MON_NAME_275 = Santa", r"msg E0029_00_034_a_03 = Santa", r"cha E0017_01_179_a_01 = Santa"], fail=r"Exception|\[Error"),
+        case("dances", "dancelessons: eight dances, each in a fight of its own where most don't belong; none stumbles; their steps in the menu",
+             [*alone(11, 1, 2, 31, 32), "storyteach 11 164", "storyteach 11 169", "abilitysort 11 22", *MENU, "press down", "wait 10", "press action",
+              "wait 30", "press action", "wait 60", "shot bc-codes-dances-1.png 1280", "press right", "wait 30", "shot bc-codes-dances-2.png 1280", *CLOSE,
+              "bckeep on manual", *dances, "bckeep off", FIELD], fail=r"Exception|\[Error"),
         case("lores", "alphalores: Strago's Lores in the order of their names",
              [*alone(8, 11), "storyteach 8 143", "storyteach 8 150", "storyteach 8 151", "storyteach 8 145", "storyteach 8 160", "storyteach 8 155",
               "abilitysort 8 17", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press down", "wait 12",
@@ -223,20 +224,23 @@ def scenes():
     """The scenes the codes change that no other batch plays."""
     free = r"until scene field; map [1-9]\d*;(?!.*(title window|; script )).*field state Player {} every 0.8 repeat press action"
     skills = [*MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40"]
-    ghosts = ["E0012_05_003_a_01", "E0012_06_017_a_01", "E0185_00_356_a_01", "E0185_00_356_a_11"]
-    sale = ["bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 17"]
+    ghosts = {"E0012_05_003_a_01": "N o", "E0016_00_003_a_01": "N o", "E0185_00_356_a_01": "N o"}     # two lines, and the train's own
+    # an auction is on once ScenarioFlag1 203 is set, one per visit
+    sale = ["warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "warp 111 1",
+            r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", "bcflag ScenarioFlag1 203 1",
+            "bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 17"]
     return [
-        make("scenes", 106, "e m o s t w y makeover halloween"),
-        case("ghosts", "halloween: what the Phantom Train's lines say", [f"bcmsg {t}" for t in ghosts], [rf"msg {t} = \S" for t in ghosts]),
+        make("scenes", HALLOWEEN, "e m o s t w y makeover"),
+        case("ghosts", "halloween: lines that say the Phantom Train's", [f"bcmsg {t}" for t in ghosts], 
+             [rf"msg {t} = [ .]*{w}" for t, w in ghosts.items()]),
         case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid",
-             ["fixture gil 900000", "warp 111 1", r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", *sale, *sale, *sale,
-              *sale], [r"fixture items: "], fail=r"Exception|\[Error"),
+             ["fixture gil 900000", *sale, *sale, *sale, *sale], [r"menus: \S", r"fixture items: "], fail=r"Exception|\[Error"),
         case("gau", "o, w and t: Gau stays after his first scene",
-             ["fixture leave 31 32", "bcjoin 6", "bcjoin 3", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",
+             ["fixture leave 31 32", "bcjoin 6", "bcjoin 3", "bcjoin 12", "fixture leave 1 12", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",
               "script sc_e_0218_2", "until ScenarioFlag1 126 = 1 150 check bcflag ScenarioFlag1 126 every 0.8 repeat press action", free.format(120),
               "bcskipnaming off", "bcev", "fixture"], [r"ScenarioFlag1 126 = 1"], fail=r"Exception|\[Error"),
         case("phoenix-cave", "y: the cave is named after the esper that is there, and Locke's scene gives it",
-             ["fixture leave 3 6 12 31 32", "bcmsg MSG_MAP_NAME_54", "bcflag ScenarioFlag2 41 1", "bcjoin 2", "warp 498 1",
+             ["fixture leave 3 6 12 31 32", "bcmsg MSG_MAP_NAME_54", "bcflag ScenarioFlag2 41 1", "bcjoin 7", "bcjoin 2", "fixture leave 2", "warp 498 1",
               r"until scene field; map 498;(?!.*; script ).*field state Player 40", "shot bc-codes-phoenix-cave.png 960", *skills,
               "shot bc-codes-phoenix-espers-0.png 960", *CLOSE, "warp 499 1", r"until scene field; map 499;(?!.*; script ).*field state Player 40",
               "freefield", "script sc_e_0828", "sleep 2", free.format(400), "bcev", *skills, "shot bc-codes-phoenix-espers-1.png 960", *CLOSE],
@@ -245,7 +249,7 @@ def scenes():
              ["totitle", "until made in|error: [^t] 600 check bcevgen 9859608359 mode=katn m o t w", "until title window 240", "newgamego", "skipmsg on",
               "newfield", "warpfree", "freefield", "bcev", *skills, "shot bc-codes-katn-espers.png 960", *CLOSE, "bckeep on", "warp 345 1",
               r"until scene field; map 345;(?!.*; script ).*field state Player 40", "freefield", "ledger clear", "bcanswer" + " 0" * 12,
-              "script sc_e_0063_3", "sleep 2", free.format(600), "bckeep off", "state", "bcev", "ledger 80"], [r"events \["], fail=r"Exception|\[Error"),
+              "script sc_e_0063_3", "until map 346; 600 every 0.8 repeat press action", free.format(120), "bckeep off", "state", "bcev", "ledger 120"], [r"events \["], fail=r"Exception|\[Error"),
     ]
 
 

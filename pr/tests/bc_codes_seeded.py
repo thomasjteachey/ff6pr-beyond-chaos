@@ -16,7 +16,7 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 import kitpath  # noqa: E402,F401
 import prdata as P  # noqa: E402
 import port_chests as PC  # noqa: E402
-from bc_codes_batch import CALM, CLOSE, FIELD, FIGHT, MENU, case, chaos, combos, make, nine  # noqa: E402
+from bc_codes_batch import CALM, CLOSE, FIELD, FIGHT, LOCKE, MENU, OPENING, case, chaos, combos, make, nine  # noqa: E402
 
 MASTER = "master/Assets/GameAssets/Serial/Data/Master"
 SOFT = r"Exception|\[Error"
@@ -54,17 +54,18 @@ def commands(name, folder, only=None, why="each new command, used once"):
     return case(f"{name}-commands", why, steps + ["ledger 200", "units", "endfight", "bckeep off", FIELD], wants)
 
 
-def boss_box(folder, flag, chest_map):
-    """A monster box of the seed: stand below the chest, open it, see who is in it."""
+def boss_box(folder, flag, chest_map, name="chaos-box"):
+    """A monster box of the seed: stand below the chest, open it, see who is in it. (Chest 267 is a pick-up in the PR, 203 one of the
+    SNES's empty chests: both a script's, port_chests.box_in_script.)"""
     info = json.load(open(os.path.join(folder, "bc_seed.json"), encoding="utf-8"))
     party = rows(folder, "monster_party")[str(info["monster_chests"][str(flag)])]
     chest = next(c for c in PC.pr_chests() if c.get("flag") == flag)
     x, y = chest["x"] // 16, chest["y"] // 16
     who = [party[f"monster{i}"] for i in range(1, 10) if party.get(f"monster{i}", "0") != "0"]
     here = rf"until scene field; map {chest_map};(?!.*; script ).*field state Player"
-    return case("chaos-box", f"bsiab: chest {flag} holds party {party['id']}, whatever its place is worth",
+    return case(name, f"bsiab: chest {flag} holds party {party['id']}, whatever its place is worth",
                 [f"warp {chest_map} 1", f"{here} 30", f"fieldcell {x} {y + 1}", "press up 4", "press action", "until scene battle 40 repeat press action",
-                 r"until enemies \[monster 60", "until battle phase Play 60", "units", "shot bc-codes-boss-box.png 960", "endfight",
+                 r"until enemies \[monster 60", "until battle phase Play 60", "units", f"shot bc-codes-{name}.png 960", "endfight",
                  f"{here} 90 every 0.8 repeat press action"], [rf"enemies \[monster {who[0]} "])
 
 
@@ -81,7 +82,7 @@ def shops(name, folder, groups):
 
 def breaks(folder, *contents):
     """Weapons and shields used from the Item list: each casts the skill the seed gave it, and is used up or not."""
-    content, steps, wants = rows(folder, "content"), ["turbo off"], []
+    content, steps, wants = rows(folder, "content"), ["turbo off", *LOCKE, "bckeep on manual"], []
     tables = {"2": rows(folder, "weapon"), "3": rows(folder, "armor")}
     for c in contents:
         gear = tables[content[str(c)]["type_id"]][content[str(c)]["type_value"]]
@@ -92,7 +93,7 @@ def breaks(folder, *contents):
         wants += [rf",act,,P,\d+,[^\n]*?,3,{gear['trigger_ability_id']},", rf"fixture items: gil \d+ {c}x{1 if gear['destroy_rate'] == '100' else 2}\b"]
     return case("boogaloo-breaks", "electricboogaloo: a knife casts an enemy's skill, a shield an esper, a sword a Bushido technique; "
                 "i: a relic and the Sprint Shoes theirs",
-                [*steps, "turbo on"], wants)
+                [*steps, "bckeep off", "turbo on", *OPENING], wants)
 
 
 def guests(name, folder, ids=(15, 16, 17)):
@@ -114,7 +115,7 @@ def batch(seeds, lane):
               "shot bc-codes-chaos-magic.png 1280", *CLOSE], fail=SOFT),
          case("chaos-changed", "questionablecontent: a changed item says so", ["fixture items 17", *MENU, "press action", "wait 60",
               "shot bc-codes-chaos-items.png 1280", *CLOSE], fail=SOFT),
-         boss_box(at["chaos"], 267, 366),
+         boss_box(at["chaos"], 267, 366), boss_box(at["chaos"], 203, 498, "chaos-box-empty"),
          start("nine", lane),
          commands("nine", at["nine"], (10, 13, 16, 18, 19, 24, 27, 29), "endless9, replaceeverything, nocombos: every command nine times over"),
          guests("nine", at["nine"]),
