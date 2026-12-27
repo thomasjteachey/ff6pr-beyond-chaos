@@ -242,13 +242,21 @@ def bingo_settings(text=""):
             "bingo_difficulty": part[2] if part[2] in ("e", "n", "h") else "n", "bingo_cards": min(max(int(part[3]), 1), 99)}
 
 
-def tools_stamp(tools_dir):
-    """A stamp of a generator's tool scripts (every *.py directly in tools_dir, by name and content): bc_bundle writes
-    it into bundle.json, bc_seed compares at its start, so a bundle whose tools were swapped for newer ones (whose data
-    don't match) stops with a clear message instead of a KeyError half-way (QA's laptop, 2026-11-21)."""
+def tool_files(tools_dir):
+    """The generator's tool scripts: every *.py directly in tools_dir (bundle.json 'tool_files')."""
+    return sorted(n for n in os.listdir(tools_dir) if n.endswith(".py"))
+
+
+def tools_stamp(tools_dir, names=None):
+    """A stamp of a generator's tool scripts (names, or every *.py directly in tools_dir, by name and content):
+    bc_bundle writes it into bundle.json, bc_seed compares at its start, so a bundle whose tools were swapped for newer
+    ones (whose data don't match) stops with a clear message instead of a KeyError half-way (QA's laptop, 2026-11-21).
+    A name that isn't there is left out, so the stamp differs."""
     import hashlib
     h = hashlib.sha1()
-    for name in sorted(n for n in os.listdir(tools_dir) if n.endswith(".py")):
+    for name in sorted(tool_files(tools_dir) if names is None else names):
+        if not os.path.isfile(os.path.join(tools_dir, name)):
+            continue
         h.update(name.encode() + b"\0")
         with open(os.path.join(tools_dir, name), "rb") as f:
             h.update(f.read())
