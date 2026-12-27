@@ -129,7 +129,8 @@ def requests(way, who, hub, start, run):
     for n, (spot, facing, script, answers, then, fights) in enumerate(steps):
         there_id, here_id = way.map_id[then.room], way.map_id[spot.room]
         x, y = way.cell(spot)
-        do = [f"story join {' '.join(map(str, owned))}"] if owned and not n else []
+        do = ["endscript"]                              # a scene that hangs fails its own case, not the ones after it
+        do += [f"story join {' '.join(map(str, owned))}"] if owned and not n else []
         told = way.told(hub.state, spot)
         do += [f"story flags {told}"] if told else []
         do += [f"story join {GAU}"] if n and steps[n - 1][2] == VELDT else []      # so the later cases don't hang on that one
@@ -148,7 +149,9 @@ def requests(way, who, hub, start, run):
         do += ["answer " + " ".join(map(str, answers or (0,) * 6)), f"script {script}"]
         for i in range(fights):
             do += ([r"until scene field; map \d+ 120" + WON] if i else []) + FALL
-        do += [there(there_id, 240) + (WON if fights else ""), "sleep 1", "bcev", f"shot {NAME}-{run}-{n:02d}.png 960"]
+        # another scene may start a second after the first or its fight: the party stands still when it is over too
+        do += [there(there_id, 150) + (WON if fights else ""), "sleep 3", there(there_id, 150), "sleep 2", there(there_id, 150)]
+        do += ["bcev", f"shot {NAME}-{run}-{n:02d}.png 960"]
         request(f"{n:02d}-{re.sub('^sc_(e_|bc_dv_)?', '', script)}",
                 f"{script} in {spot.room}: on to {then.room}, party {then.state.party}", do,
                 [f"script {script} started", f"{way.stands(then)}; party {way.ids(then.state.party)}"])
