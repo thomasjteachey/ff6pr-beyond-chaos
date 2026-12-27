@@ -31,8 +31,8 @@ import kitpath  # noqa: E402,F401
 VOLATILE = ("created", "seconds")
 MODE = "normal"
 # bc_seed.py with a list of the game's files it opens: python -c WATCH LIST_FILE bc_seed.py ARGS... Not those read for
-# what the bundle ships worked out (bc_bundle: port_chests.SIZES_FILE, idmap.PARTY_FILE), nor the search for chests, which
-# looks into every map file (seed_live.chest_files and empty_chest_files ship those that have one)
+# what the bundle ships worked out (bc_bundle: port_chests.SIZES_FILE, idmap.PARTY_FILE; bc_music.DOORS_FILE), nor the
+# search for chests, which looks into every map file (seed_live.chest_files and empty_chest_files ship those that have one)
 WATCH = """
 import os, runpy, sys
 to, script = sys.argv[1:3]
@@ -43,7 +43,8 @@ root, seen = os.path.normcase(os.path.abspath(prdata.VANILLA)) + os.sep, set()
 def shipped(frame):
     while frame:
         if (os.path.basename(frame.f_code.co_filename), frame.f_code.co_name) in {("port_chests.py", "pr_size"), ("port_chests.py", "_scan_chests_now"),
-                                                                               ("port_chests.py", "empty_chests"), ("idmap.py", "_formation_parties")}:
+                                                                               ("port_chests.py", "empty_chests"), ("idmap.py", "_formation_parties"),
+                                                                               ("snes_music.py", "door_graph")}:
             return True
         frame = frame.f_back
 def hook(event, args):
