@@ -263,6 +263,32 @@ class BundleOverAnOlderOne(unittest.TestCase):
         self.assertRaises(SystemExit, self.seed.check_bundle)
 
 
+class OverOlder(unittest.TestCase):
+    """tools/bc_over_older.py: what older zips leave beside a new one, and what makes two seeds different."""
+
+    def test_leftovers_are_what_the_new_zip_dropped(self):
+        import zipfile
+        import bc_over_older as O
+
+        def zipped(files):
+            z = zipfile.ZipFile(io.BytesIO(), "w")
+            for name, text in files.items():
+                z.writestr(name, text)
+            return z
+        first = zipped({O.GEN + "tools/a.py": "1", O.GEN + "tools/gone.py": "1", "BepInEx/plugins/x.dll": "1"})
+        second = zipped({O.GEN + "tools/a.py": "2", O.GEN + "tools/gone.py": "2", O.GEN + "data/later.json": "2"})
+        new = zipped({O.GEN + "tools/a.py": "3"})
+        self.assertEqual(O.leftovers(new, [first, second]),
+                         {O.GEN + "tools/gone.py": b"2", O.GEN + "data/later.json": b"2"})
+
+    def test_the_time_of_making_is_no_difference(self):
+        import bc_over_older as O
+        clean = {"bc_seed.json": "1", "generate.log": "1", "files/a.json": "1", "files/b.json": "1"}
+        self.assertEqual(O.differences(clean, dict(clean, **{"generate.log": "2", "bc_seed.json": "2"})), [])
+        self.assertEqual(O.differences(clean, {"files/a.json": "2", "files/c.json": "1"}),
+                         ["files/a.json", "files/b.json", "files/c.json"])
+
+
 class BcOriginalNames(unittest.TestCase):
     """bc_guide.original_names: a renamed character's usual name where the menus write the class (Myself086's patch)."""
 
