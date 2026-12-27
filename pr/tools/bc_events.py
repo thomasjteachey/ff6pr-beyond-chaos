@@ -1,6 +1,7 @@
 """Beyond Chaos's light events on the Pixel Remaster: BC's story/field flags as PR scripts, data and plugin calls.
 
   .venv/Scripts/python tools/bc_events.py files                 # the PR files any flag may change (the baseline's)
+  .venv/Scripts/python tools/bc_events.py build-wor             # the story flags at the World of Ruin's start (data/)
   .venv/Scripts/python tools/bc_events.py show OUT_DIR          # what a seed folder's bc_events.json holds
 
 BC changes these flags in SNES event code, data and assembly; a seed here gets the same play from:
@@ -846,6 +847,13 @@ OPENING = "sc_e_0001"
 WOR_DATA = os.path.join(os.path.dirname(HERE), "data", "bc_events_wor.json")
 WOR_LAST_SCENE = 607                     # sc_e_0607_13: the PR's collapse ("after the world's collapse", SF2 41)
 WOR_EXTRA = [("ScenarioFlag3", 36)]      # BC's bit $134: no chocobo tutorial (Worlds Collide's research: SF3 36)
+# On for a while only, but the scenes read by number leave them on, since a battle's, a map's or a lower-numbered script
+# clears them; off in both real World of Ruin saves they were compared with (2026-12-26):
+#  ScenarioFlag3 47   Narshe's light maze is walked: the main menu doesn't open (SpcialFlagData.CanOpenFieldMenu)
+#  ScenarioFlag1 25   the first battle with Terra's magic to come: every battle runs that script (sc_b_0036) in place of its
+#                     own (sc_b_0239, sc_b_none), so nobody leaves or joins after one and no cursed shield counts
+#  ScenarioFlag1 29, 31, 143, 164, ScenarioFlag4 171   rooms and scenes of the World of Balance
+WOR_MOMENTARY = {("ScenarioFlag3", 47), ("ScenarioFlag4", 171), *(("ScenarioFlag1", i) for i in (25, 29, 31, 143, 164))}
 WOR_ARRIVAL = (2, 2)                     # Map_10020 point 2: Albrook's entrance on the World of Ruin's map
 WOR_START = (145, 211)                   # BC's tile (the airship's spot with `airship`)
 FALCON = 5
@@ -878,7 +886,7 @@ def build_wor_flags():
     state = {}
     for _, _, _, on, cat, i in sorted(ops):
         state[(cat, i)] = on
-    flags = sorted({k for k, v in state.items() if v} | set(WOR_EXTRA))
+    flags = sorted({k for k, v in state.items() if v} - WOR_MOMENTARY | set(WOR_EXTRA))
     doc = {"_doc": "The PR's story flags at the World of Ruin's start (tools/bc_events.py build-wor: its sc_e scenes in "
                    f"order up to sc_e_{WOR_LAST_SCENE:04d}, the collapse) + BC's extras", "set": [list(f) for f in flags]}
     with open(WOR_DATA, "w", encoding="utf-8") as fh:
@@ -978,7 +986,14 @@ def place_wor_guide(ctx):
     ctx.set_script("sc_bc_guide", empty_script("sc_bc_guide", "Beyond Chaos: the seed's guide (World of Ruin copy)"))
 
 
+def names_known(ctx):
+    """A game without the opening: Terra has her own name from the first moment (the event 7F 00 00 in BC's starts). Her
+    row's is the "??????" of the story before she gives it, which nothing would ever change."""
+    ctx.table("character_status").rows[1]["mes_id_name"] = "MSG_CHAR_NAME_01"
+
+
 def worringtriad(ctx):
+    names_known(ctx)
     place_wor_guide(ctx)
     import idmap
     start = wor_start(ctx.rom)
@@ -2244,6 +2259,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["files"]:
         print("\n".join(files()))
+    elif a[:1] == ["build-wor"]:
+        print(len(build_wor_flags()), "flags ->", WOR_DATA)
     elif a[:1] == ["show"] and len(a) == 2:
         print(json.dumps(json.load(open(os.path.join(a[1], EVENTS_JSON), encoding="utf-8")), indent=1))
     else:
