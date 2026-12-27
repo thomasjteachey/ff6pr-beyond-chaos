@@ -1,0 +1,239 @@
+"""The game test of the codes no other batch plays: many codes in few seeds, each one shown by what it does.
+
+  pr/.venv/Scripts/python tests/bc_codes_batch.py OUT.json [SEED-NAME ...]     (in pr/; the seeds: suplex chaos nine
+                                                                                combos christmas scenes)
+
+Codes that exclude each other are in different seeds, and a code that would hide another one's effect
+is kept away from it (`suplexwrecks` and `easymodo` from the shuffled commands, `alphalores` from `o`, which gives
+Strago's command away). What only the seed knows (which command became what, whose chest holds a box) is read from the
+seed's own folder afterwards, so the patterns here ask for what holds whatever the seed drew.
+"""
+import json
+import sys
+
+FAIL = r"Exception|\[Error|error:|did NOT get|FAILED"
+FIELD = r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 90 every 0.8 repeat press action"
+FIGHT = ["until scene battle 60", "until battle phase Play 60"]
+MENU = ["press menu", "until field state Menu 15", "wait 60"]
+CLOSE = ["press cancel", "wait 12"] * 5 + ["freefield"]
+WON = ["until end judgment Win 120 every 2 repeat enemyhp 1", FIELD]
+DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex misses
+FIRE_ROD = 147        # content ids
+CURSED, PALADIN = 213, 214
+
+
+def case(what, why, steps, wants=(), fail=FAIL):
+    return {"id": f"bc-codes-{what}", "from": why, "keep_going": True, "steps": steps, "pass": list(wants), "fail": fail}
+
+
+def make(run, seed, flags):
+    return case(f"{run}-make", flags, ["totitle", "boot", "sleep 3", "freefield",
+                                       f"until seed {seed} made in 600 check bcevgen {seed} {flags}", "bccheck", "bc",
+                                       "bccommands", "encounters cancel on"], [f"seed {seed} made in"])
+
+
+def looks(run, *parties):
+    """Four people at a time: their field looks, and the menu with names and faces."""
+    steps, there = ["warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "freefield"], [1, 31, 32]
+    for n, party in enumerate(parties, 1):
+        steps += ["fixture join " + str(party[0]), "fixture leave " + " ".join(str(c) for c in there if c != party[0]),
+                  "fixture join " + " ".join(str(c) for c in party[1:]), "fixture"]
+        steps += MENU + [f"shot bc-codes-{run}-people-{n}.png 1280"] + CLOSE
+        there = list(party)
+    steps += ["fixture join 1", "fixture leave " + " ".join(str(c) for c in there if c != 1)]
+    return case(f"{run}-people", "who looks like whom, and the names", steps, [r"fixture: party "])
+
+
+def alone(who, *others):
+    return [f"fixture join {who}", "fixture leave " + " ".join(str(c) for c in others)]
+
+
+EVERYONE = (1, 2, 5, 6), (7, 8, 9, 10), (3, 4, 11, 12)
+
+
+def suplex():
+    flags = ("b c e i l s t suplexwrecks makeover nobreaks nomiabs easymodo expboost:5 gpboost:5 mpboost:5 johnnyachaotic "
+             "naturalstats")
+    return [
+        make("suplex", 101, flags), looks("suplex", *EVERYONE),
+        case("easymodo", "easymodo: a monster has 1 HP; the three multipliers: EXP, gil and magic points of a won battle",
+             ["fixture items 17", "fixture", "bckeep on", f"battle {DRAGON} normal", *FIGHT, "units", *WON, "rewards", "fixture", "fixture items 17",
+              "bckeep off"], [r"e0 [^|]*HP 1/1\b", r"rewards: .*EXP [1-9]"]),
+        case("suplex-hits", "suplexwrecks: Suplex takes a monster it can't take in the game",
+             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear", "act p0 15 134 e0 turn", "sleep 6",
+              "ledger 30", "units", "act p1 15 134 e0 turn", "sleep 6", "ledger 30", "units", "endfight", "bckeep off", FIELD]),
+        case("blitz-inputs", "l: the seed's inputs, in the menu and asked for by the game",
+             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "bcselftest start Blitz",
+              "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, *MENU, "press down", "wait 10", "press action",
+              "wait 30", "press action", "wait 60", "shot bc-codes-suplex-skills-1.png 1280", "press down", "wait 10", "press action", "wait 40",
+              "shot bc-codes-suplex-skills-2.png 1280", *CLOSE], [r"bcselftest done: \d+ passed, 0 failed"]),
+        case("nobreaks", "nobreaks: a rod can't be used in a battle",
+             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000",
+              r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
+              f"battleitem pick {FIRE_ROD}", "wait 20", "shot bc-codes-nobreaks.png 960", "endfight", "bckeep off", FIELD,
+              f"fixture items {FIRE_ROD}"], fail=r"Exception|\[Error"),
+        case("naturalstats", "naturalstats: a level with an esper worn adds nothing of the esper's",
+             ["giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40",
+              "press action", "wait 40", "shot bc-codes-naturalstats-esper.png 1280", *CLOSE, "bcespertest"], fail=r"Exception|\[Error"),
+        case("music", "johnnyachaotic: what plays where",
+             ["sounds", "warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "warp 19 1",
+              r"until scene field; map 19;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "warp 279 1",
+              r"until scene field; map 279;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "tofield", f"battle {DRAGON} normal",
+              *FIGHT, "sleep 2", "sounds", "endfight", FIELD], [r"sounds: "]),
+    ]
+
+
+def chaos():
+    flags = ("b e f i o q s t w kupokupo metronome supernatural naturalmagic unbreakable canttouchthis bsiab cursedencounters "
+             "randomboost:3 questionablecontent capslockoff")
+    zone = []
+    for n in range(6):
+        zone += ["pace left right 24 30", r"until scene battle 40", "until battle phase Play 60", "units", "endfight", FIELD]
+    return [
+        make("chaos", 102, flags), looks("chaos", *EVERYONE),
+        case("unbreakable", "unbreakable: a rod used up in a battle is still there",
+             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000",
+              r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
+              f"battleitem pick {FIRE_ROD}", "wait 20", "ledger clear", "battleitem target e0", "sleep 8", "ledger 30", "units", "endfight",
+              "bckeep off", FIELD, f"fixture items {FIRE_ROD}"]),
+        case("canttouchthis", "canttouchthis: what a hard monster's blows do; Defense and Magic Defense on the status page",
+             ["fixture leave 31 32", "bckeep off", "partyheal", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear",
+              "aicast 1 p0", "sleep 12", "ledger 60", "units", "aicast off", "endfight", FIELD, *MENU, "press down", "press down", "press down",
+              "wait 10", "press action", "wait 20", "press action", "wait 60", "shot bc-codes-canttouchthis.png 1280", *CLOSE,
+              "fixture join 31 32"], fail=r"Exception|\[Error"),
+        case("cursedencounters", "f and cursedencounters: six random battles of one place, of the 16 the seed gives it",
+             ["warp 219 1", r"until scene field; map 219;(?!.*; script ).*field state Player 40", "freefield", "encounters cancel off",
+              "encounters", *zone, "encounters cancel on"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
+        case("supernatural", "supernatural and naturalmagic: who knows which spells without an esper",
+             ["fixture level party 40", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 8", "bcjoin 9", "sleep 3", "bcskills",
+              "fixture spells", "giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
+              "shot bc-codes-chaos-skills.png 1280", "press action", "wait 40", "shot bc-codes-naturalmagic-espers.png 1280", *CLOSE],
+             fail=r"Exception|\[Error"),
+        case("marks", "questionablecontent: a changed item has a ? after its name, and its description says what changed",
+             ["fixture give 94 1", "fixture give 95 1", "fixture give 96 1", "fixture give 97 1", "fixture give 98 1", "fixture give 99 1",
+              "fixture give 201 1", "fixture give 202 1", "fixture give 300 1", "fixture give 301 1", *MENU, "press action", "wait 60",
+              "shot bc-codes-marks-1.png 1280", "press action", "wait 30", *["press down", "wait 6"] * 3, "shot bc-codes-marks-2.png 1280", *CLOSE],
+             fail=r"Exception|\[Error"),
+    ]
+
+
+def nine():
+    flags = ("b e o w t m s makeover bravenudeworld novanilla endless9 replaceeverything nocombos penultima cursepower:3 mpparty "
+             "levelcap cap_type:chaos cap_min:5 cap_max:60")
+    won = ["bckeep on", f"battle {DRAGON} normal", *FIGHT, *WON, "bckeep off"]
+    return [
+        make("nine", 103, flags), looks("nine", *EVERYONE),
+        case("levelcap", "cap_type chaos: each character stops at a level of his own",
+             ["fixture join 2 5", "fixture level party 99", "fixture", "bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "units",
+              "bcselftest start levelcap", "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, "fixture leave 2 5"],
+             [r"bcselftest done: \d+ passed, 0 failed"]),
+        case("cursepower", "cursepower:3: the Cursed Shield is the Paladin's Shield after its third battle",
+             [f"equip 0 {CURSED} 2", "fixture", *won, "fixture", *won, "fixture", *won, "fixture"], [rf"equip \[[^\]]*\b{CURSED}\b", rf"equip \[[^\]]*\b{PALADIN}\b"]),
+        case("mpparty", "mpparty: MP full again once a party was formed",
+             ["bckeep on manual", f"battle {DRAGON} normal", *FIGHT, "unithp p0 100 1", "endfight", "bckeep off", FIELD, "fixture", "warp 571 1",
+              r"until map 571;.*field state Player 40", "freefield", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 9", "script sc_e_1003_3",
+              r"until calls \[[^\]]*パーティ編成：ラストバトル 20 check bcev", "wait 60", "shot bc-codes-mpparty-1.png 960", "press start", "wait 40",
+              "shot bc-codes-mpparty-2.png 960", "press action", "wait 40", "shot bc-codes-mpparty-3.png 960", "press action", "wait 60", "fixture",
+              "endscript", "tofield"], fail=r"Exception|\[Error"),
+    ]
+
+
+def combos():
+    flags = ("b c f m n o q r s t w y z quikdraw makeover frenchvanilla allcombos playsitself rushforpower randombosses madworld")
+    texts = ["E0735_00_475_a_01", "E0075_00_060_c_01", "E0075_00_060_c_02", "E0075_00_060_c_03", "N002_C00_201_04_01", "N005_C02_063_01_01",
+             "E0135_00_040_a_01"]
+    return [
+        make("combos", 104, flags), looks("combos", *EVERYONE),
+        case("texts", "always: the poem and the passwords; m, w and z: the hints in Narshe, Figaro and the relics' lesson",
+             [f"bcmsg {t}" for t in texts], [rf"msg {t} = \S" for t in texts]),
+        case("playsitself", "playsitself: nobody gives an order and the battle is fought",
+             ["bckeep off", "partyheal", "autoaim", "battle 46 normal", *FIGHT, "ledger clear", "sleep 15", "ledger 60", "units",
+              "enemyhp 1", r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 0.8 repeat press action"],
+             fail=r"Exception|\[Error"),
+        case("rushforpower", "rushforpower: any damage starts the second half of the fight with Vargas",
+             ["tofield", "bcjoin 1", "warp 343", "until map 343; 30", "freefield", "bckeep on manual", "script sc_e_0055", *FIGHT, "units",
+              "snesai verbose on", "act p0 1 0 e0 turn", r"until calls \[[^\]]*バトル参戦：マッシュ 60 check bcev", "units", "bcev", "bckeep on",
+              r"until calls \[[^\]]*バルガスで離脱 120 check bcev", "bckeep off", "snesai verbose off", "tofield"],
+             [r"calls \[[^\]]*バトル参戦：マッシュ", r"calls \[[^\]]*バルガスで離脱"], fail=r"Exception|\[Error"),
+        case("randombosses", "randombosses: a boss's skills are the seed's",
+             ["snesai verbose on", "bckeep on manual", "battle 446 normal", *FIGHT, "units", "ledger clear", "sleep 25", "ledger 60", "snesai last",
+              "endfight", FIELD, "battle 437 normal", *FIGHT, "units", "ledger clear", "sleep 25", "ledger 60", "snesai last", "endfight",
+              "bckeep off", "snesai verbose off", FIELD], fail=r"Exception|\[Error"),
+        case("recruit-gau", "r: the World of Ruin's Veldt has whoever the seed put there",
+             ["tofield", "bcflag ScenarioFlag2 41 1", "bcjoin 11", "warp 496", "until map 496; 30", "freefield", "bcskipnaming on",
+              "script sc_e_0790", r"until calls \[[^\]]*(メンバー加入：|BC:reserve) 30 check bcev", "bcskipnaming off", "bcev", "fixture", "tofield"],
+             [r"calls \[[^\]]*(メンバー加入：|BC:reserve)"], fail=r"Exception|\[Error"),
+    ]
+
+
+def christmas():
+    flags = "c f g j s z partyparty makeover cloneparty christmas alphalores dancelessons"
+    dances = []
+    for d in range(164, 172):
+        dances += [f"act p0 22 {d} p0 turn", "sleep 5"]
+    return [
+        make("christmas", 105, flags), looks("christmas", *EVERYONE),
+        case("santa", "christmas: Kefka is Santa, in his battle and in the story",
+             ["bckeep on manual", "battle 389 normal", *FIGHT, "units", "shot bc-codes-santa.png 1280", "endfight", "bckeep off", FIELD, "sounds"],
+             [r"e0 [^|]*Santa"], fail=r"Exception|\[Error"),
+        case("dances", "dancelessons: eight dances where most don't belong, none stumbles; their steps in the menu",
+             [*alone(11, 1, 31, 32), "abilitysort 11 22", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60",
+              "shot bc-codes-dances-1.png 1280", "press down", "wait 12", "press down", "wait 12", "press action", "wait 40",
+              "shot bc-codes-dances-2.png 1280", *CLOSE, "bckeep on manual", "battle 46 normal", *FIGHT, "enemyhp 30000", "ledger clear", *dances,
+              "ledger 120", "endfight", "bckeep off", FIELD], fail=r"Exception|\[Error"),
+        case("lores", "alphalores: Strago's Lores in the order of their names",
+             [*alone(8, 11), "storyteach 8 143", "storyteach 8 150", "storyteach 8 151", "storyteach 8 145", "storyteach 8 160", "storyteach 8 155",
+              "abilitysort 8 17", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press down", "wait 12",
+              "press down", "wait 12", "press action", "wait 40", "shot bc-codes-lores.png 1280", "abilitysort", *CLOSE],
+             fail=r"Exception|\[Error"),
+        case("rages", "Gau's Rages in the order of their names, each with its two attacks",
+             [*alone(12, 8), "abilitysort 12 23", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press down",
+              "wait 12", "press down", "wait 12", "press action", "wait 40", "shot bc-codes-rages.png 1280", "abilitysort", *CLOSE],
+             fail=r"Exception|\[Error"),
+    ]
+
+
+def scenes():
+    """The scenes the codes change that no other batch plays."""
+    free = r"until scene field; map [1-9]\d*;(?!.*(title window|; script )).*field state Player {} every 0.8 repeat press action"
+    skills = [*MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40"]
+    ghosts = ["E0012_05_003_a_01", "E0012_06_017_a_01", "E0185_00_356_a_01", "E0185_00_356_a_11"]
+    sale = ["bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 17"]
+    return [
+        make("scenes", 106, "e m o s t w y makeover halloween"),
+        case("ghosts", "halloween: what the Phantom Train's lines say", [f"bcmsg {t}" for t in ghosts], [rf"msg {t} = \S" for t in ghosts]),
+        case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid",
+             ["fixture gil 900000", "warp 111 1", r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", *sale, *sale, *sale,
+              *sale], [r"fixture items: "], fail=r"Exception|\[Error"),
+        case("gau", "o, w and t: Gau stays after his first scene",
+             ["bcjoin 6", "bcjoin 3", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",
+              "script sc_e_0218_2", "until ScenarioFlag1 126 = 1 150 check bcflag ScenarioFlag1 126 every 0.8 repeat press action", free.format(120),
+              "bcskipnaming off", "bcev", "fixture"], [r"ScenarioFlag1 126 = 1"], fail=r"Exception|\[Error"),
+        case("phoenix-cave", "y: the cave is named after the esper that is there, and Locke's scene gives it",
+             ["bcmsg MSG_MAP_NAME_54", "bcflag ScenarioFlag2 41 1", "bcjoin 2", "warp 498 1",
+              r"until scene field; map 498;(?!.*; script ).*field state Player 40", "shot bc-codes-phoenix-cave.png 960", *skills,
+              "shot bc-codes-phoenix-espers-0.png 960", *CLOSE, "warp 499 1", r"until scene field; map 499;(?!.*; script ).*field state Player 40",
+              "freefield", "script sc_e_0828", "sleep 2", free.format(400), "bcev", *skills, "shot bc-codes-phoenix-espers-1.png 960", *CLOSE],
+             [r"msg MSG_MAP_NAME_54 = "], fail=r"Exception|\[Error"),
+        case("lete-river", "katn: two espers from the start, and the raft fights at every turn",
+             ["totitle", "until made in|error: [^t] 600 check bcevgen 9859608359 mode=katn m o t w", "until title window 240", "newgamego", "skipmsg on",
+              "newfield", "warpfree", "freefield", "bcev", *skills, "shot bc-codes-katn-espers.png 960", *CLOSE, "bckeep on", "warp 345 1",
+              r"until scene field; map 345;(?!.*; script ).*field state Player 40", "freefield", "ledger clear", "bcanswer" + " 0" * 12,
+              "script sc_e_0063_3", "sleep 2", free.format(600), "bckeep off", "state", "bcev", "ledger 80"], [r"events \["], fail=r"Exception|\[Error"),
+    ]
+
+
+RUNS = [("1", (suplex, chaos, nine)), ("2", (combos, christmas, scenes))]     # three seeds a launch
+
+
+def batch(only=()):
+    return {"name": "bc-codes", "mod": "bc", "about": "codes no other batch plays, many in a seed (pr/tests/bc_codes_batch.py)",
+            "runs": [{"name": f"bc-codes-{n}", "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 75,
+                      "requests": [q for f in seeds if not only or f.__name__ in only for q in f()]} for n, seeds in RUNS]}
+
+
+if __name__ == "__main__":
+    b = batch(sys.argv[2:])
+    with open(sys.argv[1], "w", encoding="utf-8", newline="\n") as f:
+        json.dump(b, f, ensure_ascii=False, indent=1)
+    print(", ".join(f"{r['name']}: {len(r['requests'])} cases" for r in b["runs"]))
