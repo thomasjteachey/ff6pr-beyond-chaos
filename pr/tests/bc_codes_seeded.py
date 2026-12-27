@@ -54,9 +54,10 @@ def commands(name, folder, only=None, why="each new command, used once"):
     return case(f"{name}-commands", why, steps + ["ledger 200", "units", "endfight", "bckeep off", FIELD], wants)
 
 
-def boss_box(folder, flag, chest_map, name="chaos-box"):
+def boss_box(folder, flag, chest_map, name="chaos-box", walk_on=False):
     """A monster box of the seed: stand below the chest, open it, see who is in it. (Chest 267 is a pick-up in the PR, 203 one of the
-    SNES's empty chests: both a script's, port_chests.box_in_script.)"""
+    SNES's empty chests: both a script's, port_chests.box_in_script.) walk_on: a pick-up's cell is free to walk on, so start one
+    lower: the step up ends in front of it, not on it."""
     info = json.load(open(os.path.join(folder, "bc_seed.json"), encoding="utf-8"))
     party = rows(folder, "monster_party")[str(info["monster_chests"][str(flag)])]
     chest = next(c for c in PC.pr_chests() if c.get("flag") == flag)
@@ -64,7 +65,8 @@ def boss_box(folder, flag, chest_map, name="chaos-box"):
     who = [party[f"monster{i}"] for i in range(1, 10) if party.get(f"monster{i}", "0") != "0"]
     here = rf"until scene field; map {chest_map};(?!.*; script ).*field state Player"
     return case(name, f"bsiab: chest {flag} holds party {party['id']}, whatever its place is worth",
-                [f"warp {chest_map} 1", f"{here} 30", f"fieldcell {x} {y + 1}", "press up 4", "press action", "until scene battle 40 repeat press action",
+                [f"warp {chest_map} 1", f"{here} 30", f"fieldcell {x} {y + (2 if walk_on else 1)}", "press up 4", "wait 20", f"shot bc-codes-{name}-at.png 960",
+                 "press action", "wait 60", "state", "until scene battle 30 every 1 repeat press action",
                  r"until enemies \[monster 60", "until battle phase Play 60", "units", f"shot bc-codes-{name}.png 960", "endfight",
                  f"{here} 90 every 0.8 repeat press action"], [rf"enemies \[monster {who[0]} "])
 
