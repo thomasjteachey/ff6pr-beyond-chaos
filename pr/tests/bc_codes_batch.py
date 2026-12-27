@@ -126,7 +126,8 @@ def chaos():
              ["warp 542 17", r"until scene field; map 542;(?!.*; script ).*field state Player 40", "freefield", *zone, "encounters"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
         case("cursedencounters-scenes", "cursedencounters: the balloons of the burning house, a scene's battle, are one of eight too",
              ["warp 413 1", r"until scene field; map 413;(?!.*; script ).*field state Player 40", "freefield",
-              *["script sc_e_0525", "until scene battle 40", "until battle phase Play 60", "units", "endfight", FIELD] * 6],
+              # (the scene's follow-up script starts a moment after the battle: a fight begun before it is over stands still for minutes)
+              *["script sc_e_0525", "until scene battle 40", "until battle phase Play 60", "units", "endfight", FIELD, "wait 120", FIELD] * 6],
              [r"a scene's battle, parties 159 160 0 0 -> "], fail=r"Exception|\[Error"),
         case("supernatural", "supernatural and naturalmagic: who knows which spells without an esper",
              ["fixture level party 40", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 8", "bcjoin 9", "sleep 3", "bcskills",
