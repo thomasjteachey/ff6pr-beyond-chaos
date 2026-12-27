@@ -15,6 +15,7 @@ SNES content the port never reads.
 Each stand-in names what it replaces and why it keeps the draws. Used by tools/bc_run.py (romfree=True)
 once BC's modules are loaded.
 """
+import contextlib
 
 # The opening's Magitek palette (in the opening's compressed graphics, which aren't shipped) decides how
 # many draws BC's luma recolouring makes, and which colours change together. BC hands it the palette's 32 bytes,
@@ -86,11 +87,45 @@ def patch_remonsterate():
     T.write_patch.__defaults__ = (True, False)      # (noverify, force)
 
 
+def patch_santa():
+    """Christmas (manage_santa): BC writes Santa over Kefka in the long battle texts, at the addresses the ROM's pointer
+    table gives. Table and texts aren't shipped, so all of them landed on each other and BC's own check stopped every
+    Christmas seed (a number that is 24 or 25 December as a Unix time). Those writes are left out (the port words the PR's own lines, tools/bc_events.py); nothing drawn."""
+    import randomizer
+    nowhere = -0x10000
+    original = randomizer.manage_santa
+
+    class Substitution(randomizer.Substitution):
+        def write(self, *a, **kw):
+            if self.location >= 0:
+                super().write(*a, **kw)
+
+    def manage_santa():
+        with replaced(randomizer, Substitution=Substitution, get_long_battle_text_pointer=lambda rom, index: nowhere):
+            original()
+
+    randomizer.manage_santa = manage_santa
+
+
+@contextlib.contextmanager
+def replaced(module, **values):
+    """These names of a module are `values` within it."""
+    before = {k: getattr(module, k) for k in values}
+    try:
+        for k, v in values.items():
+            setattr(module, k, v)
+        yield
+    finally:
+        for k, v in before.items():
+            setattr(module, k, v)
+
+
 def patch():
     patch_validation()
     patch_opening()
     patch_music()
     patch_junction()
+    patch_santa()
     # remonsterate runs in a child process (tools/bc_remon.py child, which bc_run always uses): it applies
     # patch_remonsterate there when this is set (a child inherits the environment)
     import os

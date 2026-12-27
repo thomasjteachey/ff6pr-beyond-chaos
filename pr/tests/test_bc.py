@@ -1063,6 +1063,41 @@ class BcRomFree(unittest.TestCase):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
 
 
+class BcChristmas(unittest.TestCase):
+    """A Christmas seed (its number is 24 or 25 December as a Unix time) without the ROM: BC looks the
+    battle texts up in a table that isn't shipped, wrote them over each other and stopped."""
+
+    def test_the_battle_texts_are_left_out_and_the_names_are_not(self):
+        import types
+        from unittest import mock
+        import bc_romfree
+        rom, written, fake = {}, [], types.ModuleType("randomizer")
+
+        class Substitution:
+            def set_location(self, location):
+                self.location = location
+
+            def write(self, out):
+                written.append(self.location)
+
+        def pointer(rom, index):
+            return 0x100000                              # an empty table: every text at the bank's start
+
+        def manage_santa():
+            sub = fake.Substitution()
+            for location in (0xFCB54, fake.get_long_battle_text_pointer(rom, 0x30) + 4, fake.get_long_battle_text_pointer(rom, 0xCE) + 0x59, 0x479B6):
+                sub.set_location(location)
+                sub.write(rom)
+
+        fake.Substitution, fake.get_long_battle_text_pointer, fake.manage_santa = Substitution, pointer, manage_santa
+        with mock.patch.dict(sys.modules, randomizer=fake):
+            bc_romfree.patch_santa()
+            fake.manage_santa()
+        self.assertEqual(written, [0xFCB54, 0x479B6])
+        self.assertIs(fake.Substitution, Substitution)
+        self.assertIs(fake.get_long_battle_text_pointer, pointer)
+
+
 class BcTitleLogo(unittest.TestCase):
     """The pictures the plugin carries for the title (tools/bc_title_art.py draws them): the sizes and places the kit's
     TitlePicture and TitleDemoLogo expect."""

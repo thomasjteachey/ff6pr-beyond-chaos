@@ -231,12 +231,12 @@ def scenes():
     # an auction is on once ScenarioFlag1 203 is set, one per visit
     sale = ["warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "warp 111 1",
             r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", "bcflag ScenarioFlag1 203 1",
-            "bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 17"]
+            "bcanswer" + " 0" * 12, "script sc_e_0422", "sleep 2", free.format(150), "bcselects", "bcev", "fixture items 287 288"]
     return [
         make("scenes", HALLOWEEN, "e m o s t w y makeover novanilla"), looks("scenes", *EVERYONE),
         case("ghosts", "halloween: lines that say the Phantom Train's", [f"bcmsg {t}" for t in ghosts], 
              [rf"msg {t} = [ .]*{w}" for t, w in ghosts.items()]),
-        case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid",
+        case("auction", "always: four rounds at the auction house, every bid raised; what was sold and paid (287 Cherub Down, 288 Cure Ring)",
              ["fixture gil 900000", *sale, *sale, *sale, *sale], [r"menus: \S", r"fixture items: "], fail=r"Exception|\[Error"),
         case("gau", "o, w and t: Gau stays after his first scene",
              ["fixture leave 31 32", "bcjoin 6", "bcjoin 3", "bcjoin 12", "fixture leave 1 12", "warp 376 1", r"until scene field; map 376;(?!.*; script ).*field state Player 40", "freefield", "bcskipnaming on",

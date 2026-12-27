@@ -2,14 +2,14 @@
 made both ways must give the same seed folder (as tools/wc_parity.py does for WC).
 
   python tools/bc_parity.py [--keep DIR] [--draws] [--live] [--mode MODE] SEED PRESET_OR_- [FLAGS...]
-  python tools/bc_parity.py [--keep DIR] --codes SEED     every option no preset has, a handful to a seed
+  python tools/bc_parity.py [--keep DIR] --codes SEED     every option no preset has, a handful to a seed, and the holidays
 
 PRESET is one of BC's presets ("New Player", "Intermediate Player", ...: tools/bc_trace.py preset_flags) or
 - for none. Runs tools/bc_seed.py with FF6_BC_ROMFREE=0 and =1 and compares every file the plugin applies
 (master tables, messages, files/), bc_seed.json (all but its timestamps) and BC's own log (bc_log.txt, the
 game guide BC writes). --draws first compares BC's random draws stage by stage (tools/bc_trace.py, faster to
 read when something differs). --codes: the data a player's generator has (tools/bc_basedata.py) was traced on the
-presets, so an option outside them can read something it lacks. Both seeds are made from one snapshot of the tools
+presets, so an option outside them (or a holiday, which the seed's number brings) can read something it lacks. Both seeds are made from one snapshot of the tools
 and pr/data (other sessions edit them all day; --live: from the tools as they are). The files of the game the ROM-free
 seed opens must all be in a player's generator too (bc_bundle: VANILLA_DIRS, vanilla_files). Exit 0 when the seeds are
 the same and nothing is missing.
@@ -198,12 +198,17 @@ def code_groups(doc, base="New Player", size=9):
     return out
 
 
+HOLIDAYS = {"Christmas": "1009281600", "Halloween": "1004529600"}     # no option turns them on: the seed's number is the date
+
+
 def codes(seed, tmp):
-    """code_groups' seeds both ways: the number that failed or differ."""
+    """code_groups' seeds and the two holidays' both ways: the number that failed or differ."""
     with open(os.path.join(ROOT, "plugin", "BcPlugin", "bc_flags.json"), encoding="utf-8") as f:
-        groups = code_groups(json.load(f))
+        doc = json.load(f)
+    groups = [(new, flags, seed) for new, flags in code_groups(doc)]
+    groups += [([name], doc["presets"]["New Player"].split(), day) for name, day in HOLIDAYS.items()]
     bad = 0
-    for i, (new, flags) in enumerate(groups):
+    for i, (new, flags, seed) in enumerate(groups):
         a, b = os.path.join(tmp, f"rom{i}"), os.path.join(tmp, f"romfree{i}")
         try:
             with futures.ThreadPoolExecutor(2) as pool:
