@@ -220,6 +220,49 @@ class Bundle(unittest.TestCase):
         self.assertNotIn("someone", got)
 
 
+class BundleOverAnOlderOne(unittest.TestCase):
+    """Players unpack a new zip over the old one, which leaves what the old one had and the new one dropped
+    (0.1.18 over 0.1.17 made no seed, 2026-12-27)."""
+
+    def setUp(self):
+        import bc_seed
+        self.seed = bc_seed
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.tools = os.path.join(self.root, "tools")
+        os.makedirs(self.tools)
+        for name in ("a.py", "b.py"):
+            self.write(name, name)
+        self.bundle({"tools": bc_run.tools_stamp(self.tools), "tool_files": bc_run.tool_files(self.tools)})
+        was = bc_seed.ROOT, bc_seed.HERE
+        self.addCleanup(lambda: (setattr(bc_seed, "ROOT", was[0]), setattr(bc_seed, "HERE", was[1])))
+        bc_seed.ROOT, bc_seed.HERE = self.root, self.tools
+
+    def write(self, name, text):
+        with open(os.path.join(self.tools, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def bundle(self, doc):
+        with open(os.path.join(self.root, "bundle.json"), "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+
+    def test_a_script_the_older_version_left_is_no_fault(self):
+        self.write("left_behind.py", "old")
+        self.seed.check_bundle()
+
+    def test_a_swapped_or_missing_script_still_stops_it(self):
+        self.write("b.py", "newer")
+        self.assertRaises(SystemExit, self.seed.check_bundle)
+        os.remove(os.path.join(self.tools, "b.py"))
+        self.assertRaises(SystemExit, self.seed.check_bundle)
+
+    def test_a_bundle_without_the_list_counts_every_script(self):
+        self.bundle({"tools": bc_run.tools_stamp(self.tools)})
+        self.seed.check_bundle()
+        self.write("left_behind.py", "old")
+        self.assertRaises(SystemExit, self.seed.check_bundle)
+
+
 class BcOriginalNames(unittest.TestCase):
     """bc_guide.original_names: a renamed character's usual name where the menus write the class (Myself086's patch)."""
 
