@@ -59,6 +59,14 @@ namespace BeyondChaos.PR
         static int stamp = -1;
         static readonly Dictionary<int, (string Inner, bool RandomTarget)> extra = new Dictionary<int, (string, bool)>();
 
+        // the skill an ability of the seed's is a copy of (a command that uses it on other targets), or 0
+        static readonly Dictionary<int, int> copies = new Dictionary<int, int>();
+        internal static int CopyOf(int ability)
+        {
+            Extras(0);
+            return copies.TryGetValue(ability, out int skill) ? skill : 0;
+        }
+
         internal static (string Inner, bool RandomTarget) Extras(int id)
         {
             BcBattleData.Refresh();
@@ -66,11 +74,16 @@ namespace BeyondChaos.PR
             {
                 stamp = BcBattleData.Stamp;
                 extra.Clear();
+                copies.Clear();
                 var cmds = BcBattleData.Section("commands", seedJson: true);
                 if (cmds.ValueKind == JsonValueKind.Object)
                     foreach (var p in cmds.EnumerateObject())
                         if (int.TryParse(p.Name, out int cid))
+                        {
                             extra[cid] = (p.Value.Str("inner", p.Value.Str("kind")), p.Value.Str("target") == "random");
+                            int skill = p.Value.Int("skill_ability"), own = p.Value.Int("ability");
+                            if (skill > 0 && own > 0) copies[own] = skill;
+                        }
             }
             return extra.TryGetValue(id, out var e) ? e : ("", false);
         }

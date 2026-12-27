@@ -80,11 +80,13 @@ namespace BeyondChaos.PR
                 Enabled = () => Plugin.BcMode && BcSeeds.Active != null && (InformTest || On("informativemiss")),
             });
             // Suplex misses the monsters the SNES won't let it hit (monster byte $13 bit 2; BC never changes that bit,
-            // so vanilla's list is the seed's), except with suplexwrecks, which clears it on every monster
+            // so vanilla's list is the seed's) and nobody else; with suplexwrecks, which clears it on every monster, nobody
             SnesSuplex.Apply(h, new SnesSuplexMod
             {
                 Name = "Beyond Chaos",
-                Enabled = () => Plugin.BcMode && BcSeeds.Active != null && !HasFlag("suplexwrecks"),
+                Enabled = () => Plugin.BcMode && BcSeeds.Active != null,
+                Copies = id => BcCommands.CopyOf(id) == SnesSuplexRules.SuplexAbility,
+                Everyone = () => HasFlag("suplexwrecks"),
             });
         }
 
