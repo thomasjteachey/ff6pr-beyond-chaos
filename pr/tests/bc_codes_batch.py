@@ -22,6 +22,8 @@ HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misse
 CALM = 46             # party 46: monsters that do little
 FIRE_ROD = 147        # content ids
 CURSED, PALADIN = 213, 214
+LOCKE = ["fixture join 2", "fixture leave 1 31 32"]      # Locke alone: the opening's three sit in Magitek armor (no Items)
+OPENING = ["fixture join 1", "fixture leave 2", "fixture join 31 32"]
 
 
 def case(what, why, steps, wants=(), fail=FAIL):
@@ -31,7 +33,9 @@ def case(what, why, steps, wants=(), fail=FAIL):
 def make(run, seed, flags):
     return case(f"{run}-make", flags, ["totitle", "boot", "sleep 3", "freefield",
                                        f"until seed {seed} made in 600 check bcevgen {seed} {flags}", "bccheck", "bc",
-                                       "bccommands", "encounters cancel on"], [f"seed {seed} made in"])
+                                       # (the people of a new game are the seed's; those who stood there before aren't)
+                                       "totitle", "boot", "sleep 3", "freefield", "bccommands", "encounters cancel on"],
+                [f"seed {seed} made in"])
 
 
 def looks(run, *parties):
@@ -66,13 +70,13 @@ def suplex():
               "wait 30", "press action", "wait 60", "shot bc-codes-suplex-skills-1.png 1280", "press down", "wait 10", "press action", "wait 40",
               "shot bc-codes-suplex-skills-2.png 1280", *CLOSE], [r"bcselftest done: \d+ passed, 0 failed"]),
         case("nobreaks", "nobreaks: a rod can't be used in a battle",
-             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
+             [*LOCKE, f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
               f"battleitem pick {FIRE_ROD}", "wait 20", "shot bc-codes-nobreaks.png 960", "endfight", "bckeep off", FIELD,
-              f"fixture items {FIRE_ROD}"], fail=r"Exception|\[Error"),
+              f"fixture items {FIRE_ROD}", *OPENING], fail=r"Exception|\[Error"),
         case("naturalstats", "naturalstats: a level with an esper worn adds nothing of the esper's",
              ["giveespers all", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40",
-              "press action", "wait 40", "shot bc-codes-naturalstats-esper.png 1280", *CLOSE, "esperlevels"],
+              "press action", "wait 40", "shot bc-codes-naturalstats-esper.png 1280", *CLOSE, "esperlevels", "esperlevels game"],
              [r"esperlevels: 0 of \d+ espers"], fail=r"Exception|\[Error"),
         case("music", "johnnyachaotic: what plays where",
              ["sounds", "warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "sleep 2", "sounds", "warp 19 1",
@@ -100,15 +104,15 @@ def chaos():
     return [
         make("chaos", 102, flags), looks("chaos", *EVERYONE),
         case("unbreakable", "unbreakable: a rod used up in a battle is still there",
-             [f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
+             [*LOCKE, f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
               f"battleitem pick {FIRE_ROD}", "wait 20", "ledger clear", "battleitem target e0", "sleep 8", "ledger 30", "units", "endfight",
-              "bckeep off", FIELD, f"fixture items {FIRE_ROD}"]),
+              "bckeep off", FIELD, f"fixture items {FIRE_ROD}", *OPENING]),
         case("canttouchthis", "canttouchthis: what a hard monster's blows do; Defense and Magic Defense on the status page",
-             ["fixture leave 31 32", "bckeep off", "partyheal", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear",
+             [*LOCKE, "bckeep off", "partyheal", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear",
               "aicast 1 p0", "sleep 12", "ledger 60", "units", "aicast off", "endfight", FIELD, *MENU, "press down", "press down", "press down",
               "wait 10", "press action", "wait 20", "press action", "wait 60", "shot bc-codes-canttouchthis.png 1280", *CLOSE,
-              "fixture join 31 32"], fail=r"Exception|\[Error"),
+              *OPENING], [r"E,36,.*,hit,Hit,[01],hp,"], fail=r"Exception|\[Error"),
         case("cursedencounters", "f and cursedencounters: eight random battles of one place, of the 16 the seed gives it",
              ["warp 542 17", r"until scene field; map 542;(?!.*; script ).*field state Player 40", "freefield", *zone, "encounters"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
         case("cursedencounters-scenes", "cursedencounters: the balloons of the burning house, a scene's battle, are one of eight too",
@@ -132,7 +136,7 @@ def chaos():
 def nine():
     flags = ("b e o w t m s makeover bravenudeworld novanilla endless9 replaceeverything nocombos penultima cursepower:3 mpparty "
              "levelcap cap_type:chaos cap_min:5 cap_max:60")
-    won = ["bckeep on", f"battle {CALM} normal", *FIGHT, *WON, "bckeep off"]
+    won = [f"battle {CALM} normal", *FIGHT, "endfight", FIELD]      # (at once: the shield's own statuses lose a long one)
     return [
         make("nine", 103, flags), looks("nine", *EVERYONE),
         case("levelcap", "cap_type chaos: each character stops at a level of his own",
