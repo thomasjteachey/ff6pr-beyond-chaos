@@ -37,7 +37,7 @@ KEY = "BC_EV_{}_{:02d}"            # the seed's lines (system_en): BC_EV_<flag>_
 
 # the flags this module ports (BC option names), in the order apply() runs them
 # (thescenarionottaken: its own work, bc-13 "Divergent paths"; the rest of `d`, and morefanatical: bc_tower.py)
-FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
+FLAGS = ["thescenarionottaken", "lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
          "worringtriad", "r", "mimetime", "notawaiter", "strangejourney", "alasdraco", "christmas", "halloween"]
 
 # ---------------------------------------------------------------------------------------------------------
@@ -2225,6 +2225,8 @@ HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney,
             "seedinfo": seedinfo}
 import bc_cave_story  # noqa: E402  (the cave modes' start and end: a module of their own)
 bc_cave_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, HANDLERS)
+import bc_divergent_story  # noqa: E402  (Divergent Paths: the story's middle told another way, before any other flag)
+bc_divergent_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, NEW_LAYERS, HANDLERS)
 
 
 def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=print, mode="normal"):

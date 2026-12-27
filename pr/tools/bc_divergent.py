@@ -12,11 +12,13 @@ both ROMs with the porter's readers, so only what differs for the player is left
 """
 import collections
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401
+import battle_text as BT  # noqa: E402
 import snes_maps as SM  # noqa: E402
 
 FLAG = "thescenarionottaken"
@@ -29,6 +31,50 @@ REGIONS = [   # (start, end, what BC's writes there are)
     (0x19A800, 0x1E0000, "room tilemaps"), (0x1E0000, 0x1FBB00, "room tilesets"), (0x1FBB00, 0x1FDA00, "doors"),
     (0x2D8F00, 0x2DC480, "map properties"), (0x2DF480, 0x2DFE00, "doors"), (0x2E0000, 0x2ED434, "world map code"),
     (0x2ED434, 0x300000, "world map")]
+
+
+KEY, CHOICE = "BC_DV_{:04d}_{:02d}", "BC_DV_{:04d}_c{:02d}"      # the scenario's own lines and options: its line, the turn
+NAMES = {"<TERRA>": "(TINA)", "<LOCKE>": "(ROCK)", "<CYAN>": "(KAIEN)", "<SHADOW>": "(SHADOW)", "<EDGAR>": "(EDGAR)",
+         "<SABIN>": "(MASH)", "<CELES>": "(CELES)", "<STRAGO>": "(STRAGUS)", "<RELM>": "(RELM)", "<SETZER>": "(SETZER)",
+         "<MOG>": "(MOG)", "<GAU>": "(GAU)", "<GOGO>": "(GOGO)", "<UMARO>": "(UMARO)"}
+# the SNES's words for what the remaster calls otherwise
+GLOSSARY = {"BANON": "Banon", "KAPPA": "Kappa", "Lete River": "Lethe River", "Barren Falls": "Baren Falls",
+            "Sigfried": "Siegfried", " GP": " gil", "oprhan": "orphan"}
+SPEAKER = re.compile(r"^\s*((?:<[A-Z]+>|[A-Z][A-Za-z'. ]{1,16})(?:, (?:<[A-Z]+>|[A-Z][A-Za-z'. ]{1,16}))*):\s*")
+
+
+def _plain(text):
+    """BC's text without the SNES's breaks and waits, with the remaster's names."""
+    for a, b in [*NAMES.items(), *GLOSSARY.items()]:
+        text = text.replace(a, b)
+    text = re.sub(r"<wait [^>]*>|<[^>]*>|\$[0-9A-F]{2}", " ", text)
+    text = text.replace("’", "'").replace("“", '"').replace("”", '"').replace("…", "...")
+    return re.sub(r"  +", " ", text).strip()
+
+
+def turns(text):
+    """A line of BC's (bc_events.bc_dialogue) as the remaster shows it: ([(who speaks or "", what)], [option]). A new page
+    is a new turn; so is a line that names who speaks."""
+    text, _, rest = text.partition("<choice>")
+    options = []
+    if rest:                                   # the options stand after the question, each behind the mark
+        options = [_plain(o) for o in rest.replace("<page>", "<line>").split("<choice>")]
+    out = []
+    for page in re.split(r"<page>|<line>(?=\s*(?:<[A-Z]+>|[A-Z][A-Za-z'. ]{1,16}):)", text):
+        m = SPEAKER.match(page)
+        said = _plain(page[m.end():] if m else page)
+        if said:
+            who = _plain(m.group(1)) if m else ""
+            out.append((who if who.startswith("(") else who.capitalize(), said))
+        elif m:
+            raise ValueError(f"nobody says anything: {page}")
+    return out, options
+
+
+def fight_line(rom, n):
+    """Line n of a fight's own scene as the remaster shows it: (who speaks or "", what)."""
+    who, what = BT.scene_line(rom, n)
+    return NAMES.get(f"<{who}>", _plain(who)), "<PRESS>\\n".join(map(_plain, what.split("<PRESS>\\n")))
 
 
 def writes(path=None):
