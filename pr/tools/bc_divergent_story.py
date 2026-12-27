@@ -152,7 +152,7 @@ def say(ctx, n, keys, names=()):
         ctx.story[key] = what
         if who or key.startswith("BC_"):
             ctx.speakers[key] = who
-    for name in names:
+    for name in names if new != keys else ():                   # (the same keys: the scene stays as it is, and unopened)
         R.lines(ctx.script(name), keys, new)
     return new
 

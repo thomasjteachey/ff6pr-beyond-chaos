@@ -312,6 +312,12 @@ def main():
             "seed_string": bc_run.seed_string(seed, a.mode, flags), "effective_flags": eff}
     say(f"randomized in {time.time() - t0:.1f} s")
 
+    # remonsterate's pictures stand by the game's own boxes (bc_monsters pivots each to its monster's), whatever BC's
+    # image has where they went
+    import bc_monsters
+    if bc_monsters.log_lines():
+        S.extend(data, monster_boxes=bc_monsters.boxes())
+
     # bc-tower: `d`'s rooms, planned before the port, which gives them BC's battles (tools/bc_tower.py)
     tower = None
     try:

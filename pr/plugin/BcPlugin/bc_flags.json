@@ -933,7 +933,7 @@
   "morefanatical": {
    "label": "Harder Fanatics' Tower",
    "code": "morefanatical",
-   "help": "Later in this port (with the random final dungeon).  Fanatic's Tower is even more confusing than usual.",
+   "help": "Fanatic's Tower is even more confusing than usual.",
    "port": "yes",
    "type": "bool",
    "conflicts": [
@@ -975,8 +975,8 @@
   "thescenarionottaken": {
    "label": "Divergent paths",
    "code": "thescenarionottaken",
-   "help": "Later in this port (Divergent paths).  Changes the way the 3 scenarios are split up, to resemble PowerPanda's 'Divergent Paths' mod.",
-   "port": "no",
+   "help": "Changes the way the 3 scenarios are split up, to resemble PowerPanda's 'Divergent Paths' mod.",
+   "port": "yes",
    "type": "bool",
    "conflicts": [
     "strangejourney",
@@ -1721,7 +1721,7 @@
   },
   {
    "title": "Field",
-   "port": "partly",
+   "port": "yes",
    "rows": [
     {
      "kind": "flag",

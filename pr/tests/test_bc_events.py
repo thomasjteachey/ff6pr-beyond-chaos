@@ -93,7 +93,10 @@ class Seed:
         return self.data[flag]
 
     def script(self, name):
-        return json.load(open(os.path.join(self.out, "files", *B.script_rel(name).split("/")), encoding="utf-8"))
+        """The script as the seed has it: its own file, or the game's where the seed has none (finish() writes no equal ones)."""
+        own = os.path.join(self.out, "files", *B.script_rel(name).split("/"))
+        with open(own if os.path.exists(own) else os.path.join(P.VANILLA, *B.script_rel(name).split("/")), encoding="utf-8") as f:
+            return json.load(f)
 
     def file(self, rel):
         return json.load(open(os.path.join(self.out, "files", *rel.split("/")), encoding="utf-8"))

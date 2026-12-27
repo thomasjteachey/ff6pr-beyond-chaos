@@ -169,8 +169,12 @@ class Compact(unittest.TestCase):
                  "32": [pair(500, how="exits", cross=True, coverage=0.91234)]}
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(M, "map_pairs", return_value=pairs), \
+                    mock.patch.object(M, "door_graph", return_value={"b": {"a", "c"}, "a": {"b"}}), \
                     mock.patch.object(M, "resident_source", return_value=None):
                 path = M.bundle_data(d)
+            with mock.patch.object(M, "HERE", d), mock.patch.object(M.MUSIC, "map_overrides") as rules:
+                M.map_overrides(b"", b"")
+            self.assertEqual(rules.call_args.args[-1], {"a": {"b"}, "b": {"a", "c"}})     # the rooms' doors, as shipped
             got = json.load(open(path, encoding="utf-8"))
             self.assertEqual(got["16"], [[500, 0, "tiles", 0.8], [501, 0, "manual", 0.5]])   # one per PR map: its best
             self.assertEqual(got["32"], [[500, 1, "exits", 0.912]])

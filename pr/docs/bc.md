@@ -22,11 +22,25 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | the ancient cave's way, fights and end played in game |
-| bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 0% | 0.00 | all of it |
-| **Total** (weighted: points / 130 weights) | **130** | | **111.1 = 85.5%** (2026-12-26, measured from the audit's rows) | |
+| bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 80% | 6.40 | in game: batch `bc-divergent` |
+| **Total** (weighted: points / 130 weights) | **130** | | **117.5 = 90.4%** (2026-12-27, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
+- 2026-12-27: **Divergent Paths** (`thescenarionottaken`, in the Chaotic preset; workstream `divergent`). After the raft
+  Sabin and Edgar go to the Imperial camp, Doma and the Phantom Train; Terra and Banon go over the falls to the Veldt, find
+  Gau and take the Serpent Trench; Locke leaves South Figaro with Celes, and with Shadow if they like.
+  - `tools/bc_divergent.py` reads what BC's 549 writes change (`sort`) and BC's words from its output;
+    `bc_divergent_story.py` gives the game's own scenes BC's people, and stages the few it has none for;
+    `bc_divergent_world.py` redraws the world map's coast (`data/bc_divergent_world.json`: numbers of the remaster's tiles).
+  - The kit's part: `scene_recast.py` (a scene with other people), `story_walk.py` (a stretch of story played offline on the
+    seed's files), `battle_text.py`, `snes_world.py`.
+  - `tests/test_bc_divergent.py` walks all three ways from the raft to the meeting in Narshe, with every other story flag on
+    and off. `tests/bc_divergent_batch.py OUT.json` writes the game batch from the same walk. Not played yet.
+  - Found on the way and fixed: `notawaiter`'s cut scenes left everybody where the scene began (`pr_scene_cut`). With
+    `remonsterate` the porter measured the new pictures where BC's image doesn't have them, and in the fights BC makes about
+    60 monsters stood wrong, some by more than 50 pixels (`bc_seed` gives it the boxes). The player's generator lacked three
+    of the 616 doors by which a room keeps its area's song (`bc_music.DOORS_FILE`).
 - 2026-12-26: **the cave modes** `ancientcave`, `speedcave` and `racecave` (workstream `caves`), chosen on the seed screen.
   - One dungeon from the Falcon's deck to Kefka, as BC builds it: `tools/bc_caves.py` copies the game's rooms and joins them
     by BC's doors, `bc_cave_people.py` makes the rest stops (inn, save, shops, arena, espers, friends, the fight against the

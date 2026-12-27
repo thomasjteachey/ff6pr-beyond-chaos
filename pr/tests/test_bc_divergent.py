@@ -85,8 +85,9 @@ class Scenario(unittest.TestCase):
             st.set(F1, n, 1)
         return w.scene(st, "sc_e_0065_1", "Map_30390")[0]
 
-    def go(self, w, at, who):
-        """One way, from its first scene to its last. -> (where that leaves everyone, the scenes on it)"""
+    def go(self, w, at, who, without=()):
+        """One way, from its first scene to its last, `without` those of its scenes that a flag drops. -> (where that leaves
+        everyone, the scenes on it)"""
         first, goals, through, closed = WAYS[who]
         w.closed = set(closed)
         at, _, played = w.scene(at, first)
@@ -94,7 +95,7 @@ class Scenario(unittest.TestCase):
         for goal in goals:
             way, at = w.play(at, goal, limit=900)
             scenes += [s for _, s in way]
-        self.assertEqual([s for s in through if s not in scenes], [], f"{who}'s way doesn't go through these")
+        self.assertEqual([s for s in through if s not in scenes and s not in without], [], f"{who}'s way doesn't go through these")
         return at, scenes
 
     def test_every_way_leads_to_the_meeting_in_narshe(self):
@@ -110,11 +111,12 @@ class Scenario(unittest.TestCase):
                 self.assertLessEqual({TERRA, LOCKE, CYAN, EDGAR, SABIN, CELES, GAU}, at.state.roster)
                 self.assertFalse({SHADOW, BANON} & at.state.roster)
 
-    def test_the_short_version_can_be_played_too(self):
-        w = self.walk("notawaiter")
+    def test_every_other_story_flag_leaves_the_ways_open(self):
+        """The short version (notawaiter), the shuffled forest (j) and the rest. With o, w or t Gau joins at once."""
+        w = self.walk("shadowstays h d j k airship r mimetime notawaiter alasdraco christmas halloween o w t")
         at = self.hub(w)
         for who in ("Sabin", "Locke", "Terra"):
-            at, _ = self.go(w, at, who)
+            at, _ = self.go(w, at, who, without=("sc_e_0239_b",))
         self.assertEqual(at.room, "Map_20030")
 
     def test_shadow_goes_with_them_as_far_as_the_guards(self):

@@ -222,6 +222,8 @@ class Ctx:
         written = []
         for name, (rel, sc) in sorted(self.scripts.items()):
             dest = os.path.join(self.out, "files", *rel.split("/"))
+            if name not in NEW_SCRIPTS and not os.path.exists(dest) and sc == S.load_path(os.path.join(P.VANILLA, rel)):
+                continue                                    # (only looked at: the game's own does)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "w", encoding="utf-8") as f:
                 f.write(json.dumps(sc, ensure_ascii=False, separators=(",", ":")))

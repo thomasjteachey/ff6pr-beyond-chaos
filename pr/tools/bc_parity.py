@@ -31,7 +31,8 @@ import kitpath  # noqa: E402,F401
 VOLATILE = ("created", "seconds")
 MODE = "normal"
 # bc_seed.py with a list of the game's files it opens: python -c WATCH LIST_FILE bc_seed.py ARGS... Not those read for
-# what the bundle ships worked out (bc_bundle: port_chests.SIZES_FILE, idmap.PARTY_FILE)
+# what the bundle ships worked out (bc_bundle: port_chests.SIZES_FILE, idmap.PARTY_FILE; bc_music.DOORS_FILE), nor
+# miab_scripts' look through the chests' scripts: vanilla_files has those with a battle, and the others say nothing
 WATCH = """
 import os, runpy, sys
 to, script = sys.argv[1:3]
@@ -39,9 +40,11 @@ sys.argv = sys.argv[2:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
 import kitpath, prdata
 root, seen = os.path.normcase(os.path.abspath(prdata.VANILLA)) + os.sep, set()
+worked_out = {("port_chests.py", "pr_size"), ("port_chests.py", "miab_scripts"), ("idmap.py", "_formation_parties"),
+              ("snes_music.py", "door_graph")}
 def shipped(frame):
     while frame:
-        if (os.path.basename(frame.f_code.co_filename), frame.f_code.co_name) in {("port_chests.py", "pr_size"), ("idmap.py", "_formation_parties")}:
+        if (os.path.basename(frame.f_code.co_filename), frame.f_code.co_name) in worked_out:
             return True
         frame = frame.f_back
 def hook(event, args):
