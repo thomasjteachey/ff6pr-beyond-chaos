@@ -207,6 +207,10 @@ def christmas():
              [*alone(11, 1, 2, 31, 32), "storyteach 11 164", "storyteach 11 169", "abilitysort 11 22", *MENU, "press down", "wait 10", "press action",
               "wait 30", "press action", "wait 60", "shot bc-codes-dances-1.png 1280", "press right", "wait 30", "shot bc-codes-dances-2.png 1280", *CLOSE,
               "bckeep on manual", *dances, "bckeep off", FIELD], fail=r"Exception|\[Error"),
+        case("tool-attacks", "Bio Blaster and Flash away from Edgar's tools (bc_seed.TOOL_ATTACKS): their look, their damage and status",
+             ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "units", "ledger clear"]
+             + [s for a in (6125, 6126) for s in (f"act p0 7 {a} e0 turn", "sleep 1.2", f"shot bc-codes-tool-{a}.png 1280", "sleep 5", "ledger 20", "units")]
+             + ["endfight", "bckeep off", FIELD], [r",7,6125,13,6,20,[^\\]{0,80}hit,Hit,[1-9]\d*,hp,", r",7,6126,13,0,42,[^\\]{0,80}(Hit|Miss),"], fail=r"Exception|\[Error"),
         case("lores", "alphalores: Strago's Lores in the order of their names",
              [*alone(8, 11), "storyteach 8 143", "storyteach 8 150", "storyteach 8 151", "storyteach 8 145", "storyteach 8 160", "storyteach 8 155",
               "abilitysort 8 17", *MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press down", "wait 12",
