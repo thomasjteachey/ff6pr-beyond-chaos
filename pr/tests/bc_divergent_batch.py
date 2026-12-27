@@ -27,6 +27,8 @@ WON = " every 0.8 repeat press action"              # `there` after a fight: thr
 FALL = ["until scene battle 240", "until battle phase Play 60", "endfight", "sleep 8", "endfight"]
 KEYS = ("up", "right", "down", "left")
 RAFT, HUB, CAFE, OFFER, VELDT = "Map_30390", "Map_40012", "Map_20071_4", "Map_20071_14", "sc_e_0239"
+GAU, NAMED, DRIED_MEAT = 12, "sc_e_0218_2", 24      # the scene that names Gau; the meat's content id
+ITEM = 3                                            # the battle command
 PLAYABLE = range(1, 15)                             # who `story join` can bring in
 RAFT_SEEN = 102                                     # ScenarioFlag1: Ultros has been met on the river
 # the new coast, where the ways' three sides of the world meet: (what, a cell of the World of Balance)
@@ -81,7 +83,7 @@ class Way:
         return end, [s for _, s in played], self.w.fights
 
     def steps(self, who, at):
-        """[(At, facing, script, answers, end, fights)]: the way's scenes worth a look; and the At it ends on."""
+        """[(At, facing, script, answers, end, fights, whether Gau is named)]: the way's scenes worth a look; and the At it ends on."""
         first, goals, _, closed = T.WAYS[who]
         self.w.closed = set(closed)
         told = set(V.scripts()) | set(V.OWN_IDS)
@@ -98,7 +100,7 @@ class Way:
             _, played, fights = self.scene(spot, script, answers)
             if told & set(played) or end.state.party != spot.state.party:
                 seen.add((spot.room, script, end.room, end.cell))
-                out.append((spot, facing, script, answers, end, fights))
+                out.append((spot, facing, script, answers, end, fights, NAMED in played))
         return out, at
 
 
@@ -124,17 +126,20 @@ def requests(way, who, hub, start, run):
             [f"{way.stands(hub)}; party {way.ids(hub.state.party)}"])
     owned = sorted({c for c in start.state.roster if c in PLAYABLE} - {1, 2, 3, 5, 6})
     steps, end = way.steps(who, start)
-    for n, (spot, facing, script, answers, then, fights) in enumerate(steps):
+    for n, (spot, facing, script, answers, then, fights, named) in enumerate(steps):
         there_id, here_id = way.map_id[then.room], way.map_id[spot.room]
         x, y = way.cell(spot)
         do = [f"story join {' '.join(map(str, owned))}"] if owned and not n else []
         told = way.told(hub.state, spot)
         do += [f"story flags {told}"] if told else []
-        if script == VELDT:                             # the wild boy shows up after a fight there, by chance
-            do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), "encounters cancel off"]
+        # the naming screen, which the tests skip, is what makes Gau known to the game: he comes and goes first
+        do += [f"story join {GAU}", f"story leave {GAU}"] if named else []
+        if script == VELDT:                             # the wild boy shows up after a fight there, by chance, and is fed
+            do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), f"fixture give {DRIED_MEAT} 9", "veldtopen", "encounters cancel off"]
             for _ in range(4):
-                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "endfight",
-                       there(here_id, 240) + WON]
+                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "endfight", "sleep 3",
+                       r"until battle phase WinResult|enemies \[[^\]]*monster \d+ [1-9]|scene field 60",
+                       f"act p0 {ITEM} item:{DRIED_MEAT} e0 while-active", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
             do += ["encounters cancel on", "bcev", "eventstate ScenarioFlag1:126"]
             request(f"{n:02d}-gau", "fights on the Veldt until Gau comes: Banon and Terra meet him", do, [rf"party {way.ids([12])}"])
             continue
