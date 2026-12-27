@@ -89,7 +89,7 @@ def main():
     ap.add_argument("--game", default=r"D:\SteamLibrary\steamapps\common\FINAL FANTASY VI PR")
     ap.add_argument("--work", help="an empty folder to use and keep (default: a temporary one)")
     ap.add_argument("--seed", default="1234567890")
-    ap.add_argument("--preset", default="Chaotic")
+    ap.add_argument("--preset", default="Chaotic Player")
     ap.add_argument("--start-only", action="store_true", help="only start the generator: no seed, no game needed")
     a = ap.parse_args()
     work = a.work or tempfile.mkdtemp(prefix="bc_over_")
