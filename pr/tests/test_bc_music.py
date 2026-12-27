@@ -49,7 +49,7 @@ class SharedMaps(unittest.TestCase):
     def overrides(self, pairs, changes):
         van, bc = roms(changes)
         log = []
-        with mock.patch.object(M, "map_pairs", return_value=pairs):
+        with mock.patch.object(M.MUSIC, "map_pairs", return_value=pairs):     # the kit's rules (tools/snes_music.py)
             return M.map_overrides(van, bc, log.append), log
 
     def test_surer_pair_wins_whatever_the_order(self):
@@ -157,7 +157,7 @@ class Lookalikes(unittest.TestCase):
         looks = {(m, p) for m, p, look in rows if look} - real      # a pair that is only ever a lookalike
         if not looks:
             self.skipTest("this table marks no lookalikes")
-        with mock.patch.object(M, "HERE", os.path.join(M.ROOT, "no-compact-copy")):
+        with mock.patch.object(M.MUSIC, "HERE", os.path.join(M.ROOT, "no-compact-copy")):
             got = {(int(k), e["pr_id"]) for k, v in M.map_pairs().items() for e in v}
         self.assertEqual(got & looks, set(), "a lookalike pair reached map_pairs")
         self.assertTrue(got)
@@ -174,7 +174,7 @@ class Compact(unittest.TestCase):
             got = json.load(open(path, encoding="utf-8"))
             self.assertEqual(got["16"], [[500, 0, "tiles", 0.8], [501, 0, "manual", 0.5]])   # one per PR map: its best
             self.assertEqual(got["32"], [[500, 1, "exits", 0.912]])
-            with mock.patch.object(M, "HERE", d):
+            with mock.patch.object(M.MUSIC, "HERE", d):
                 back = M.map_pairs()
         self.assertEqual(back["16"][1], {"pr_id": 501, "cross": False, "how": "manual", "coverage": 0.5})
         self.assertTrue(back["32"][0]["cross"])
@@ -183,7 +183,7 @@ class Compact(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, M.MAP_PAIRS_FILE), "w") as f:
                 json.dump({"16": [500, 501], "32": [[502, 0, 1, 0.5]]}, f)
-            with mock.patch.object(M, "HERE", d):
+            with mock.patch.object(M.MUSIC, "HERE", d):
                 got = M.map_pairs()
         self.assertEqual(got["16"], [{"pr_id": 500}, {"pr_id": 501}])
         self.assertEqual(got["32"][0]["how"], "manual")

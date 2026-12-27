@@ -190,7 +190,49 @@ def triggers(data):
                   if idmap.spell(sid) and (data[SPELLS + sid * 14] & 0x02) and not (data[SPELLS + sid * 14] & 0xC0)]
     return {"spells": {k: idmap.spell(v) for k, v in TRIGGER_SPELLS.items() if idmap.spell(v)},
             "items": {k: idmap.item_content(v) for k, v in TRIGGER_ITEMS.items()},
-            "dance_ally_steps": ally_steps, "salve_items": salve_items(data)}
+            "dance_ally_steps": ally_steps, "salve_items": salve_items(data), "death_spells": death_spells(data),
+            "cure_items": cure_items(data), "hp_growth": list(data[HP_GROWTH:HP_GROWTH + 98]),
+            "caller_order": caller_order(data)}
+
+
+CALLER_ORDER = 0x6218A0  # patch_junction_caller.txt, in the banks BC adds: the espers in the order Caller's Left/Right goes through, $FF ends
+
+
+def caller_order(data):
+    """Caller: the espers' content ids in the order Right goes through them in the battle Magic menu; after the last
+    comes "none". Empty when the ROM has no table there (a seed without the junction patches)."""
+    import idmap
+    row = data[CALLER_ORDER:CALLER_ORDER + 28]
+    if len(row) < 28 or row[27] != 0xFF or sorted(row[:27]) != list(range(27)):
+        return []
+    return [idmap.esper_content(e) for e in row[:27]]
+
+
+HP_GROWTH = 0x26F4A0   # E6/F4A0: max HP gained at each level up, from level 1 to 2 on (Atma Force's expected HP)
+
+
+def death_spells(data):
+    """Death's Door: the spells that miss a death-protected target ($11A2 bit 1: Doom, X-Zone, Demi, Quartr, Break,
+    Odin...), as PR abilities."""
+    import idmap
+    ids = {idmap.spell(s) for s in range(256) if data[SPELLS + s * 14 + 2] & 0x02}
+    return sorted(i for i in ids if i)
+
+
+def cure_items(data):
+    """What Auto-Down / Auto-Revivify / Auto-Remedy choose from: {content id: [BC status index]} for the consumables
+    usable in battle that touch a status of bytes 1-2 (BC: type & $2F == $26, item data +$15)."""
+    import idmap
+    out = {}
+    for i in range(0xE8, 0xFF):
+        d = data[ITEM_DATA + i * 30:ITEM_DATA + i * 30 + 30]
+        if len(d) < 30 or d[0] & 0x2F != 0x26:
+            continue
+        bits = d[0x15] | d[0x16] << 8
+        cid = idmap.item_content(i)
+        if bits and cid:
+            out[str(cid)] = [b for b in range(16) if bits & (1 << b)]
+    return out
 
 
 ITEM_DATA = 0x185000   # D8/5000: 30 bytes an item; byte 0 & 7 = 6 an "Item", byte 0x0E its targeting
@@ -208,6 +250,8 @@ def salve_items(data):
             if cid:
                 out.append(cid)
     return out
+
+
 ELEMENT_ATTR = [1, 2, 3, 6, 8, 7, 4, 5]   # SNES element bit -> PR attribute id (tools/port_resist.py ELEM_ATTR)
 
 
@@ -226,7 +270,7 @@ def protect_ids(statuses):
 def esper_info(data):
     """What Esper Attack / Esper Defense read from each esper's summon in BC's ROM, by the esper's content id:
     elements (PR attribute ids), statuses it sets (BC status indexes), foe (aimed at enemies by default),
-    lift (it removes statuses), summon (the PR's summon ability)."""
+    lift (it removes statuses), heals, drains (its spell does), summon (the PR's summon ability)."""
     import idmap
     out = {}
     for e in range(27):
@@ -245,6 +289,7 @@ def esper_info(data):
                          "protect": protect_ids(statuses),
                          "statuses": [i for i in range(32) if status_bits & (1 << i)],
                          "foe": bool(s[0] & 0x40), "lift": bool(s[4] & 0x04),
+                         "heals": bool(s[4] & 0x01), "drains": bool(s[4] & 0x02),
                          "summon": idmap._ESPERS[e], "esper": e}
     return out
 
@@ -365,8 +410,13 @@ def describe(out, part, man=None, log=print):
 
 def junction_text(keys, nm, was):
     """The description with its junction effects: "<was> Junction: Fire Boost (...)." trimmed to MAX_TEXT
-    (the explanation first, then the old description go when there's no room; the names always stay)."""
-    names_only = "Junction: " + ", ".join(nm.get(k, k) for k in keys) + "."
+    (the explanation first, then the old description go when there's no room; the names stay, as many as fit and
+    then "…", as BC's own two lines end)."""
+    words = [nm.get(k, k) for k in keys]
+    names_only = "Junction: " + ", ".join(words) + "."
+    while len(names_only) > MAX_TEXT and len(words) > 1:
+        words.pop()
+        names_only = "Junction: " + ", ".join(words) + "…"
     one = BLURBS.get(keys[0]) if len(keys) == 1 else None
     for text in ([f"{was} Junction: {nm.get(keys[0], keys[0])} ({one})."] if one and was else []) + \
                 ([f"Junction: {nm.get(keys[0], keys[0])}: {one}."] if one else []) + \
@@ -390,7 +440,7 @@ BLURBS = {
     "lucid_dead": "keeps control of its commands as a Zombie",
     "blood_mage": "MP is HP / 8; spells cost 8 HP per MP, and its MP-cost heals don't heal itself",
     "gold_mage": "MP is gil / 32; spells cost 32 gil per MP",
-    "reflect_boost": "reflected spells hit harder (x1.25 for each extra holder involved)",
+    "reflect_boost": "reflected spells keep their full force (others lose half); x1.25 for each extra holder",
     "null_reflect": "its spells are never reflected",
     "poach": "monsters it kills with Attack drop an item at once",
     "imp_harvest": "Imp monsters it kills with Attack drop their rare item",
@@ -414,7 +464,7 @@ BLURBS = {
     "critical_runic": "takes up Runic the first time it falls to Near Death",
     "critical_defend": "defends the first time it falls to Near Death",
     "critical_dance": "dances the first time it falls to Near Death",
-    "leech": "heals as much as enemies lose to Poison and Sap",
+    "leech": "gains the HP enemies lose to Poison and Sap; enemies lose HP while it stands",
     "sneeze_guard": "can't be removed from battle by enemies (Snort, Sneeze)",
     "critical_gprain": "throws gil the first time it falls to Near Death",
     "critical_esper": "summons its esper the first time it falls to Near Death",
@@ -433,11 +483,11 @@ BLURBS = {
     "deaths_door": "its instant-death spells that miss deal its missing HP instead",
     "commander": "keeps allies in control of their commands while Confused or Berserk",
     "necromancer": "keeps Zombie allies in control of their commands",
-    "potent_venom": "its Poison attacks poison even the immune, half the time",
+    "potent_venom": "its Poison attacks poison the immune too, half the time",
     "innate_runic": "always soaks up spells as Runic does",
     "null_freeze": "can't be hit while Frozen",
     "precision": "its attacks on everyone spare its own side",
-    "faith": "spells between it and others ignore magic evasion",
+    "faith": "spells it casts or takes never miss",
     "boost_esper": "its summons x1.5",
     "boost_phys": "its physical attacks x1.5",
     "phys_font": "everyone's physical attacks x1.25",
@@ -448,7 +498,7 @@ BLURBS = {
     "repel_nuke": "non-elemental spells bounce off it as if it had Reflect",
     "freebie": "a quarter of the items it uses aren't used up",
     "chemist": "its items work twice as well",
-    "nihopalaoa": "its healing items hurt instead",
+    "nihopalaoa": "its items hurt instead of healing and give the ailments they cure",
     "heal_font": "everyone's healing x1.25",
     "heal_sink": "everyone's healing x0.75",
     "ravenous": "drains 25% more, past its own max",
@@ -475,7 +525,7 @@ BLURBS = {
     "esper_counter": "answers attacks with one of its esper's spells",
     "damage_split": "a quarter of each hit on it goes back to the attacker",
     "distribute": "healing past its max goes to its allies",
-    "highwind": "jumps with no wait and lands when it chooses",
+    "highwind": "jumps with no wait",
     "time_font": "status timers run faster for everyone",
     "time_sink": "status timers run slower for everyone",
     "resonate": "trades the statuses it and its foe don't share",
@@ -490,11 +540,11 @@ BLURBS = {
     "art_license": "its sketches always work and pierce every element",
     "vip": "if it falls, the battle is lost",
     "final_fenix": "starts with Reraise; when it rises, Phoenix revives its allies",
-    "caller": "can summon again and again and change espers in battle",
+    "caller": "can summon again and again; Left/Right on the Magic menu's esper changes it in battle",
     "esper_attack": "its attacks take on its esper's elements, never absorbed or blocked",
     "barehanded": "fights barehanded with 5 x its level in attack",
     "decisive": "its attacks can't be countered",
-    "maintenance": "monsters can't steal gil from it",
+    "maintenance": "monsters can't steal gil from it, and its weapon never breaks",
     "true_paladin": "takes attacks aimed at others",
     "popular": "allies (and sometimes enemies) take attacks aimed at it",
     "gaia_boost": "attacks of the battlefield's element x1.5",

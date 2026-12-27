@@ -9,6 +9,7 @@ pr/build/
 pr/cache/
 pr/mods/
 pr/plugin/PrKit/Games.props
+pr/data/bc_base.bin
 rom/
 build/
 *.sfc

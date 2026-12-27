@@ -19,14 +19,14 @@ namespace BeyondChaos.PR
         const int Fire = 40, Cure = 32, AttackCmd = 1, MagicCmd = 7;
 
         static List<Calc> Calcs(float since) => BcJunctionDamage.Recent.Where(c => c.Time >= since).ToList();
-        static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
-        static string Tags(Calc c) => string.Join(" ", c.Fired);
+        internal static bool Fired(Calc c, string key) => c.Fired.Any(f => f.StartsWith(key));
+        internal static string Tags(Calc c) => string.Join(" ", c.Fired);
 
         // the same fighter (the game hands out a new wrapper per lookup: compare the native objects)
-        static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
+        internal static bool Same(BattleUnitData a, BattleUnitData b) => a != null && b != null && a.Pointer == b.Pointer;
 
         // the check's own spell (BcJunctionActs.QueueTest, as Act): its caster's MP topped up first (a monster's too)
-        static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
+        internal static void Cast(BattleUnitData who, BattleUnitData at, int ability, int cmd = MagicCmd)
         {
             if (who == null || at == null) return;
             if (Mp(who) < 999) SetMp(who, 999);
@@ -36,20 +36,23 @@ namespace BeyondChaos.PR
         // The check's own strike or spell at `at` can miss (bc-17 on 0.1.0: auto_down's killing attack twice,
         // auto_potion and return_magic once): true when the last of its `tries` test acts on `at` is a recorded miss,
         // so the check acts again (Immortal's rule: only after a miss, never extra acts queued blind).
-        static bool MissedLast(float since, BattleUnitData at, int tries)
+        internal static bool MissedLast(float since, BattleUnitData at, int tries)
         {
             var on = Since(since).Where(l => l.Act.Test).Select(l => On(l, at)).Where(x => x != null && x.Targeted).ToList();
             return on.Count >= tries && on.Count > 0 && on.Last().Missed;
         }
 
-        static void Ready()
+        static int steals, stealRounds;
+        static BattleUnitData robbed;
+
+        internal static void Ready()
         {
             BcSelfTests.Sturdy();
             foreach (var p in BcJunction.Party()) { SetHp(p, 9999); SetMp(p, 999); }
         }
 
         // a test with acts queued at its start and a check once `n` of the logged calcs (by `who` at `at`) are in
-        static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
+        internal static void Calcs(string name, int n, Action<float> start, Func<List<Calc>, float, string> check,
                           Func<Calc, bool> which = null)
         {
             Add(name, began => { Ready(); start(began); }, began =>
@@ -64,6 +67,7 @@ namespace BeyondChaos.PR
             Register3();
             Register4();
             Register5();
+            BcJunctionTests3.Register();
             // element Boost, Font and Sink on one Fire: x1.5 x1.25 x0.75
             Calcs("elements", 1, b =>
             {
@@ -145,7 +149,7 @@ namespace BeyondChaos.PR
                     ? $"ok: {converted} recovery results hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter} ({hits})"
                     : $"FAILED: {converted} results, HP {t?.HpBefore} -> {t?.HpAfter}, MP {t?.MpBefore} -> {t?.MpAfter} ({hits})";
             });
-            // The same ability's normal full-restore mode bypasses the formula hooks.
+            // The same ability as the game has it: a full restore, by the fixed amount's own calculation.
             Add("reverse_full", b =>
             {
                 Ready();
@@ -158,8 +162,8 @@ namespace BeyondChaos.PR
                 var l = Mine(b, P(0), 765).FirstOrDefault();
                 if (l == null) return null;
                 var t = On(l, P(1));
-                return t != null && l.Act.Calcs.Count == 0 && t.HpAfter < t.HpBefore && t.MpAfter < t.MpBefore
-                    ? $"ok: full recovery hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter}"
+                return t != null && t.HpAfter < t.HpBefore && t.MpAfter < t.MpBefore
+                    ? $"ok: full recovery hurt: HP {t.HpBefore} -> {t.HpAfter}, MP {t.MpBefore} -> {t.MpAfter} ({l.Act.Calcs.Count} calcs)"
                     : $"FAILED: full recovery ({l.Act.Calcs.Count} calcs), HP {t?.HpBefore} -> {t?.HpAfter}, MP {t?.MpBefore} -> {t?.MpAfter}";
             });
             // Astral: a strike hits MP, not HP
@@ -265,6 +269,30 @@ namespace BeyondChaos.PR
                 int dealt = l.Units.Where(x => x.Targeted).Sum(x => x.Damage);
                 return Hp(P(0)) > 1000 ? $"ok: dealt {dealt}, HP 1000 -> {Hp(P(0))}" : $"FAILED: dealt {dealt}, HP {Hp(P(0))}";
             });
+            // Add Steal: one item from a monster, then no more, and the game's own Steal finds it taken too
+            Add("add_steal", b =>
+            {
+                Ready();
+                BcJunction.Grant(P(0), "add_steal");
+                steals = BcJunctionProcs.Steals;
+                robbed = LivingEnemy();
+                stealRounds = 1;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+            }, b =>
+            {
+                var e = robbed.TryCast<BattleEnemyData>();
+                var m = e?.MonsterMaster;
+                if (m == null) return "FAILED: no monster data";
+                if (m.StealContentId1 <= 0 && m.StealContentId2 <= 0) return $"ok: skipped (monster {m.Id} has nothing to steal)";
+                int strikes = Mine(b, P(0), AttackAbility()).Count, got = BcJunctionProcs.Steals - steals;
+                if (got > 1) return $"FAILED: {got} items from one monster";
+                if (strikes < 12 * stealRounds) return null;
+                if (got == 1) return StealRecord.Taken(e, m) ? $"ok: one item in {strikes} strikes, the game's record says taken" : "FAILED: the game's record says not taken";
+                if (stealRounds == 3) return $"FAILED: nothing stolen in {strikes} strikes";
+                stealRounds++;
+                for (int i = 0; i < 12; i++) Act(P(0), robbed, AttackAbility(), AttackCmd);
+                return null;
+            }, 150);
             // Gilgam Heart: gil for the HP lost
             Add("gilgam_heart", b => { Ready(); BcJunction.Grant(P(0), "gilgam_heart"); Act(LivingEnemy(), P(0), AttackAbility(), AttackCmd); gil = Gil(); }, b =>
             {
@@ -305,7 +333,7 @@ namespace BeyondChaos.PR
         static int gil, maxWas, kept, count0;
         static (int Offers, int Rolls, int Ready, int Effect) counter0;
 
-        static void Stock(string item, int n = 2)
+        internal static void Stock(string item, int n = 2)
         {
             int c = BcJunctionTriggers.Item(item);
             if (c > 0) new Last.Management.OwnedItemClient().AddOwnedItem(c, n);
@@ -325,7 +353,8 @@ namespace BeyondChaos.PR
             });
             // Flinch: the attacker's strikes cut a monster's gauge to a quarter (50% each).
             // Six rolls can all miss the proc (1/64); sixteen make that unlikely.
-            Add("flinch", b => { Ready(); count0 = BcJunctionTriggers.Flinches; BcJunction.Grant(P(0), "flinch"); for (int i = 0; i < 16; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
+            // Their gauges are held at half: an empty one has nothing to cut.
+            Add("flinch", b => { Ready(); BcSelfTests.FoesHeldAt = 50f; count0 = BcJunctionTriggers.Flinches; BcJunction.Grant(P(0), "flinch"); for (int i = 0; i < 16; i++) Act(P(0), LivingEnemy(), AttackAbility(), AttackCmd); }, b =>
             {
                 if (Mine(b, P(0), AttackAbility()).Count < 16) return null;
                 int n = BcJunctionTriggers.Flinches - count0;
@@ -393,7 +422,7 @@ namespace BeyondChaos.PR
                 if (l == null) return null;
                 var t = On(l, P(1));
                 int hp = Hp(P(1)), max = MaxHp(P(1));
-                return hp > max ? $"ok: HP {t?.HpBefore} -> {hp} (max {max})" : $"FAILED: HP {hp}, max {max} ({BcJunctionExtra.Overheals} overheals)";
+                return hp > max ? $"ok: HP {t?.HpBefore} -> {hp} (max {max})" : $"FAILED: HP {hp}, max {max} ({BcJunctionExtra.Overheals} overheals; {Seen(b, P(1))})";
             });
             // Focus: Confusion on a holder doesn't take its menu away (the PR's act-picker swap is skipped)
             Add("focus", b =>
