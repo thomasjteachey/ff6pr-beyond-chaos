@@ -1,7 +1,7 @@
 """The game test of the codes no other batch plays: many codes in few seeds, each one shown by what it does.
 
   pr/.venv/Scripts/python tests/bc_codes_batch.py OUT.json [SEED-NAME ...]     (in pr/; the seeds: suplex chaos nine
-                                                                                combos christmas scenes)
+                                                                                combos christmas scenes gifts)
 
 Codes that exclude each other are in different seeds, and a code that would hide another one's effect
 is kept away from it (`suplexwrecks` and `easymodo` from the shuffled commands, `alphalores` from `o`, which gives
@@ -266,7 +266,27 @@ def scenes():
     ]
 
 
-RUNS = [("1", (suplex, chaos, nine)), ("2", (combos, christmas, scenes))]     # three seeds a launch
+def gifts():
+    """The Halloween seed again: what a won battle teaches, the smith's two gifts, an esper's own spells."""
+    free = r"until scene field; map 10;(?!.*(title window|; script )).*field state Player 90 every 0.8 repeat press action"
+    skills = [*MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40"]
+    return [
+        make("gifts", HALLOWEEN, "e m o s t w y makeover novanilla"),
+        case("rage-won", "o and w: a won battle teaches its monsters' Rages",
+             ["fixture leave 31 32", "fixture join 12", "bcskills", f"battle {CALM} normal", *FIGHT, "units", *WON, "bcskills"],
+             [r"last rages: rages [\d,]+ \([1-9]\d* taught\)"], fail=r"Exception|\[Error"),
+        case("smith", "e: the smith's esper or sword, each what the seed says",
+             ["warp 10 1", r"until scene field; map 10;(?!.*; script ).*field state Player 40", "freefield", "bcmsg E0873_00_010_a_01", "bcmsg MSG_WEAPON_NAME_25",
+              "bcanswer 0", "script sc_e_0873", "sleep 2", free, "bcselects", *skills, "shot bc-codes-smith-esper.png 1280", *CLOSE,
+              "bcflag ScenarioFlag2 161 0", "bcanswer 1", "script sc_e_0873", "sleep 2", free, "bcselects", "fixture items 121"],
+             [r"menus: \S", r"fixture items: "], fail=r"Exception|\[Error"),
+        case("esper-spells", "e: an esper teaches the spells the seed's guide lists",
+             ["giveespers all", "freefield", *skills, "press action", "wait 40", "shot bc-codes-esper-spells-1.png 1280", "press cancel", "wait 20", "press down",
+              "wait 10", "press action", "wait 40", "shot bc-codes-esper-spells-2.png 1280", *CLOSE], fail=r"Exception|\[Error"),
+    ]
+
+
+RUNS = [("1", (suplex, chaos, nine)), ("2", (combos, christmas, scenes, gifts))]     # three seeds a launch
 
 
 def batch(only=()):
