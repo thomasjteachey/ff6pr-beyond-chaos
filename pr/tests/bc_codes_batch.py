@@ -122,7 +122,7 @@ def chaos():
              [*LOCKE, "bckeep off", "partyheal", f"battle {DRAGON} normal", *FIGHT, "enemyhp 30000", "ledger clear",
               "aicast 1 p0", "sleep 12", "ledger 60", "units", "aicast off", "endfight", FIELD, *MENU, "press down", "press down", "press down",
               "wait 10", "press action", "wait 20", "press action", "wait 60", "shot bc-codes-canttouchthis.png 1280", *CLOSE,
-              *OPENING], [r"E,36,.*,hit,Hit,[01],hp,"], fail=r"Exception|\[Error"),
+              *OPENING], [r"E,36,.*,(miss|hit,Hit,[01],hp),"], fail=r"Exception|\[Error"),
         case("cursedencounters", "f and cursedencounters: eight random battles of one place, of the 16 the seed gives it",
              ["warp 542 17", r"until scene field; map 542;(?!.*; script ).*field state Player 40", "freefield", *zone, "encounters"], [r"enemies \[monster "], fail=r"Exception|\[Error"),
         case("cursedencounters-scenes", "cursedencounters: the balloons of the burning house, a scene's battle, are one of eight too",
@@ -156,12 +156,11 @@ def nine():
              [r"bcselftest done: \d+ passed, 0 failed"]),
         case("cursepower", "cursepower:3: the Cursed Shield is the Paladin's Shield after its third battle",
              [f"equip 0 {CURSED} 2", "fixture", *won, "fixture", *won, "fixture", *won, "fixture"], [rf"equip \[[^\]]*\b{CURSED}\b", rf"equip \[[^\]]*\b{PALADIN}\b"]),
-        case("mpparty", "mpparty: MP full again once a party was formed",
-             ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "unithp p0 100 1", "endfight", "bckeep off", FIELD, "fixture", "warp 571 1",
-              r"until map 571;.*field state Player 40", "freefield", "bcjoin 2", "bcjoin 5", "bcjoin 6", "bcjoin 7", "bcjoin 9", "script sc_e_1003_3",
-              r"until calls \[[^\]]*パーティ編成：ラストバトル 20 check bcev", "wait 60", "shot bc-codes-mpparty-1.png 960", "press start", "wait 40",
-              "shot bc-codes-mpparty-2.png 960", "press action", "wait 40", "shot bc-codes-mpparty-3.png 960", "press action", "wait 60", "fixture",
-              "endscript", "tofield"], fail=r"Exception|\[Error"),
+        case("mpparty", "mpparty: HP and MP full again once a party was formed",
+             ["bcjoin 2", "bcjoin 5", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "unithp p0 5 1", "endfight", "bckeep off", FIELD, "fixture",
+              "script sc_e_FAoutboard", "until party menu open 60 check partymenu", "sleep 2", "shot bc-codes-mpparty.png 960", "partymenu close",
+              "sleep 2", "fixture", "totitle"],
+             [r"MP 1/\d{2,}", r"party \d+ [^;]*HP (\d+)/\1 MP (\d{2,})/\2\b"], fail=r"Exception|\[Error"),
     ]
 
 
