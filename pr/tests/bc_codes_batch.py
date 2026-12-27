@@ -56,6 +56,15 @@ def alone(who, *others):
     return [f"fixture join {who}", "fixture leave " + " ".join(str(c) for c in others)]
 
 
+def fighters(run):
+    """Four of them in a battle, the first one's commands, and the leader on the field."""
+    return case(f"{run}-fighters", "who looks like whom in a battle and on the field, and a command window",
+                [*LOCKE, "fixture join 5 6 7", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
+                 r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "wait 20", f"shot bc-codes-{run}-fighters.png 1280", "units",
+                 "endfight", "bckeep off", FIELD, "warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "wait 30",
+                 f"shot bc-codes-{run}-field.png 960", "fixture leave 5 6 7", *OPENING], fail=r"Exception|\[Error")
+
+
 EVERYONE = (1, 2, 5, 6), (7, 8, 9, 10), (3, 4, 11, 12)
 
 
@@ -63,7 +72,7 @@ def suplex():
     flags = ("b c e i l s t suplexwrecks makeover nobreaks nomiabs easymodo expboost:5 gpboost:5 mpboost:5 johnnyachaotic "
              "naturalstats")
     return [
-        make("suplex", 101, flags), looks("suplex", *EVERYONE),
+        make("suplex", 101, flags), looks("suplex", *EVERYONE), fighters("suplex"),
         case("blitz-inputs", "l: the seed's inputs, in the menu and asked for by the game",
              ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "bcselftest start Blitz",
               "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, *MENU, "press down", "wait 10", "press action",
@@ -102,7 +111,7 @@ def chaos():
         zone += ["encounters cancel off next on", "pace left right 24 30", r"until scene battle 40", "until battle phase Play 60", "units",
                  "encounters cancel on next off", "endfight", FIELD]
     return [
-        make("chaos", 102, flags), looks("chaos", *EVERYONE),
+        make("chaos", 102, flags), looks("chaos", *EVERYONE), fighters("chaos"),
         case("unbreakable", "unbreakable: a rod used up in a battle is still there",
              [*LOCKE, f"fixture give {FIRE_ROD} 3", f"fixture items {FIRE_ROD}", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus", "battleitem open 3", "wait 20",
@@ -138,7 +147,7 @@ def nine():
              "levelcap cap_type:chaos cap_min:5 cap_max:60")
     won = [f"battle {CALM} normal", *FIGHT, "endfight", FIELD]      # (at once: the shield's own statuses lose a long one)
     return [
-        make("nine", 103, flags), looks("nine", *EVERYONE),
+        make("nine", 103, flags), looks("nine", *EVERYONE), fighters("nine"),
         case("levelcap", "cap_type chaos: each character stops at a level of his own",
              ["fixture join 2 5", "fixture level party 99", "fixture", "bckeep on manual", f"battle {CALM} normal", *FIGHT, "units",
               "bcselftest start levelcap", "until bcselftest done 60 check bcselftest", "endfight", "bckeep off", FIELD, "fixture leave 2 5"],
@@ -159,7 +168,7 @@ def combos():
     texts = ["E0735_00_475_a_01", "E0075_00_060_c_01", "E0075_00_060_c_02", "E0075_00_060_c_03", "N002_C00_201_04_01", "N005_C02_063_01_01",
              "E0135_00_040_a_01"]
     return [
-        make("combos", 104, flags), looks("combos", *EVERYONE),
+        make("combos", 104, flags), looks("combos", *EVERYONE), fighters("combos"),
         case("texts", "always: the poem and the passwords; m, w and z: the hints in Narshe, Figaro and the relics' lesson",
              [f"bcmsg {t}" for t in texts], [rf"msg {t} = \S" for t in texts]),
         case("playsitself", "playsitself: nobody gives an order and the battle is fought",
@@ -188,7 +197,7 @@ def christmas():
     for d in range(164, 172):
         dances += [f"act p0 22 {d} p0 turn", "sleep 5"]
     return [
-        make("christmas", 105, flags), looks("christmas", *EVERYONE),
+        make("christmas", 105, flags), looks("christmas", *EVERYONE), fighters("christmas"),
         case("santa", "christmas: Kefka is Santa, in his battle and in the story",
              ["bckeep on manual", "battle 389 normal", *FIGHT, "units", "shot bc-codes-santa.png 1280", "endfight", "bckeep off", FIELD, "sounds"],
              [r"e0 [^|]*Santa"], fail=r"Exception|\[Error"),

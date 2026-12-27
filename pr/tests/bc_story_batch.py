@@ -27,8 +27,9 @@ def start():
               "bccommands", "shot bc-story-start.png 1280"],
              [f"seed {SEED} made in", "guide .*shown", "field state Player"]),
         case("story-magitek", "the first battle in Magitek armor: the beams the seed gave it",
-             ["bckeep on manual", "battle 1 normal", *FIGHT, "units", "enemyhp 30000", r"until battle focus: (\?\?|(?!none|\?)\w) 30 check battlefocus",
-              "press action", "wait 30", "shot bc-story-magitek.png 1280", "press cancel", "endfight", "bckeep off",
+             ["battle 1 normal", *FIGHT, "units", "autobattle off", "enemyhp 30000", "cond e0 +Stop", "cond e1 +Stop", "sleep 6", "battlefocus",
+              "shot bc-story-magitek-1.png 1280", "press action", "sleep 1.5", "shot bc-story-magitek-2.png 1280", "press action", "sleep 1.5",
+              "shot bc-story-magitek-3.png 1280", "endfight",
               rf"until scene field; map [1-9]\d*;{FREE} 90 every 0.8 repeat press action"], fail=r"Exception|\[Error"),
     ]
 
