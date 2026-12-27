@@ -360,7 +360,8 @@ def _drop_prop(o, name):
 # Divergent Paths (thescenarionottaken) turns the forest around before BC shuffles it: the party comes in from the east,
 # so 132's door is on the west side and 134's way out and way back change places. The doors keep their order and their
 # part, so each is one of the usual forest's: {SNES map: {its tile there: the usual tile}}. The PR's rooms stay as the
-# game has them until Divergent Paths itself is ported (audit gap 13), so BC's links go on those doors.
+# game has them (bc_divergent_story: the party comes out of the train where Doma's forest begins), so BC's links go on
+# those doors.
 FOREST_TURNED = {132: {(6, 7): (28, 7)}, 134: {(3, 12): (11, 7), (11, 7): (12, 12)}}
 
 
@@ -1571,12 +1572,13 @@ def speaker_keys():
     cha = P.messages("story_cha", "en")
     h = _holiday()
     keys = ({k for k, v in cha.items() if v in OPERA_SPEAKERS} | set(h["santa_cha"]) | set(santa_battle_keys(h)[1]) |
-            {k for b in h["spooky"] for k in b["keys"] if k in cha})
+            {k for b in h["spooky"] for k in b["keys"] if k in cha} | set(bc_divergent_story.reworded()))
     for _, names, _ in SITES.values():
         for name in names:
             sc = S.load_path(os.path.join(P.VANILLA, script_rel(name)))
             keys |= {o["operands"]["sValues"][0] for o in sc["Mnemonics"] if o["mnemonic"] == "Msg"} & set(cha)
     return sorted(keys)
+
 
 
 # BC's always-on texts (every seed, by BC's own rules: the hints by its flags, the poem and passwords always), in the
@@ -1854,9 +1856,10 @@ def christmas(ctx):
     cha = P.messages("story_cha", "en")
     system = P.messages("system", "en")
     battle_text, battle_cha = santa_battle_keys(h)
-    lines = {k: re.sub(r"\bKefka\b", "Santa", story[k]) for k in h["santa_text"] + battle_text if k in story}
+    # (a line another flag has already changed keeps what it says there: Divergent Paths)
+    lines = {k: re.sub(r"\bKefka\b", "Santa", ctx.story.get(k, story[k])) for k in h["santa_text"] + battle_text if k in story}
     ctx.story.update({k: v for k, v in lines.items() if v != story[k]})
-    speakers = {k: "Santa" for k in h["santa_cha"] + battle_cha if cha.get(k) == "Kefka"}
+    speakers = {k: "Santa" for k in h["santa_cha"] + battle_cha if ctx.speakers.get(k, cha.get(k)) == "Kefka"}
     ctx.speakers.update(speakers)
     for k in h["santa_monsters"]:
         if system.get(k) == "Kefka":
@@ -2052,7 +2055,7 @@ def story_keys():
     """Every story_mes_en line a seed's events may reword (the baseline keeps them as the game has them)."""
     h = _holiday()
     return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) | {FALCON_LINE[0]} |
-                  {k for b in h["spooky"] for k in b["keys"]})
+                  {k for b in h["spooky"] for k in b["keys"]} | set(bc_divergent_story.reworded()))
 
 
 def alasdraco(ctx):
@@ -2166,6 +2169,8 @@ def notawaiter(ctx):
             continue
         cut += condense(sc)
         names.append(name)
+    if ctx.on("thescenarionottaken"):
+        cut += bc_divergent_story.unsaid(ctx)
     gifts = banon(ctx)
     mobliz_letters(ctx)
     ctx.log(f"notawaiter: {len(names)} scene scripts condensed ({cut} instructions of show cut); Banon gives {gifts}; "

@@ -66,8 +66,7 @@ def write_baseline_data(plugin, magicite):
     dst = os.path.join(base, "vanilla_data", *L.MESSAGE_PATH.split("/"), "story_cha_en.txt")
     with open(dst, "w", encoding="utf-8", newline="") as f:
         for k in sorted(bc_events.speaker_keys()):
-            if k in speakers:
-                f.write(f"{k}\t{speakers[k]}\r\n")
+            f.write(f"{k}\t{speakers.get(k, '')}\r\n")          # (nobody's name: a seed may give the line one)
 
 
 def make_recipe(gen, plugin, magicite):

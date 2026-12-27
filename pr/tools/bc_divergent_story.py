@@ -30,6 +30,7 @@ TERRA, LOCKE, CYAN, SHADOW, EDGAR, SABIN, CELES, GAU, BANON = 1, 2, 3, 4, 5, 6, 
 LEADER, SECOND = -1001, -1002
 EQ, F1, OWN_FLAGS = "＝", "ScenarioFlag1", "ScenarioFlag4"
 TERRA_IN, LOCKE_IN, SABIN_IN = 69, 64, 135          # ScenarioFlag1: this way has reached Narshe
+LOCKE_ON, CELES_FREE = 51, 62                         # his way has begun; she has got out of the cellar with him
 TUNNEL_ARMOR, SHADOW_ASKED = 20, 21                 # ours: the cave's guard is beaten; Shadow has made his offer
 UP, RIGHT, DOWN, LEFT = range(4)
 BLACK = [0, 0, 0, 255]
@@ -41,6 +42,7 @@ FALLS_ROOM, SHORE_ROOM = (("map_30" + n, "Map_30" + n, "Map_30" + n) for n in ("
 OWN_ROOMS = {"sc_bc_dv_falls": FALLS_ROOM, "sc_bc_dv_cafe": CAFE, "sc_bc_dv_shadow": PASSAGE, "sc_bc_dv_merchant": SHORE_ROOM}
 OWN_IDS = {"sc_bc_dv_cafe": 9230, "sc_bc_dv_shadow": 9231, "sc_bc_dv_merchant": 9232}
 OWN_LAYERS = {"ev_bc_dv_cafe": CAFE, "ev_bc_dv_passage": PASSAGE, "ev_bc_dv_merchant": SHORE_ROOM}
+FLOOR = {CAFE: "GroundObject", PASSAGE: "UpperObject", SHORE_ROOM: "UpperObject"}     # where one walks in that room
 
 # --- who plays whom -----------------------------------------------------------------------------------------------------
 # Sabin's way: Edgar is with him from the raft on, in the part Shadow may have in the game
@@ -113,7 +115,8 @@ WORDS = {750: "N003_C00_084_03_01", 757: "N007_C00_084_09_01", 805: "N003_C00_09
          809: "N005_C02_092_01_02", 706: "N999_C12_371_01_01", 734: "N000_C04_372_01_01"}
 TOLD = {360: "E0087_00_999_a_01", 367: "E0065_02_999_a_01", 433: "E0094_00_999_a_01"}     # white on black: a way begins
 # our own words for the lines BC takes from elsewhere in the SNES game
-OWN = {"BC_DV_OWN_00": ("(SHADOW)", "I've stayed long enough. We part here."), "BC_DV_OWN_01": ("(SHADOW)", "...")}
+OWN = {"BC_DV_OWN_00": ("(SHADOW)", "I've stayed long enough. We part here."), "BC_DV_OWN_01": ("(SHADOW)", "..."),
+       "BC_DV_OWN_02": ("(ROCK)", "Not yet. There's more to find out\\nback in South Figaro.")}
 
 
 # the fights' own scenes: the end of the raft's, Gau's first meeting (it has a line of its own for each of BC's, but the
@@ -361,6 +364,10 @@ def sabins_way(ctx):
     R.after(sc, 25, [*ours(ctx, 659), *ours(ctx, 736)], "bc_dv_baby")
     ctx.speakers[D.KEY.format(736, 0)] = "Dancer"
 
+    sc = ctx.script("sc_map_20121_4")               # the ferry man waits for the trench's divers, who are Terra's here;
+    _is(sc, 1, "Branch", 133)                       # on the SNES he is always there
+    R.drop(sc, 1, 3)
+
 
 # --- Terra's way --------------------------------------------------------------------------------------------------------
 def terras_way(ctx):
@@ -398,8 +405,13 @@ def lockes_way(ctx):
     _is(sc, 3, "Call", 20), _is(sc, 4, "SetFlag", LOCKE_IN)
     ms = sc["Mnemonics"]
     ms[3], ms[4] = _flag(TUNNEL_ARMOR, OWN_FLAGS), op("Exit")
-    S.hook(ctx.script("sc_e_0086"), 1, "bc_dv_beaten", [_if(TUNNEL_ARMOR, 0, "@vanilla", OWN_FLAGS), op("Exit")])
+    # without Celes Locke turns round here: on the SNES the cave is open, and the story breaks at its far end
+    s = R.Scene("bc_dv_not_yet").do(_if(TUNNEL_ARMOR, 1, "@beaten", OWN_FLAGS), _if(CELES_FREE, 1, "@vanilla"),
+                                    op("Msg", i=[0, 2], s=["BC_DV_OWN_02"]))
+    _hook(ctx.script("sc_e_0086"), 1, s.act({LEADER: [R.go(UP, 1)]}).do(op("Exit"), label("beaten"), op("Exit")))
     sc = ctx.script("sc_map_30031_1")
+    _is(sc, 14, "Branch", CELES_FREE, 0, 20), _is(sc, 19, "SetEntities")
+    S.hook(sc, 14, "bc_dv_too_soon", [_if(CELES_FREE, 1, "@vanilla"), _if(LOCKE_ON, 0, "@vanilla"), op("Jump", i=[17])])
     m = _is(sc, 18, "Branch", LOCKE_IN, 20)
     m["operands"]["iValues"][0], m["operands"]["sValues"][0] = TUNNEL_ARMOR, OWN_FLAGS
     sc = ctx.script("sc_map_30030")                 # nobody guards the cave's other end
@@ -463,7 +475,7 @@ SAID = {"i": [0, 2]}
 def _people(ctx, layer, *objects):
     """A layer of our own with these people; its room's script has to load it."""
     group, folder, room = OWN_LAYERS[layer]
-    ctx.files[_REL.format(group, folder, room, layer + ".json")] = RP.layer(layer, "GroundObject", list(objects))
+    ctx.files[_REL.format(group, folder, room, layer + ".json")] = RP.layer(layer, FLOOR[OWN_LAYERS[layer]], list(objects))
 
 
 def _row(ctx, name):
@@ -647,13 +659,17 @@ def figures(ctx):
 SCENES = (words, raft, falls, terras_way, gau, shore, sabins_way, lockes_way, cafe, offer, merchant, meeting, figures, WM.apply)
 # the scripts that change without saying a line of BC's in place of their own
 OTHERS = ("sc_e_0239_b", "sc_e_0086", "sc_e_0087", "sc_e_0087_1", "sc_e_0094", "sc_e_0133_1", "sc_e_0218", "sc_e_0247", "sc_e_0249_1", "sc_e_1502_3",
-          "sc_map_10010", "sc_map_20011_14", "sc_map_20071_4", "sc_map_20071_14", "sc_map_20090", "sc_map_30030",
+          "sc_map_10010", "sc_map_20011_14", "sc_map_20071_4", "sc_map_20071_14", "sc_map_20090", "sc_map_20121_4", "sc_map_30030",
           "sc_map_30031_1", "sc_map_30460", "sc_map_30470")
+
+
+# scenes where the new lines fit the old ones: only the words change
+WORDS_ONLY = ("sc_e_0057", "sc_e_0062_1", "sc_e_0062_2", "sc_e_0063", "sc_e_0207_1", "sc_e_0248", "sc_e_0271", "sc_e_0663", "sc_e_0664")
 
 
 def scripts():
     """The game's scripts the flag changes."""
-    return sorted({n for names in LINES for n in names} | set(SABINS_WAY) | set(TERRAS_WAY) | set(OTHERS))
+    return sorted(({n for names in LINES for n in names} | set(SABINS_WAY) | set(TERRAS_WAY) | set(OTHERS)) - set(WORDS_ONLY))
 
 
 def reworded():
@@ -663,6 +679,23 @@ def reworded():
     meeting = {f"E0249_01_014_a_{k:02d}" for k in (1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 17, 18, 19, 20, 21, 24, 28, 33, 34, 22, 16,
                                                   25, 27, 37)}
     return sorted(said | meeting | set(WORDS.values()) | set(TOLD.values()) | set(FIGHT_LINES.values()) | {"E0244_00_378_a_01"})
+
+
+# what BC's cutscene skips leave out of this story besides the usual scenes (its "Divergent" ones): the talk on the raft and
+# at Narshe's gate, but for Shadow's goodbye. {script: how the lines that stay begin}
+UNSAID = {"sc_e_0065_1": ("E0065_01",), "sc_e_0087_1": (), "sc_e_0088": ("BC_DV_0738", "BC_DV_0739", "BC_DV_0740")}
+
+
+def unsaid(ctx):
+    """With notawaiter. -> the lines cut."""
+    n = 0
+    for name, stay in UNSAID.items():
+        sc = ctx.script(name)
+        for k, m in enumerate(sc["Mnemonics"]):
+            if m["mnemonic"] == "Msg" and not m["operands"]["sValues"][0].startswith(stay):
+                R.drop(sc, k)
+                n += 1
+    return n
 
 
 def register(scripts_of, map_files, new_scripts, new_layers, handlers):
