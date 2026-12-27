@@ -448,6 +448,26 @@ class BcPartySweep(unittest.TestCase):
             self.assertEqual(R.missing(out), {}, preset)
 
 
+class BcAttacks(unittest.TestCase):
+    """BC deals its valid attacks out freely (a dance's steps, Rages, monsters): each needs an ability in the PR, or the seed
+    lost it. A dance with Bio Blast wrote "None" into the table, and the game stopped reading it there."""
+
+    def test_every_attack_bc_draws_has_an_ability(self):
+        import bc_seed
+        import idmap
+        tables = os.path.join(PROJECT, "mods", "beyond-chaos", "src", "BeyondChaos", "tables")
+        with open(os.path.join(tables, "spellcodes.txt")) as f:
+            attacks = {int(line.split(",")[0], 16): line.split(",")[-1].strip() for line in f if line.strip()}
+        with open(os.path.join(tables, "spellbans.txt")) as f:
+            banned = {int(line.split(",")[0], 16) for line in f if line.strip().endswith(",ban") and line[0] != "#"}
+        idmap.SPELL_OVERRIDES.update(bc_seed.TOOL_ATTACKS)
+        self.addCleanup(idmap.SPELL_OVERRIDES.clear)
+        self.assertGreater(len(set(attacks) - banned), 180)
+        lost = {f"{a:#04x} {n}" for a, n in attacks.items() if a not in banned and a < 0xFF and idmap.spell(a) is None}
+        self.assertEqual(lost, set())
+        self.assertEqual(set(bc_seed.TOOL_ATTACKS), set(idmap.TOOL_ATTACKS))
+
+
 class BcPartyRefs(unittest.TestCase):
     """tools/bc_party_refs.py finds a party named anywhere a seed names one and its table lacks."""
 

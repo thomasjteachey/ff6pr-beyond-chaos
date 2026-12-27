@@ -129,6 +129,11 @@ def weapon_animation(rom, slot):
     return bytes(rom.data[at:at + 8]).ljust(8, b"\0")
 
 
+# BC deals any attack out as a dance's step, a Rage or a monster's: ability ids for the two the PR has as Edgar's tools
+# only, Bio Blast and Flash (the kit's idmap.TOOL_ATTACKS)
+TOOL_ATTACKS = {125: 6125, 126: 6126}
+
+
 def port_in_process(rom, name, log, cave=False):
     """port.py's main in this process, BC's output in memory (ff6snes.MEMORY). cave: a seed of one of the cave modes."""
     import contextlib
@@ -146,6 +151,7 @@ def port_in_process(rom, name, log, cave=False):
         prof.sprite_identity = "pointer"   # a monster's sprite by its graphics pointer (ROM-free: no graphics)
         prof.monster_names = True    # BC's monster and boss names (c with m, y) onto the PR's (port_names)
         prof.character_names = True  # BC's names for the 14 characters (c, makeover) onto MSG_CHAR_NAME_* (port_names)
+        prof.spell_relocations = dict(TOOL_ATTACKS)
         prof.guest_commands = True   # BC's `o` gives the guests (Ghosts, Moogles ...) commands too
         prof.guest_gear = True       # and `q` starting equipment (manage_equipment's tempchars)
         prof.metamorph_monsters = True   # BC re-rolls each monster's metamorph set and odds (port_procs)
