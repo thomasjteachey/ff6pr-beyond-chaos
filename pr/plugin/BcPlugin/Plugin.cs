@@ -207,7 +207,7 @@ namespace BeyondChaos.PR
             {
                 Plugin.Features?.Update();
                 BcSeeds.Lib.Update();
-                if (Plugin.Screen.Active) { Plugin.Screen.Poll(); Plugin.Screen.Update(); }
+                if (Plugin.Screen.Active) { if (!BcHarness.MakingSeed) Plugin.Screen.Poll(); Plugin.Screen.Update(); }   // (a test's bcgen takes its own seed)
                 ChestBattles.Update();
                 BcEnemyAi.Update();
                 PrKit.Ff6.SnesStatusTicks.Track();

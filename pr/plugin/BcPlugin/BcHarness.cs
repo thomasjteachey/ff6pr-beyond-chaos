@@ -315,6 +315,7 @@ namespace BeyondChaos.PR
         static string genId, genState = "none";
         static float genStarted;
 
+        internal static bool MakingSeed => genId != null;   // an open seed screen leaves the result to PollGen
         static string GenState() => genId != null ? $"generating {genId} ({UnityEngine.Time.realtimeSinceStartup - genStarted:0} s)" : genState;
 
         static string Gen(string[] a)
