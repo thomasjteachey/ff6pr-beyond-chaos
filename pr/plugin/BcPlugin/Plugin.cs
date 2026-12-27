@@ -121,6 +121,7 @@ namespace BeyondChaos.PR
             PrKit.Ff6.SnesEsperBonus.Vanilla = () => BcMode ? BcSeeds.Active?.EsperBonusVanilla : null;
             PrKit.Ff6.SnesEsperBonus.Tag = "[bc]";
             Defer("esper bonuses", () => PrKit.Ff6.SnesEsperBonus.Patch(harmony));
+            Defer("starting hands", () => PrKit.Ff6.SnesStartingHands.Apply(harmony, rules));   // a guest with two weapons strikes with both (kit)
             Defer("esper restrictions", () => BcEspers.Patch(harmony));
             Defer("esper access", () => PrKit.Ff6.EsperAccess.Apply(harmony, rules));      // Gogo and Umaro too (BC opens Espers to all)
             // abilities a seed's items list past their first function slot, which the game never gives (the kit's)

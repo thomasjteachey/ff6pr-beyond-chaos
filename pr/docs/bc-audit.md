@@ -286,7 +286,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | vanish_doom, evade_mblock | b | n/a | docs/engine.md:51, :28 (the PR fixed both) |
 | fix_xzone, imp_skimp, fix_flyaway, death_abuse, fix_gogo_portrait, item_return_buffer_fix | b | n/a | Read in the PR's code. X-Zone: `DejongConditionFunction` hides its target when the status lands, so a Runic catch or a miss never hides anyone. Death abuse: a lost battle fades to the title or the load screen, and nothing of it is kept. Flyaway: BC takes one command out of a shared event subroutine (CA/CBAD, 3A: the party may walk while the event still runs); a PR script holds the controls until it ends, and has no such command. Imp Skimp (C1/2F7F), Gogo's portrait (C3/5F51) and the item-return buffer (C1/12D5): the SNES's battle graphics, menu and RAM code, which the PR doesn't run. |
 | allergic_dog | b | n/a | BC:patches.py:13. On the SNES gear that floats its wearer rewrites the status byte Interceptor shares (C3/91C4). In the PR Interceptor is a status of its own (condition 52) that only KO and Petrify suspend, and worn statuses are kept in a list apart. Probe `bc.items.dog`. |
-| manage_encounter_rate (Moogle Charm nerf, high-rate dungeons) | b with f, or dearestmolulu | ported | `bc_battle.py:27`, BcEncounters |
+| manage_encounter_rate (Moogle Charm nerf, high-rate dungeons) | b with f, or dearestmolulu | tested | `bc_battle.py:27`, BcEncounters In game: in a room with a high rate the Moogle Charm no longer stops the battles (logs/20261226-105933_bc-items-field@laptop+bc.harness.txt `bc-items-moogle-charm`: +FFFF -> FF00, a battle after one leg). |
 | Veldt formations (BC's formations and sets, which Gau's Leap and the Veldt draw from) | f, m | partial | port_veldt (kit; fixed 2026-11-21: test_porter_items.VeldtFlags). The PR holds 400 Veldt entries (BeastFieldEncount.TableElementMaxSize): vanilla's first, then BC's by ID; BC's beyond that are dropped. New Player 9859608359: 400 kept, 108 dropped (0x190 up), max flag_index 399. On the SNES BC also leaves the "not on the Veldt" bit clear for Vargas's formation (BC's own data, so the port is faithful to carry it); Vargas's party 436 was among the dropped here, so its EncountBoss no longer overruns the save's Veldt flags (the in-game crash bc-events found). |
 | unhardcode_tintinabar | i | tested | BC:itemrandomizer.py:1319; bc_items.py `STEP_HEAL` (byte 12 bit 7), the kit's ItemTables (both places the PR heals per step); test_bc_battle `test_moved_relic_effects` In game: logs/20261225-234014_bc-items-field@laptop+bc.harness.txt `bc-items-step-heal`, the Flame Shield (207) heals each step. |
 | extend_item_breaks (including the Life break fix) | i | ported | bc_items.py (extend_item_breaks referenced) |
@@ -305,14 +305,14 @@ The Note column counts the preset's flags that aren't fully carried.
 | name_swd_techs, fix_flash_and_bioblaster | o | n/a | The PR's own names; these are SNES animation pointers. |
 | manage_magitek | o / w / m | ported | `seed_info.magitek` (bc_seed.py:413) |
 | manage_equip_umaro (unequipper) | u or q | tested | BC's routines at CC/3510: the kit's `Ff6/UmaroEquipment.cs` before the airship's two unequip services. The first version passed on 2026-12-02 (`bc-umaro-airship`); the kit's on 2026-12-25 (logs/20261225-220832_bc-base-field@laptop+bc.harness.txt, `bc-base-umaro-airship-on` and `-off`). |
-| manage_colorize_dungeons / wor / esper world | c | ported | See `c`. |
+| manage_colorize_dungeons / wor / esper world | c | tested | See `c`. In game: the airship, two caves, a dungeon, a town, the esper world, a tower and both worlds, before and after (logs/20261226-045517_bc-visuals4-after@laptop+bc.harness.txt `bc-visuals-after-rooms`: 145 tile sheets). |
 | Dance backgrounds | g | tested | See `g`. |
 | BC's new esper bonuses "LV -1" and "LV + 50%" | e | tested | See `e`. |
 | Esper bosses' looks | y | left out (sound) | notes/bc-sprites.md:17 |
 | fix_norng_npcs | norng | n/a | BcNoRng only affects battles. |
 | nerf_paladin_shield | dancingmaduin | ported | bc_flags_export.py:109 |
 | start_with_random_espers, set_lete_river_encounters, the_end_comes_beyond_katn | katn | ported | See (c). |
-| the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | ported | THE END, and the `dragon=` extras; see (c). |
+| the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | tested | THE END, and the `dragon=` extras; see (c). In game: the eighth dragon's win ends the game with the time, seed and flags (logs/20261226-093816_bc-events-ui-races@laptop+bc.harness.txt `bc-events-ui-dragonhunt`), and a new game starts in the World of Ruin (`-dragonhunt-start`). |
 | no_kutan_skip, chocobo_merchant, diverge | thescenarionottaken | missing | |
 
 ### (f) Cosmetics (a view across the flags above; not counted)
