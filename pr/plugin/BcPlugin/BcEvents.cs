@@ -103,10 +103,10 @@ namespace BeyondChaos.PR
                 RecentCalls.Enqueue(name);
                 while (RecentCalls.Count > 6) RecentCalls.Dequeue();
             }
-            if (SkipNaming && name != null && name.StartsWith("名前入力："))
+            if (SkipNaming && name != null && name.StartsWith(PrKit.Ff6.HarnessStory.Naming))
             {
                 __result = 0;
-                if (mc.IsFirstClock()) Note($"naming skipped (tests): {name}");
+                if (mc.IsFirstClock()) Note($"naming skipped (tests): {name}, {PrKit.Ff6.HarnessStory.SkipNaming(name)}");
                 return false;
             }
             if (name == null || !name.StartsWith("BC:")) return true;
