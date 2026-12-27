@@ -152,7 +152,11 @@ namespace BeyondChaos.PR
             public override bool NoEncounters() => BcItemEffects.PartyHas(BcItemEffects.NoEncounters);
         }
 
-        internal static void Patch(Harmony h) => SnesEncounters.Patch(h, new Bc());
+        internal static void Patch(Harmony h)
+        {
+            SnesEncounters.Patch(h, new Bc());
+            SnesEncounters.PatchEventGroups(h);   // `cursedencounters` marks groups that scenes fight too
+        }
     }
 
     // `levelcap` (+ cap_type, cap_min, cap_max; BC's caps read back from F0/3173): a character stops levelling at

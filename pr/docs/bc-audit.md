@@ -2,7 +2,7 @@
 
 Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**87.0% by feature and 82.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**88.2% by feature and 83.4% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -77,7 +77,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | makeover | Characters' sprites replaced from BC's sprite pack | tested | bc-art: "fa_ff6_p002/Default_00 ... (the seed's)" | Locke = Nakoruru (custom sheet) in that seed. |
 | partyparty | Guests (Kefka, Leo, Banon...) join the sprite pool | ported | `bc_sprites.py:1-21` (BC's choice captured) | The Merchant slot has no PR group (notes/bc-sprites.md:91). |
 | bravenudeworld | Everyone looks like Esper Terra | ported | `bc_sprites.py` themed modes; notes/bc-sprites.md:10-12 | Offline only. |
-| kupokupo | Moogle party | ported | same | Offline only. |
+| kupokupo | Moogle party | tested | same | Offline only. In game logs/20261227-034236_bc-codes-1 (`bc-codes-chaos-people`): eleven moogles with moogle names (Morson, Kumama, Molulu, Moghan ...) in the menu; Mog is a person, as the code draws him one. |
 | novanilla | Makeover never uses vanilla sprites | ported | BC's choice captured (`bc_sprites.prepare`) | |
 | frenchvanilla | Vanilla and new sprites equally likely | ported | same | |
 | cloneparty | Makeover prefers versions of the same character | ported | same | |
@@ -98,7 +98,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | magicnumbers | MP damage and healing in their own colours | tested | the kit's `Ff6/SnesMpNumbers.cs`, on in every seed; `BcCodes.cs` | Passed 13 self-tests on the mod's own code (logs/20261202-203657_bc-junction.harness.txt "magicnumbers: ok: the MP damage popup taken"). The kit's hook that replaced it on 2026-12-24 passed too (logs/20261225-220832_bc-base-battle@laptop+bc.harness.txt: "mpnumbers: made (damage True, healing True); [mp numbers] Beyond Chaos: on, 3 popups tinted"). |
 | mpparty | Forming a party refills MP | ported | `BcCodes.cs:569-605`, `bc_codes.py:180` | Not seen in game. |
 | nicerpoison | Less poison pixelation | n/a | bc_flags_export.py:129 | Plausible: the PR draws Poison its own way. A one-minute look in game would confirm it. |
-| questionablecontent | "?" on changed items | ported | `bc_items.py` (the "Changed:" descriptions) | The "Changed:" descriptions, on every changed item. |
+| questionablecontent | "?" on changed items | tested | `bc_items.py` (the "Changed:" descriptions) | The "Changed:" descriptions, on every changed item. In game logs/20261227-034236_bc-codes-1 (`bc-codes-marks`): `Leather Cap?` in the item list, and `Changed: Attack 24 (was 26); Evasion -10.` in a description. |
 | regionofdoom | The Falcon's wheel can find Doom Gaze | tested | `bc_events.py:698`; logs/20261121-042253_bc-ev-save.harness.txt 04:41:28-30: sc_e_FAoutboard -> sc_e_FAoutboard_1 -> the sky fight's script sc_b_2023, "map 2 cell 22,93 ... monsters [" | The request was later given up (the next warp), after its pass line. |
 | relicmyhat | Equipment and relic menus combined | n/a | bc_flags_export.py:133 | Holds: the PR's equip screen already has all six slots. |
 | removeflashing | Removes white flashes (All or Bum Rush) | tested | `BcLooks.cs` over the kit's `FlashLimiter.cs`, `EventFlashes.cs` (All) and `ActFlashes.cs` (Bum Rush); `test_bc_looks.py` | An accessibility option. The PR's flashes are its own, so All means all of them, in battles and scenes, not only the ones BC edits out of the SNES's scripts. In game: "flashes: Most, 2 of 2 removed" during a spell, and no dark flash in its picture (logs/20261226-002913_bc-visuals2-after@laptop+bc.harness.txt `bc-visuals-after-battle`). |
@@ -112,7 +112,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | alasdraco | A random opera: cast, words, singers' sprites, songs | tested | text `bc_events.py:1405` (in game: logs/20261121-033438_bc-ev-E@deck PASS "msg E0315_02_114_a_01 = The war between Palamecia and the Wild Rose", "cha E0315_00_112_a_01 = Gau"); singers `bc_sprites.py:92`; songs `bc_music.py:366` | The words passed on the Deck. Rafters prop: BC's object in the weight's place (`bc_events.py` `opera_rafters`: Map_20161_5's three event layers), test `test_alasdraco_rafters_prop`, not run in game. BC's NPC shuffle: n/a (it frees SNES NPC sprite slots; the PR has none to free). The aria, the balcony and the dance are scenes with sheets of their own: BC's cast (Ralse too, whose map object is n048_c03) is drawn over them, and BC's thing over the bouquet, in Celes's hands, in the air and on its two buttons, in the palette BC gave it (`bc_sprites.opera`, the kit's `ff6_opera_art.py`, `SheetArt.cs`, `Ff6/OperaArt.cs`; `test_bc_sprites.py` `Opera`; 2026-12-24; in game: logs/20261225-234014_bc-visuals-after@laptop+bc.harness.txt `bc-visuals-after-opera` "sheets: 9 of the mod's, 5 drawn", and the pictures show BC's singers on the stage, on the balcony and in the dance). The rafters' thing keeps the PR's colors. |
 | bingoboingo | Bingo cards made alongside the seed | tested | `bc_run.py` BINGO (the exe's defaults: aims, 5x5, Normal, 1 card) passed to randomize(); cards taken from BC's run (capture["bingo"]) into the seed folder as bingo_<n>.txt (bc_seed.py) and shown by the guide (`bc_guide.bingo_pages`); tests/test_bc.py BcBingo (2026-11-21: a New Player + bingoboingo seed makes its card) | Fixed 2026-11-21 (bc-seeds): was the seed failing on `size ** 2` with None. In game: the seed's contents hold "Bingo card 5" (logs/20261226-002913_bc-events-ui-field@laptop+bc.harness.txt `bc-events-ui-contents`). |
 | capslockoff | Mixed-case names | ported | `bc_data.py:66`, porter names | The port title-cases capitals anyway, so this code makes little difference. |
-| johnnyachaotic | Music shuffled with no regard for place | ported | `bc_music.py:337` (same path as johnnydmad) | Not run in game. |
+| johnnyachaotic | Music shuffled with no regard for place | tested | `bc_music.py:337` (same path as johnnydmad) | Not run in game. In game logs/20261227-034236_bc-codes-1: the seed's songs in Narshe's mines, two towns, a dungeon and a battle (`sounds: bgm 21 / 69 / 3 / 43, battle 6`), each the seed's own pick. |
 | johnnydmad | New music | tested | logs/20261121-010252_bc-music: "[bc music] 98 songs (82 BC's) ...", "ch1 PR 25 (track) -> slot 14 boss "Breath of Fire II - Dying Corpse""; bc-music-2 "level peak 7983" | QA-flagged run. The per-formation battle-song check failed (`ch1 PR \d+ (battle)` = 0). |
 | notawaiter | Cutscenes skipped up to Kefka at Narshe | tested | `bc_events.py:1502` (157 scenes condensed) | In game it failed: logs/20261121-033438_bc-ev-C@deck timed out after 600 s of pressing through (last state "ScenarioFlag1 11 = 0"), and bc-events-all's check also got 0. The check was wrong (SF1 11 isn't set by the opening; the cut opening reached sc_e_0001_5): bc-9's ev-naw runs two cut scenes (sc_e_0117_1, sc_e_0059) for their flags instead. Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-naw, the cut scenes sc_e_0117_1 and sc_e_0059 set "ScenarioFlag1 87 = 1" / "44 = 1"; bc-ev-letters "pay 2500: paid", "ScenarioFlag3 4 = 1" (2026-11-21). |
 | remonsterate | Monster pictures from other games | tested | logs/20261121-025657_bc-art-2b.harness.txt:140 "mn_ff6_001/MN_FF6_001_B000 ... (the seed's)" | Intermediate preset, seed 1234567890. |
@@ -126,10 +126,10 @@ though those three are `partial` anyway. The weighted figure below is also given
 | dancelessons | Dances never stumble | ported | `bc_codes.py:21` | |
 | dancingmaduin | Each esper can only be equipped by certain characters | tested | `bc_data.py` (`esper_equip` from BC's 27 allocation masks), `BcEspers.cs` (SetMagicStone guard; the Magicite list greys the others out); logs/20261124-225917_bc-esper-bonuses-and-restrictions.log "ok: 1 denied esper 62" | The Paladin Shield's spell and the equip masks are carried. The greyed list was captured (build/shots/bc/magicite_3.png, bc-magicite-shot, 2026-11-25); the party screen's esper slot uses the same guard. In the Advanced and Chaotic presets. (Updated 2026-11-26.) |
 | darkworld | Hard mode (with m) | tested | bc_items.py `rerise_monsters`, BcItems.cs; the kit's `port_specials.py` (`rom_battle_bits`: `specials`); test_porter_items.SpecialBytes | Every special attack BC can roll is built from its byte: also for the 31 monsters the PR gives no special of their own (they fell back to Fight), and Image, Frozen and Life 3, which came out as another status or not at all. Without their status, but with the hit: Dance and Rage (one monster or so in a darkworld seed) and Morph, which the PR reads from the target's own command or gauge; Near Fatal (it follows HP) and Chanting (a pose) do nothing on the SNES either; Magitek, Hidden and Interceptor come up once in a thousand rolls. In game: logs/20261225-234014_bc-items-battle@laptop+bc.harness.txt `bc-items-special-image-life3` (a monster's Image leaves Blink, its Life 3 Reraise) and logs/20261225-223902_bc-items-battle@laptop+bc.harness.txt `bc-items-special-frozen` (Freeze). |
-| easymodo | Monsters have 1 HP | ported | BC writes the monster data (randomizer.py:6199-6210); porter | |
+| easymodo | Monsters have 1 HP | tested | BC writes the monster data (randomizer.py:6199-6210); porter | In game logs/20261227-034236_bc-codes-1: `monster 36 HP 1/1` (1399 in the game). |
 | electricboogaloo | Items can break for almost any skill | ported | bc_items.py `break_copy`; test_bc_battle `test_a_spell_that_is_no_magic` | A Bushido technique, a Lore or an enemy's own skill as an item's spell: a copy of the skill's row that costs nothing and can't be reflected, as with magic. |
-| expboost | EXP multiplier | ported | BC writes the monsters' EXP; porter (bc.md:331-332) | |
-| gpboost | Gil multiplier | ported | same | |
+| expboost | EXP multiplier | tested | BC writes the monsters' EXP; porter (bc.md:331-332) | In game logs/20261227-034236_bc-codes-1, x5: a Fossil Dragon gave 1900 EXP (380 in the game), 950 to each of two. |
+| gpboost | Gil multiplier | tested | same | In game logs/20261227-034236_bc-codes-1, x5: 3000 -> 12350 gil for a Fossil Dragon (9350; 1870 in the game). |
 | lessfanatical | No forced Magic command in Fanatics' Tower | tested | bc-ev-A "battle 172 ... tower status on 0 of 3 players" | |
 | madworld | Tierless: monsters and shops anywhere | ported | BC's own draws; porter | |
 | masseffect | More rogue effects on equipment | tested | as `i`; the kit's `tools/item_tables.py EFFECTS` and `UNCODED` | Every relic bit and worn status BC can set is carried: in the two seeds measured (Chaotic, Race Insane) none the port lists is left without its effect. In game as `i`: the same lists, on a seed with this code (logs/20261226-002913_bc-items-battle2@laptop+bc.harness.txt). |
@@ -140,7 +140,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | randombosses | Boss skills randomized | ported | data/AI through the porter | |
 | rushforpower | Old Vargas fight | ported | Vargas' AI/HP as data (snes_ai) | The in-game regex hit an unrelated line (see the rules above). In game: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-vargas ran the game's own fight (sc_e_0055 -> sc_b_0055: "バトル参戦：マッシュ", Sabin among the battle players) on the seed's data; Vargas' HP and phase change weren't measured, so it stays ported. |
 | swdtechspeed | Bushido gauge speed | tested | `bc_codes.py`, `BcCodes.cs` SwdTechGauge, the kit's `Ff6/SnesSwdTech.cs`; logs/20261203-035050_bc-swdtech.harness.txt "technique 1 charged 1.29 s ... technique 8 charged 3.14 s" | |
-| unbreakable | Items never break | ported | `bc_items.py` | |
+| unbreakable | Items never break | tested | `bc_items.py` | In game logs/20261227-034236_bc-codes-1: a Flame Rod used in battle (hit for 812) and still 3 of 3 afterwards. |
 
 **Field**
 
@@ -177,7 +177,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | penultima | Ultima can't be learned | ported | data | |
 | replaceeverything | Every replaceable skill replaced | ported | BC's command maker | |
 | shadowstays | Shadow never leaves | tested | bc-ev-A "shadow kept 1" after `battle 1` | |
-| supernatural | Every Magic user gets natural magic | ported | natural learners (porter), `bc_data.py` (`start_lores`, `natural_moved`), `BcSkills.cs` (teaches them on joins and in the field) | The starting Lores and the changed natural-magic lists share their path with `o`, which passed in game (bc-15's bc-skills, 2026-11-24: "start lores 2", "natural magic changed for [1,7,10,11]"); no in-game run with `supernatural` itself. (Updated 2026-11-26.) |
+| supernatural | Every Magic user gets natural magic | tested | natural learners (porter), `bc_data.py` (`start_lores`, `natural_moved`), `BcSkills.cs` (teaches them on joins and in the field) | The starting Lores and the changed natural-magic lists share their path with `o`, which passed in game (bc-15's bc-skills, 2026-11-24: "start lores 2", "natural magic changed for [1,7,10,11]"); no in-game run with `supernatural` itself. (Updated 2026-11-26.) In game logs/20261227-034236_bc-codes-1: all twelve learned the seed's own list as they joined (`2 at 5 learned [34]`, `6 at 6 learned [43 71]` ...: the seed's learning table). |
 | suplexwrecks | Everyone is Sabin, with Suplex | ported | `bc_commands.py`, BcCodes.cs:57-61 (SnesSuplex), themed sprites | |
 
 **Gamebreaking**
@@ -390,10 +390,10 @@ The Note column counts the preset's flags that aren't fully carried.
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
 | (a) flags | 23 | 16 | 5 | 1 | 0 | 0 | 1 | 20.4/22 = 92.7% |
-| (b) codes (excluding the caves) | 94 | 39 | 49 | 1 | 1 | 0 | 4 | 78.6/90 = 87.3% |
+| (b) codes (excluding the caves) | 94 | 47 | 41 | 1 | 1 | 0 | 4 | 80.2/90 = 89.1% |
 | (c) modes | 6 | 3 | 0 | 0 | 3 | 0 | 0 | 3.0/6 = 50.0% |
 | (e) always-on steps | 26 | 9 | 7 | 0 | 0 | 0 | 10 | 14.6/16 = 91.3% |
-| **Total** | **149** | 67 | 61 | 2 | 4 | 0 | 15 | **116.6/134 = 87.0%** |
+| **Total** | **149** | 75 | 53 | 2 | 4 | 0 | 15 | **118.2/134 = 88.2%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -431,19 +431,19 @@ the effort each area takes.
 | Area | Weight | Rows | tested | ported | partial | missing | left out | n/a | Score | Points |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bc-01 Seeds in game | 15 | 4 | 3 | 0 | 0 | 0 | 0 | 1 | 3.0/3 = 100.0% | 15.00 |
-| bc-02 Randomized data | 25 | 32 | 11 | 16 | 0 | 0 | 0 | 5 | 23.8/27 = 88.1% | 22.04 |
+| bc-02 Randomized data | 25 | 32 | 12 | 15 | 0 | 0 | 0 | 5 | 24.0/27 = 88.9% | 22.22 |
 | bc-03 Custom commands | 12 | 8 | 2 | 6 | 0 | 0 | 0 | 0 | 6.8/8 = 85.0% | 10.20 |
-| bc-04 Item specials | 6 | 7 | 3 | 4 | 0 | 0 | 0 | 0 | 6.2/7 = 88.6% | 5.31 |
+| bc-04 Item specials | 6 | 7 | 5 | 2 | 0 | 0 | 0 | 0 | 6.6/7 = 94.3% | 5.66 |
 | bc-05 Names and explanations | 4 | 12 | 4 | 5 | 0 | 0 | 0 | 3 | 8.0/9 = 88.9% | 3.56 |
-| bc-06 Small codes | 8 | 28 | 12 | 10 | 1 | 0 | 0 | 5 | 20.4/23 = 88.7% | 7.10 |
+| bc-06 Small codes | 8 | 28 | 15 | 7 | 1 | 0 | 0 | 5 | 21.0/23 = 91.3% | 7.30 |
 | bc-07 Light events | 8 | 19 | 13 | 5 | 0 | 0 | 0 | 1 | 17.0/18 = 94.4% | 7.56 |
-| bc-08 Sprites | 10 | 21 | 6 | 14 | 1 | 0 | 0 | 0 | 17.6/21 = 83.8% | 8.38 |
-| bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
+| bc-08 Sprites | 10 | 21 | 7 | 13 | 1 | 0 | 0 | 0 | 17.8/21 = 84.8% | 8.48 |
+| bc-09 Music | 10 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2.0/2 = 100.0% | 10.00 |
 | bc-11 Junction effects | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7.0/7 = 100.0% | 8.00 |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 5 | 0 | 0 | 3 | 0 | 0 | 5.0/8 = 62.5% | 7.50 |
 | bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **106.6/130 = 82.0%** |
+| **Total** | **130** | **149** | | | | | | | | **108.5/130 = 83.4%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
