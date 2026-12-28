@@ -312,6 +312,9 @@ def main():
     eff = capture.get("flags") or flags
     rom = os.path.join(work, "bc_out.bin")      # never a file: the port reads it from memory
     S.MEMORY[os.path.abspath(rom)] = data
+    if os.environ.get("FFPR_KEEP_ROM") and not ROMFREE:     # tools/bc_audit.py: its damage audit runs this seed's battle code
+        with open(os.environ["FFPR_KEEP_ROM"], "wb") as f:
+            f.write(data)
     info = {"seed": seed, "mode": a.mode, "flags": flags, "preset": a.preset, "version": bc_run.VERSION,
             "seed_string": bc_run.seed_string(seed, a.mode, flags), "effective_flags": eff}
     say(f"randomized in {time.time() - t0:.1f} s")
