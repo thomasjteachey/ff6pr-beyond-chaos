@@ -404,7 +404,7 @@ namespace BeyondChaos.PR
         }
 
         // a seed with exactly these flags (the harness's bcgen takes a preset): made in game, applied
-        static string genId;
+        static string genId, genAsked;
 
         static string EvGen(string[] a, int tick)
         {
@@ -412,15 +412,20 @@ namespace BeyondChaos.PR
             {
                 if (!LiveData.Ready) return "error: the game's data isn't loaded yet";
                 if (a.Length < 2) return "error: bcevgen SEED FLAG...";
+                // (asked again for the seed being made: a busy machine needs longer than the harness waits for one answer)
+                if (genAsked == string.Join(" ", a)) return null;
                 genId = PrKit.Seeds.SeedLibrary.NewId(a[0]) + "-test";
                 // "mode=katn" among the flags: BC's mode (katn, dragonhunt...), else normal
                 var modeArg = a.Skip(1).FirstOrDefault(x => x.StartsWith("mode="));
                 var genFlags = a.Skip(1).Where(x => !x.StartsWith("mode="));
                 var err = BcSeeds.Gen.Start(a[0], string.Join(" ", genFlags), BcSeeds.Lib.DirFor(genId),
                                             ("mode", modeArg != null ? modeArg.Substring(5) : "normal"));
-                return err != null ? "error: " + err : null;
+                if (err != null) return "error: " + err;
+                genAsked = string.Join(" ", a);
+                return null;
             }
             if (!BcSeeds.Gen.TakeResult(out bool ok, out string error, out string dir)) return null;
+            genAsked = null;
             if (!ok) return $"error: {error}";
             var s = BcSeeds.Lib.Load(Path.GetFileName(dir));
             if (s == null) return "error: the seed was made but can't be read";
