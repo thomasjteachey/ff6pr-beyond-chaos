@@ -81,9 +81,24 @@ def shops(name, folder, groups):
     for g in groups:
         ware = next(r for r in sorted(products.values(), key=lambda r: int(r["id"])) if r["group_id"] == str(g))
         out.append(case(f"{name}-shop-{g}", f"shop {g} sells the seed's wares (the first: content {ware['content_id']})",
-                        [f"shopopen {g}", "until shoplist: [1-9] 20 check shoplist", "wait 40", f"shot bc-codes-{name}-shop-{g}.png 960", *CLOSE],
+                        [f"shopopen {g}", rf"until shoplist: \d+ wares: (.*; )?{ware['content_id']}\b 20 check shoplist", "wait 40", f"shot bc-codes-{name}-shop-{g}.png 960", *CLOSE],
                         [rf"shoplist: \d+ wares: (.*; )?{ware['content_id']} "]))
     return out
+
+
+def sales(name, folder):
+    """Two rounds at the auction house (one per visit), every bid raised: the seed's items are in the bag, as announced."""
+    with open(os.path.join(folder, "bc_seed.json"), encoding="utf-8") as f:
+        items = json.load(f).get("auction_items", {})
+    first, second = (items.get(str(c), c) for c in (287, 288))
+    steps = ["fixture gil 900000", f"fixture items {first} {second}"]
+    for script in ("sc_e_0424", "sc_e_1054"):
+        steps += ["bcflag ScenarioFlag1 203 1", "warp 5 1", r"until scene field; map 5;(?!.*; script ).*field state Player 40", "warp 111 1",
+                  r"until scene field; map 111;(?!.*; script ).*field state Player 40", "freefield", "bcanswer" + " 0" * 12, f"script {script}", "sleep 2",
+                  r"until scene field; map [1-9]\d*;(?!.*(title window|; script )).*field state Player 150 every 0.8 repeat press action",
+                  f"fixture items {first} {second}"]
+    return case(f"{name}-auction", f"the auction's contents {first} and {second} are in the bag after the sales", steps,
+                [rf"fixture items: gil 890000 {first}x[1-9]", rf"fixture items: gil 870000 {first}x[1-9]\d* {second}x[1-9]"], fail=SOFT)
 
 
 def breaks(folder, *contents):
@@ -129,7 +144,7 @@ def batch(seeds, lane):
          guests("nine", at["nine"]),
          start("combos", lane),
          commands("combos", at["combos"], why="allcombos: two skills in every one"),
-         *shops("combos", at["combos"], (19, 20, 25, 28)),
+         *shops("combos", at["combos"], (19, 20, 25, 28)), sales("combos", at["combos"]),
          start("boogaloo", lane),
          breaks(at["boogaloo"], 95, 201, 108, 300, 329)]
     return {"name": "bc-codes-seeded", "mod": "bc", "about": "what a made seed tells (pr/tests/bc_codes_seeded.py)",

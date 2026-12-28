@@ -460,12 +460,12 @@ class BcAttacks(unittest.TestCase):
             attacks = {int(line.split(",")[0], 16): line.split(",")[-1].strip() for line in f if line.strip()}
         with open(os.path.join(tables, "spellbans.txt")) as f:
             banned = {int(line.split(",")[0], 16) for line in f if line.strip().endswith(",ban") and line[0] != "#"}
-        idmap.SPELL_OVERRIDES.update(bc_seed.TOOL_ATTACKS)
+        idmap.SPELL_OVERRIDES.update(bc_seed.OWN_ATTACKS)
         self.addCleanup(idmap.SPELL_OVERRIDES.clear)
         self.assertGreater(len(set(attacks) - banned), 180)
         lost = {f"{a:#04x} {n}" for a, n in attacks.items() if a not in banned and a < 0xFF and idmap.spell(a) is None}
         self.assertEqual(lost, set())
-        self.assertEqual(set(bc_seed.TOOL_ATTACKS), set(idmap.TOOL_ATTACKS))
+        self.assertEqual(set(bc_seed.OWN_ATTACKS), {*idmap.TOOL_ATTACKS, *idmap.LIKE_ABILITY})
 
 
 class BcPartyRefs(unittest.TestCase):
@@ -597,7 +597,7 @@ class BcDataSteps(unittest.TestCase):
         Orb act, takes that spell's row and name but stays Umaro's (type 622, no MP, nothing blocking it)."""
         import bc_codes as C
         import idmap as M
-        self._tables("ability", "content")
+        self._tables("ability", "content", "ability_random_group")
         rom = bytearray(C.STORM_SPELL + 2)
         rom[C.STORM_SPELL], rom[C.STORM_SPELL + 1] = 0xA9, 0x54
         self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "u", log=lambda m: None))      # Storm: unchanged
@@ -615,6 +615,13 @@ class BcDataSteps(unittest.TestCase):
             self.assertEqual(orb[k], old[k], k)
         names = {r["type_value"]: r["mes_id_name"] for r in ct.rows.values() if r["type_id"] == "4"}
         self.assertEqual(names[str(C.UMARO_STORM)], names[str(pr)])
+        # Kamui's and Black Dragon's Rages still cast Storm
+        storm = ab[C.STORM_COPY]
+        self.assertEqual({k: v for k, v in storm.items() if k not in ("id", "sort_id")},
+                         {k: v for k, v in old.items() if k not in ("id", "sort_id")})
+        self.assertEqual(names[str(C.STORM_COPY)], "MSG_MAGIC_NAME_188")
+        casts = [r["ability_id"] for r in self._table("ability_random_group").rows.values()]
+        self.assertEqual((casts.count(str(C.UMARO_STORM)), casts.count(str(C.STORM_COPY))), (0, 2))
 
     def test_rage_order_is_alphabetical(self):
         """#10: every seed's Rage list in the alphabetical order of the seed's names (BC's manage_reorder_rages),

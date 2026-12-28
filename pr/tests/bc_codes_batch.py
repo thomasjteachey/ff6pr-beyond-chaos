@@ -178,10 +178,11 @@ def combos():
              ["bckeep off", "partyheal", "autoaim", "battle 46 normal", *FIGHT, "ledger clear", "sleep 15", "ledger 60", "units",
               "enemyhp 1", r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 0.8 repeat press action"],
              fail=r"Exception|\[Error"),
-        case("rushforpower", "rushforpower: any damage starts the second half of the fight with Vargas",
-             ["tofield", "bcjoin 1", "warp 343", "until map 343; 30", "freefield", "bckeep on manual", "script sc_e_0055", *FIGHT, "units",
-              "act p0 1 0 e0 turn", r"until calls \[[^\]]*バトル参戦：マッシュ 60 check bcev", "units", "bcev", "bckeep on",
-              r"until calls \[[^\]]*バルガスで離脱 120 check bcev", "bckeep off", "tofield"],
+        case("rushforpower", "rushforpower: any damage starts the second half of the fight with Vargas",    # (the scene's own three)
+             ["tofield", "bcjoin 1", "fixture leave 31 32", "bcjoin 2", "bcjoin 5", "fixture join 2 5", "fixture", "warp 343", "until map 343; 30", "freefield",
+              "bckeep on", "script sc_e_0055", *FIGHT, "units", r"until calls \[[^\]]*バトル参戦：マッシュ 120 check bcev", "units",
+              r"until calls \[[^\]]*バルガスで離脱 60 check bcev", "sleep 8", "units",
+              r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 1 repeat enemyhp 1", "bckeep off", "tofield", "bcev"],
              [r"calls \[[^\]]*バトル参戦：マッシュ", r"calls \[[^\]]*バルガスで離脱"], fail=r"Exception|\[Error"),
         case("randombosses", "randombosses: a boss's skills are the seed's",
              ["bckeep on manual", "battle 446 normal", *FIGHT, "units", "ledger clear", "sleep 25", "ledger 60", 
@@ -210,7 +211,7 @@ def christmas():
               "wait 30", "press action", "wait 60", "press action", "wait 40", "shot bc-codes-dances-1.png 1280", "press right", "wait 30",
               "shot bc-codes-dances-2.png 1280", *CLOSE,
               "bckeep on manual", *dances, "bckeep off", FIELD], fail=r"Exception|\[Error"),
-        case("tool-attacks", "Bio Blaster and Flash away from Edgar's tools (bc_seed.TOOL_ATTACKS): their look, their damage and status",
+        case("tool-attacks", "Bio Blaster and Flash away from Edgar's tools (bc_seed.OWN_ATTACKS): their look, their damage and status",
              ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "units", "ledger clear"]
              + [s for a in (6125, 6126) for s in (f"act p0 7 {a} e0 turn", f"until ,act,[^\\\\]*,7,{a}, 15 check ledger 8", "sleep 0.8",
                                                  f"shot bc-codes-tool-{a}.png 1280", "sleep 0.8", f"shot bc-codes-tool-{a}-2.png 1280", f"until ,hit,[^\\\\]*,7,{a}, 15 check ledger 8", "units")]
@@ -275,17 +276,18 @@ def gifts():
     return [
         make("gifts", HALLOWEEN, "e m o s t w y makeover novanilla"),
         case("rage-won", "o and w: a won battle teaches its monsters' Rages",
-             ["fixture leave 31 32", "fixture join 12", "bcskills", f"battle {CALM} normal", *FIGHT, "units", "endfight", "until end judgment Win 60", FIELD, "bcskills"],
+             ["fixture leave 31 32", "fixture join 9", "bcskills", f"battle {CALM} normal", *FIGHT, "units", "endfight", "until end judgment Win 60", FIELD, "bcskills"],
              [r"last rages: rages [\d,]+ \([1-9]\d* taught\)"], fail=r"Exception|\[Error"),
         case("smith", "e: the smith's esper or sword, each what the seed says",
              # (the room holds the smith and his scene once ScenarioFlag2 156 is set: the World of Ruin with Terra's party)
              ["bcflag ScenarioFlag2 41 1", "bcflag ScenarioFlag2 156 1", "warp 10 1", r"until scene field; map 10;(?!.*script ).*field state Player 40", "bcmsg E0873_00_010_a_01", "bcmsg MSG_WEAPON_NAME_25",
-              "bcanswer 0", "script sc_e_0873", "sleep 2", free, "bcselects", *skills, "shot bc-codes-smith-esper.png 1280", *CLOSE,
+              "bcanswer 0", "script sc_e_0873", "sleep 2", free, "bcselects", "bcev",
               "bcflag ScenarioFlag2 161 0", "bcanswer 1", "script sc_e_0873", "sleep 2", free, "bcselects", "fixture items 121"],
-             [r"menus: \S", r"fixture items: "], fail=r"Exception|\[Error"),
+             [r"menus: \S", r"magicite \[\d", r"fixture items: .*121x1"], fail=r"Exception|\[Error"),
         case("esper-spells", "e: an esper teaches the spells the seed's guide lists",
-             ["giveespers all", "freefield", *skills, "press action", "wait 40", "shot bc-codes-esper-spells-1.png 1280", "press cancel", "wait 20", "press down",
-              "wait 10", "press action", "wait 40", "shot bc-codes-esper-spells-2.png 1280", *CLOSE], fail=r"Exception|\[Error"),
+             ["giveespers all", "freefield", *skills, "press shortcut", "wait 60", "shot bc-codes-esper-spells-1.png 1280", "press cancel", "wait 30",
+              "press right", "wait 12", "press shortcut", "wait 60", "shot bc-codes-esper-spells-2.png 1280", "press cancel", "wait 30",
+              "press down", "wait 12", "press shortcut", "wait 60", "shot bc-codes-esper-spells-3.png 1280", *CLOSE], fail=r"Exception|\[Error"),
     ]
 
 

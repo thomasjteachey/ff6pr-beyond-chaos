@@ -433,7 +433,8 @@ def umaro_risk(out, rom, flags, log=print):
 
 STORM_SPELL = 0x21710        # C2/1710 `LDA #$54`: the spell Umaro casts with the Blizzard Orb (`u`: BC's random pick)
 STORM = 0x54
-UMARO_STORM = 199             # the PR's ability for it (idmap.spell(0x54)), only Umaro's
+UMARO_STORM = 199             # the PR's ability for it (idmap.spell(0x54))
+STORM_COPY = 6127             # Storm itself for the Rages and dances with it, once 199 is what the orb casts
 # what ability 199 keeps of its own when it takes another spell's: its id and place, Umaro's act type (622), no MP
 # cost, no cast wait, nothing to block it (condition_group_id: Mute's 400 on spells) and its menu/shop fields
 STORM_KEEP = {"id", "sort_id", "ability_lv", "ability_group_id", "type_id", "use_value", "use_job_group_id",
@@ -445,7 +446,8 @@ def blizzard_orb(out, rom, flags, log=print):
     """`u` (BC's manage_umaro: random_blizzard_orb): the Blizzard Orb's Storm becomes a random enemy-targeting spell
     near it in BC's ranking, read back from C2/1710's operand. The PR's Umaro casts ability 199 (ActSelectUmalo's
     Blizzard Orb table), so 199 takes that spell's ported row (power, element, statuses, targeting, function,
-    animation) and its name; it keeps being Umaro's act."""
+    animation) and its name; it keeps being Umaro's act. The Rages (Kamui's, Black Dragon's) and dances that cast
+    Storm keep it, as a copy."""
     if "u" not in flag_values(flags):
         return None
     import ff6snes as S
@@ -459,16 +461,23 @@ def blizzard_orb(out, rom, flags, log=print):
     if spell == STORM:
         return None
     pr = M.spell(spell)
-    t = bc_commands._tables(out, ["ability", "content"])
+    t = bc_commands._tables(out, ["ability", "content", "ability_random_group"])
     ab, ct = t["ability"], t["content"]
     if pr is None or pr == UMARO_STORM or pr not in ab.rows or UMARO_STORM not in ab.rows:
         log(f"bc codes: u: the Blizzard Orb's spell {spell:#04x} has no PR ability ({pr}): Storm kept")
         return None
     src, dst = ab[pr], ab[UMARO_STORM]
+    rows = {int(r["type_value"]): r for r in ct.rows.values() if r["type_id"] == "4"}
+    storms = [r for r in t["ability_random_group"].rows.values() if r["ability_id"] == str(UMARO_STORM)]
+    if storms and UMARO_STORM in rows:
+        ab.rows[STORM_COPY] = dict(dst, id=str(STORM_COPY), sort_id=str(STORM_COPY))
+        at = max(ct.rows) + 1
+        ct.rows[at] = dict(rows[UMARO_STORM], id=str(at), type_value=str(STORM_COPY))
+        for r in storms:
+            r["ability_id"] = str(STORM_COPY)
     for k in list(dst.keys()):
         if k not in STORM_KEEP and k in src:
             dst[k] = src[k]
-    rows = {int(r["type_value"]): r for r in ct.rows.values() if r["type_id"] == "4"}
     if pr in rows and UMARO_STORM in rows:
         for k in ("mes_id_name", "mes_id_battle", "mes_id_description"):
             rows[UMARO_STORM][k] = rows[pr][k]
