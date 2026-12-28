@@ -77,7 +77,7 @@ BOX_LINE = "T0001_04_01"         # "Monster-in-a-box!" (the PR's chests')
 
 
 def scripts():
-    names = set(MAGICITE_SCRIPTS)
+    names = {*MAGICITE_SCRIPTS, SMITH, TOWER_BOSS}
     for gives, lines in GIFTS.values():
         names |= {s for s, _ in gives} | {s for s, _, _ in lines}
     return sorted(names)
@@ -371,6 +371,57 @@ def espers(out, rom, vanilla, flags, log=print):
             f.write("\r\n".join(lines_))
     log(f"bc_gifts: espers {', '.join(f'{a}->{b}' for a, b in names.values())}; {len(lines)} lines")
     return written, {a: b for a, b in names.values()}
+
+
+# --- `e`: Ragnarok's esper moves (randomizer.manage_espers) -----------------------------------------------------------
+# Narshe's smith no longer asks: he makes the stone a sword at once (CC/0B37 calls the sword's part, CC/0B58, and
+# returns); and whoever beats MagiMaster on top of the Fanatics' Tower gets the esper (CC/557B, after the fight, calls
+# a part of its own written over the smith's old question). So a seed holds both, and BC's guide names the tower.
+SMITH, TOWER_BOSS = "sc_e_0873", "sc_e_0881_1"
+SMITH_AT, SMITH_PATCH = 0xC0B37, bytes([0xB2, 0x58, 0x0B, 0x02, 0xFE])
+TOWER_AT = 0xC557B + 10                # the call among BC's bytes there
+GOT_ESPER = "E0402_00_403_a_05"        # "Obtained magicite!" (SNES dialogue $56A, the one BC shows)
+
+
+def moved_ragnarok(rom):
+    """The esper MagiMaster's end gives in BC's ROM (0-26), None when BC left Ragnarok at the smith's."""
+    if bytes(rom[SMITH_AT:SMITH_AT + 5]) != SMITH_PATCH or rom[TOWER_AT] != 0xB2:
+        return None
+    at = 0xA0000 + int.from_bytes(bytes(rom[TOWER_AT + 1:TOWER_AT + 4]), "little")
+    # sound, flash, line, flash, sound, then `86 xx FE` (receive esper xx, return)
+    esper = rom[at + 21] - 0x36 if rom[at + 20] == 0x86 and rom[at + 22] == 0xFE else -1
+    return esper if 0 <= esper < ESPERS else None
+
+
+def ragnarok(out, rom, flags, log=print):
+    """`e`: the smith makes the sword, MagiMaster's end gives the esper. Returns the files written."""
+    import idmap as M
+    import bc_events
+    esper = moved_ragnarok(rom)
+    if esper is None:
+        return []
+    ctx = bc_events.Ctx(out, flags)
+    smith, boss = ctx.script(SMITH), ctx.script(TOWER_BOSS)
+    ops = _ops(smith)
+    ask = next(i for i, m in enumerate(ops) if m["mnemonic"] == "Select")
+    branch = next(i for i in range(ask, len(ops)) if ops[i]["mnemonic"] == "Branch")        # the second answer: the sword
+    assert ops[ask - 1]["mnemonic"] == "Msg", "the smith's question"
+    ops[ask - 1] = S.op("Jump", i=[_iv(ops[branch])[2]])                                   # (its words hold the question)
+    ops = _ops(boss)
+    flash = [S.op("ColorFade", i=[0, 0, 255, 100], r=[0.7]), S.op("ColorFade", r=[0.7])]    # (as the smith's scene has them)
+    S.hook(boss, next(i for i, m in enumerate(ops) if m["mnemonic"] == "Exit"), "bc_esper",
+           [flash[0], S.op("PlaySE", i=[177, 1]), flash[1], S.op("Msg", s=[GOT_ESPER]), *flash, S.op("PlaySE", i=[105, 1]),
+            S.op("GetItem", i=[M.esper_content(esper), 1])])
+    written = []
+    for name in (SMITH, TOWER_BOSS):
+        rel, sc = ctx.scripts[name]
+        dest = os.path.join(out, "files", *rel.split("/"))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as f:
+            f.write(json.dumps(sc, ensure_ascii=False, separators=(",", ":")))
+        written.append(rel)
+    log(f"bc_gifts: {_esper_name(esper)} waits behind MagiMaster, the smith makes the sword")
+    return written
 
 
 def check():

@@ -11,19 +11,19 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | Area | Weight | Done | Points | Left |
 |---|---|---|---|---|
 | bc-01 Seeds in game: the options screen, the generator (BC's own code, ROM-free; a seed is the exe's), live apply, saves keep their seed | 15 | 100% | 15.00 | in-game checks |
-| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 88% | 22.04 | in-game checks |
-| bc-03 Custom commands (`w` and its codes) | 12 | 85% | 10.20 | in-game checks |
-| bc-04 Item specials: procs, breaks, relic bits | 6 | 89% | 5.31 | in-game checks |
-| bc-05 Names and explanations in the PR's own words | 4 | 89% | 3.56 | in-game checks |
-| bc-06 Small codes that are plugin code | 8 | 89% | 7.10 | in-game checks |
+| bc-02 Randomized data: characters, commands, espers, items, shops, chests, monsters, formations, encounters, Colosseum, Slots, dances, MagiTek | 25 | 96% | 24.07 | in-game checks |
+| bc-03 Custom commands (`w` and its codes) | 12 | 100% | 12.00 | in-game checks |
+| bc-04 Item specials: procs, breaks, relic bits | 6 | 97% | 5.83 | in-game checks |
+| bc-05 Names and explanations in the PR's own words | 4 | 98% | 3.91 | in-game checks |
+| bc-06 Small codes that are plugin code | 8 | 96% | 7.72 | in-game checks |
 | bc-11 Junction effects | 8 | 100% | 8.00 | in game: batch `bc-junctions`; 12 effects keep a stated limit (`data/bc_junction_status.json`) |
-| bc-07 Light events | 8 | 94% | 7.56 | in-game checks |
-| bc-08 Sprites and palettes | 10 | 84% | 8.38 | the townspeople in BC's palettes |
-| bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
+| bc-07 Light events | 8 | 100% | 8.00 | in-game checks |
+| bc-08 Sprites and palettes | 10 | 90% | 8.95 | the townspeople in BC's palettes |
+| bc-09 Music | 10 | 100% | 10.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | nothing |
 | bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 100% | 8.00 | nothing |
-| **Total** (weighted: points / 130 weights) | **130** | | **119.1 = 91.6%** (2026-12-28, measured from the audit's rows) | |
+| **Total** (weighted: points / 130 weights) | **130** | | **126.5 = 97.3%** (2026-12-28, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 

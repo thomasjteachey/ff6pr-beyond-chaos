@@ -167,6 +167,8 @@ namespace BeyondChaos.PR
             PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Dance, o);
             PrKit.Ff6.AbilitySort.Options(PrKit.Ff6.AbilitySort.Lore, o[0], o[1], o[2], o[3],
                 PrKit.Ff6.AbilitySort.Option.MpAscending, PrKit.Ff6.AbilitySort.Option.MpDescending);
+            // `alphalores`: a new Lore goes to its alphabetical place (the seed's sort ids), not to the end
+            PrKit.Ff6.AbilitySort.KeepOrder(h, PrKit.Ff6.AbilitySort.Lore, () => BcCodes.HasFlag("alphalores"));
         }
 
         // a picture that the plugin carries (BcPlugin/art)
@@ -206,7 +208,7 @@ namespace BeyondChaos.PR
             {
                 Plugin.Features?.Update();
                 BcSeeds.Lib.Update();
-                if (Plugin.Screen.Active) { Plugin.Screen.Poll(); Plugin.Screen.Update(); }
+                if (Plugin.Screen.Active) { if (!BcHarness.MakingSeed) Plugin.Screen.Poll(); Plugin.Screen.Update(); }   // (a test's bcgen takes its own seed)
                 ChestBattles.Update();
                 BcEnemyAi.Update();
                 PrKit.Ff6.SnesStatusTicks.Track();

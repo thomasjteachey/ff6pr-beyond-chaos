@@ -129,6 +129,12 @@ def weapon_animation(rom, slot):
     return bytes(rom.data[at:at + 8]).ljust(8, b"\0")
 
 
+# BC deals any attack out as a dance's step, a Rage or a monster's: ability ids for those the PR has only as something
+# else, Bio Blast and Flash (Edgar's tools: the kit's idmap.TOOL_ATTACKS), Megahit (Shock: its LIKE_ABILITY) and Storm
+# (the Blizzard Orb's: bc_codes.blizzard_orb)
+OWN_ATTACKS = {84: 6084, 125: 6125, 126: 6126, 130: 6130}
+
+
 def port_in_process(rom, name, log, cave=False):
     """port.py's main in this process, BC's output in memory (ff6snes.MEMORY). cave: a seed of one of the cave modes."""
     import contextlib
@@ -146,6 +152,7 @@ def port_in_process(rom, name, log, cave=False):
         prof.sprite_identity = "pointer"   # a monster's sprite by its graphics pointer (ROM-free: no graphics)
         prof.monster_names = True    # BC's monster and boss names (c with m, y) onto the PR's (port_names)
         prof.character_names = True  # BC's names for the 14 characters (c, makeover) onto MSG_CHAR_NAME_* (port_names)
+        prof.spell_relocations = dict(OWN_ATTACKS)
         prof.guest_commands = True   # BC's `o` gives the guests (Ghosts, Moogles ...) commands too
         prof.guest_gear = True       # and `q` starting equipment (manage_equipment's tempchars)
         prof.metamorph_monsters = True   # BC re-rolls each monster's metamorph set and odds (port_procs)
@@ -504,6 +511,7 @@ def main():
             files.extend(f for f in gift_files if f not in files)
         esper_files, espers = bc_gifts.espers(out, data, S.rom_bytes(P.VANILLA_ROM), eff,
                                               lambda m: log.write(m + "\n"))
+        esper_files += bc_gifts.ragnarok(out, data, eff, lambda m: log.write(m + "\n"))       # (`e`: the last on their scripts)
         files.extend(f for f in esper_files if f not in files)
         if espers:
             info["espers"] = espers
@@ -570,7 +578,8 @@ def main():
                       ("coliseum", lambda: seed_info.coliseum(P.VANILLA_ROM, rom, hidden=(lambda b: b != 0)
                                                               if "fightclub" in eff.split() else (lambda b: False))),
                       (None, lambda: seed_info.monster_chests(P.VANILLA_ROM, rom, out,
-                                                                     lambda m: log.write(m + "\n"), make_missing=True))):
+                                                                     lambda m: log.write(m + "\n"), make_missing=True,
+                                                                     files=files))):
         try:
             if key:
                 info[key] = make()
