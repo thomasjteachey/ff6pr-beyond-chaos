@@ -108,6 +108,7 @@ namespace BeyondChaos.PR
             Defer("atb", () => PrKit.Ff6.SnesAtb.Patch(harmony));
             Defer("status ticks", () => PrKit.Ff6.SnesStatusTicks.Patch(harmony));
             Defer("autobattle", () => PrKit.Ff6.SnesAutobattle.Patch(harmony));
+            Defer("own-side criticals", () => PrKit.Ff6.OwnSideCriticals.Apply(harmony, "[bc]", rules));   // none between party members (kit)
             Defer("auto targets", () => PrKit.Ff6.AutoTargets.Apply(harmony, "[bc]"));   // auto acts never aim at an ally (kit)
             Defer("throw recovery", () => PrKit.Ff6.ThrowRecovery.Apply(harmony, "[bc]"));   // a throw that cannot start finishes (kit)
             if (BcMode) Defer("ability sort", () => AbilitySorting(harmony));
