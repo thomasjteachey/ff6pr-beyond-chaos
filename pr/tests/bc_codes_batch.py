@@ -22,7 +22,7 @@ DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex mis
 HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misses
 CALM = 46             # party 46: monsters that do little
 # acts by a character (command, ability): Cure, Haste, Healing Force, Runic, Pray; Fight, Fire
-AIDS, BLOWS = [(7, 31), (7, 71), (26, 222)], [(1, 1), (7, 40)]
+AIDS, BLOWS = [(7, 31), (7, 71), (26, 222)], [(7, 40)]      # (the opening's three sit in armor: no Fight)
 ACT = r"act,,P,\d+,\d*,[^,]*,%s,(?:[^,]*,){6}%s,"       # a ledger row: command and ability, the target's side
 FIRE_ROD = 147        # content ids
 XMAS, HALLOWEEN = 1009281600, 1004529600      # BC turns the holidays on by the seed's date (its number as a Unix time)
