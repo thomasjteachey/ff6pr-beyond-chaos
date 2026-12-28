@@ -5,9 +5,9 @@ using PrKit.Seeds;
 namespace BeyondChaos.PR
 {
     // The Beyond Chaos screen: the kit's options screen with BC's own rules. Seeds are numbers (BC keeps
-    // the last 10 digits), a seed has a mode (Normal first; the cave modes later), and the mode decides
-    // which flags may be on (BC's Mode.forced_flags / prohibited_flags). Every flag, ported or not, goes
-    // to BC's own randomizer, so a seed is the one BC's exe makes from the same seed, mode and flags.
+    // the last 10 digits), a seed has a mode, and the mode decides which flags may be on (BC's
+    // Mode.forced_flags / prohibited_flags). Every flag, ported or not, goes to BC's own randomizer,
+    // so a seed is the one BC's exe makes from the same seed, mode and flags.
     sealed class BcScreen : SeedScreen
     {
         public BcScreen()
@@ -126,6 +126,21 @@ namespace BeyondChaos.PR
                     ? "Left/right: change the mode." + (later.Length > 0 ? $" ({later}: later in this port.)" : "")
                     : $"Only {portedLabels} is in the port so far ({later} later)."),
             };
+        }
+
+        // tests: the seed screen, its Mode row changed step by step, as Right does, until it is `want`; the cursor on it
+        public string ModeTest(string want)
+        {
+            Show(true);
+            Row Mode() => MoreMainRows().First(r => r.Label == "Mode");
+            var seen = new List<string> { Mode().Value };
+            for (int i = 0; i < Defs.Modes.Count && modeName != want; i++)
+            {
+                Mode().Step(1, 1);
+                seen.Add(Mode().Value);
+            }
+            cursor = MainRows().FindIndex(r => r.Label == "Mode");
+            return $"mode: {string.Join(" > ", seen)}; now {modeName}";
         }
 
         // a page after Seed: the current seed's guide (tools/bc_guide.py), one row a topic, its text below

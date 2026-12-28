@@ -93,7 +93,10 @@ class Seed:
         return self.data[flag]
 
     def script(self, name):
-        return json.load(open(os.path.join(self.out, "files", *B.script_rel(name).split("/")), encoding="utf-8"))
+        """The script as the seed has it: its own file, or the game's where the seed has none (finish() writes no equal ones)."""
+        own = os.path.join(self.out, "files", *B.script_rel(name).split("/"))
+        with open(own if os.path.exists(own) else os.path.join(P.VANILLA, *B.script_rel(name).split("/")), encoding="utf-8") as f:
+            return json.load(f)
 
     def file(self, rel):
         return json.load(open(os.path.join(self.out, "files", *rel.split("/")), encoding="utf-8"))
@@ -214,7 +217,8 @@ class Notawaiter(unittest.TestCase):
                 continue
             cut = copy.deepcopy(vanilla)
             B.condense(cut)
-            self.assertFalse([o["mnemonic"] for o in cut["Mnemonics"] if o["mnemonic"] in B.SHOW or o["mnemonic"] == "Select"], name)
+            self.assertLessEqual({o["mnemonic"] for o in cut["Mnemonics"] if o["mnemonic"] in B.SHOW},
+                                 {"SetPuppet", "ExecPuppet", "SetPos", "MoveTo", "Move"}, name)       # (where everybody ends up)
             self.assertEqual(len(cut["Mnemonics"]), len(vanilla["Mnemonics"]), name)
             runs = []
             for sc in (vanilla, cut):
@@ -223,6 +227,35 @@ class Notawaiter(unittest.TestCase):
             self.assertEqual(runs[0], runs[1], name)
             checked += 1
         self.assertGreater(checked, 150)
+
+    def test_condensed_scenes_leave_the_party_where_the_scene_does(self):
+        """Every one that a room can start: a barrier sends the party back, a jump over a gap gets it across (the Phantom
+        Train's roof), the scene that ends in the castle doesn't leave it at the gate. The people too."""
+        import story_walk as SW
+        full = SW.StoryWalk(None, world=["Map_10010", "Map_10020"])
+        with tempfile.TemporaryDirectory() as out:
+            os.makedirs(os.path.join(out, "scenes"))
+            for name in B.NAW_CUT:
+                try:
+                    sc = S.load(name)
+                except KeyError:
+                    continue
+                B.condense(sc)
+                with open(os.path.join(out, "scenes", name + ".json"), "w", encoding="utf-8") as f:
+                    json.dump(sc, f)
+            short = SW.StoryWalk(out, world=["Map_10010", "Map_10020"])
+            done = set()
+            for room in sorted({r for r in full.maps.values() if r and r.lower() in full.home}):
+                for layer in sorted(f[:-5] for f in os.listdir(full.home[room.lower()]) if f.startswith(("ev_e_", "entity_default."))):
+                    for n, o, p in SW._Room({}, full.doc(room, layer)).objects:
+                        name = full.script_of.get(p.get("script_id")) if p.get("script_id") else None
+                        if name not in B.NAW_CUT or (room, name) in done:
+                            continue
+                        done.add((room, name))
+                        at = SW.At(SW.M.State(), room, (n,) + SW.W.cells(o)[0], (layer,) if layer.startswith("ev_") else ())
+                        (a, _, one), (b, _, two) = full.scene(at, name), short.scene(at, name)
+                        self.assertEqual((b.room, b.cell, b.people, two), (a.room, a.cell, a.people, one), (room, name))
+        self.assertGreater(len(done), 80)
 
 
 class Forest(unittest.TestCase):

@@ -1,8 +1,8 @@
 # Beyond Chaos port: feature audit against BC CE 6.1.3
 
-Audited 2026-11-21, measured again 2026-12-24 (repo branch `base`, on release 0.1.17): every partial, missing and
+Audited 2026-11-21, measured again 2026-12-24 and, the caves and Divergent Paths, 2026-12-27 (repo branch `base`, on release 0.1.17): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**87.0% by feature and 82.0% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**90.0% by feature and 91.6% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -114,7 +114,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | capslockoff | Mixed-case names | ported | `bc_data.py:66`, porter names | The port title-cases capitals anyway, so this code makes little difference. |
 | johnnyachaotic | Music shuffled with no regard for place | ported | `bc_music.py:337` (same path as johnnydmad) | Not run in game. |
 | johnnydmad | New music | tested | logs/20261121-010252_bc-music: "[bc music] 98 songs (82 BC's) ...", "ch1 PR 25 (track) -> slot 14 boss "Breath of Fire II - Dying Corpse""; bc-music-2 "level peak 7983" | QA-flagged run. The per-formation battle-song check failed (`ch1 PR \d+ (battle)` = 0). |
-| notawaiter | Cutscenes skipped up to Kefka at Narshe | tested | `bc_events.py:1502` (157 scenes condensed) | In game it failed: logs/20261121-033438_bc-ev-C@deck timed out after 600 s of pressing through (last state "ScenarioFlag1 11 = 0"), and bc-events-all's check also got 0. The check was wrong (SF1 11 isn't set by the opening; the cut opening reached sc_e_0001_5): bc-9's ev-naw runs two cut scenes (sc_e_0117_1, sc_e_0059) for their flags instead. Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-naw, the cut scenes sc_e_0117_1 and sc_e_0059 set "ScenarioFlag1 87 = 1" / "44 = 1"; bc-ev-letters "pay 2500: paid", "ScenarioFlag3 4 = 1" (2026-11-21). |
+| notawaiter | Cutscenes skipped up to Kefka at Narshe | tested | `bc_events.py:1502` (157 scenes condensed) | In game it failed: logs/20261121-033438_bc-ev-C@deck timed out after 600 s of pressing through (last state "ScenarioFlag1 11 = 0"), and bc-events-all's check also got 0. The check was wrong (SF1 11 isn't set by the opening; the cut opening reached sc_e_0001_5): bc-9's ev-naw runs two cut scenes (sc_e_0117_1, sc_e_0059) for their flags instead. Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-naw, the cut scenes sc_e_0117_1 and sc_e_0059 set "ScenarioFlag1 87 = 1" / "44 = 1"; bc-ev-letters "pay 2500: paid", "ScenarioFlag3 4 = 1" (2026-11-21). Up to 0.1.17 a cut scene left the party and the people where it began: 36 of 138 cut scenes closed or opened other ways than the whole ones (the jump on the Phantom Train's roof, Doma's inner room). The kit's `pr_scene_cut` puts everybody where the whole scene leaves them; `tests/test_bc_events.py`; played 20261227-234038 (27 of 28), 20261228-035124 (the leader in color again) and -051413 (the merchant). Up to 0.1.19 the 14 cut scenes that darken people (`HideMob`), among them the first scene of each of the three ways, left the party's leader a black shadow on every map after it; seen in the game and fixed in the same tool. (2026-12-28) |
 | remonsterate | Monster pictures from other games | tested | logs/20261121-025657_bc-art-2b.harness.txt:140 "mn_ff6_001/MN_FF6_001_B000 ... (the seed's)" | Intermediate preset, seed 1234567890. |
 
 **Battle**
@@ -154,7 +154,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | morefanatical | A harder Fanatics' Tower (inside `d`) | tested | tools/bc_tower.py; tests/test_bc_tower.py (3 of its seeds) | The three extra floors and their treasure rooms, their doors, Warp in the rooms. With `d`, as BC has it. In game: the climb from the first floor to the top over the three added floors, an added treasure room's chest and its door to another floor (logs/20261226-072833_bc-tower4@laptop+bc.harness.txt `bc-tower-fanatics`, `-fanatics-room`). In the Advanced preset. |
 | nomiabs | No monster boxes | ported | porter | |
 | randomboost | Stronger randomization | ported | it only changes BC's draws | |
-| thescenarionottaken | Divergent paths | missing | bc.md:26 (0%) | In the Chaotic preset. BC still applies `diverge()` (549 writes), and what the porter carries of it is unchecked. |
+| thescenarionottaken | Divergent paths | tested | `tools/bc_divergent.py` (the 549 writes, sorted), `bc_divergent_story.py`, `bc_divergent_world.py` + `data/bc_divergent_world.json`, `BcEvents.cs`; `tests/test_bc_divergent.py`: all three ways walked offline from the raft to Narshe and on to the meeting, with every other story flag on and off | In the Chaotic preset. The game's own scenes with BC's people and words; the world map's 1126 cells. Played in the game on seed 4242424242 with batch `bc-divergent` (`tests/bc_divergent_batch.py`), scene by scene, all three ways to the meeting: Terra 20261227-133433, -180826, 20261228-082158 (Gau comes in the first fight, is fed and joins); Sabin -162843, -201050, 20261228-051413 (with cutscene skips on); Locke -194813, 20261228-003436; Sabin's way with cutscene skips 20261227-234038 (27 of 28), 20261228-035124 (the leader in color again) and -051413 (the merchant). Rooms stay the remaster's (BC redraws 865 cells in 11 of them, the ways through are the same). Unlike the SNES, Locke can't leave by the Figaro cave without Celes. (2026-12-28) |
 | worringtriad | Start in the World of Ruin | tested | logs/20261121-025657_bc-ev-B PASS: "party 7:Lv24 12:Lv26 ... gil 51854 ... lores 9" | |
 
 **Characters**
@@ -205,9 +205,9 @@ though those three are `partial` anyway. The weighted figure below is also given
 
 | Feature | What BC does | Status | Evidence | Note |
 |---|---|---|---|---|
-| ancientcave | Ancient Cave (BC:ancient.py) | missing | bc.md:25 | Same work as the modes. |
-| speedcave | Speed Cave | missing | same | |
-| racecave | Race Cave | missing | same | |
+| ancientcave | Ancient Cave (BC:ancient.py) | tested | the mode of the same name, (c) | Same work as the modes, which force these flags. |
+| speedcave | Speed Cave | tested | same | |
+| racecave | Race Cave | tested | same | |
 
 **Holiday** (BC turns these on itself when the seed number, read as a Unix time, falls on Dec 24-25 or Oct 31: BC:randomizer.py:5530-5536. An empty seed is the current time, so players will hit them.)
 
@@ -222,14 +222,14 @@ though those three are `partial` anyway. The weighted figure below is also given
 |---|---|---|---|---|
 | normal | The story as usual | tested | every bcgen line, e.g. bc-data "bcgen 3141592653 normal Chaotic Player: ... check: 164/164 rows as the seed's" | |
 | katn | Up to Kefka at Narshe: random starting espers, fixed Lete River encounters, no Charm drops, the game ends at the fight. Prohibits d k r airship alasdraco worringtriad mimetime morefanatical lessfanatical regionofdoom fightclub | tested | `bc_events.py` `katn` (BC's espers from its code at 0x305000 as GetItem in the opening; the raft's rolls always fight; sc_e_0259_1's win -> THE END, `race_end`), `BcEvents.cs` BC:raceover; tests `test_katn_espers_and_lete_river`, `test_race_modes_end_on_the_end`, `test_the_end_is_the_games_own_screen`; no Charm drops ride on BC's own drop data | The race ends as BC's does: BC stops the music and runs event command BB (E5/F400), THE END on black, which never lets go: no staff roll and no save (measured 2026-12-24 by running BC's own bytes at the start of the ROM's opening). Here: the PR's own THE END letters (Map_40012, `ev_e_1032`) after the race's time, seed and flags, then the title. Tested in game before that change: the starting espers (logs/20261121-053907_bc-race.harness.txt 05:44:17 "magicite [62 63 65 67 72 77]" right after New Game: BC's six, as PR content ids); 2026-11-26 bc-race-3 (logs/20261126-005045_bc-race-3.harness.txt): New Game with the espers, then the real fight (sc_e_0259's EncountBoss, killed), its after-battle script -> "race over (katn): 0:00:44", the end screen's text, "race over: at the title". Selectable on the seed screen since (bc_flags_export.py PORTED_MODES). The new end in game on 2026-12-26 (logs/20261226-002913_bc-events-ui-races@laptop+bc.harness.txt `bc-events-ui-katn`): "race over (katn): 0:00:41", "Kefka has fallen at Narshe", THE END on black (picture), then the title. The Lete River's forced fights: not run in game. |
-| ancientcave | Long cave (forces ancientcave) | missing | bc.md:25 | |
-| speedcave | Medium cave | missing | bc.md:25 | |
-| racecave | Short cave | missing | bc.md:25 | |
+| ancientcave | Long cave (forces ancientcave) | tested | `tools/bc_caves.py`, `bc_cave_people.py`, `bc_cave_story.py`, `BcCaves.cs`; `tests/test_bc_caves.py`; in game: logs/20261226-194553_bc-caves-ancientcave-stops@laptop+bc.log, logs/20261227-013122_bc-caves-ancientcave-start@laptop+bc.log, logs/20261227-021627_bc-caves-ancientcave-route@laptop+bc.log, logs/20261227-024918_bc-caves-ancientcave-fights@laptop+bc.log, logs/20261227-050925_bc-caves-ancientcave-end@laptop+bc.log | The two below with a longer cave: 273 rooms in seed 77001, map numbers up to 922. Played like the other two, its 47 doors from the first room to the last included; Kefka's fights to the start of the ending. |
+| speedcave | Medium cave (forces speedcave, ancientcave) | tested | the same; in game: logs/20261226-175046_bc-caves-speedcave-start@laptop+bc.log, logs/20261226-181656_bc-caves-speedcave-route@laptop+bc.log, logs/20261226-191740_bc-caves-speedcave-stops@laptop+bc.log, logs/20261226-215907_bc-caves-speedcave-end@laptop+bc.log, logs/20261227-004859_bc-caves-speedcave-fights@laptop+bc.log | One dungeon from the Falcon's deck to Kefka: BC's rooms and doors as copies of the game's rooms, rest stops with BC's people and prices, three parties, the friend who may run away, BC's faster experience. |
+| racecave | Short cave (forces racecave, speedcave, ancientcave) | tested | the same; in game: logs/20261226-152435_bc-caves-racecave-route@laptop+bc.log, logs/20261226-162541_bc-caves-racecave-stops@laptop+bc.log, logs/20261226-172120_bc-caves-racecave-end@laptop+bc.log, logs/20261226-173148_bc-caves-racecave-start@laptop+bc.log, logs/20261227-011413_bc-caves-racecave-fights@laptop+bc.log | Its leaders stay in their parties, Formation changes rows only, three last fights by parties of BC's choice, then the ending. Not carried over: the byte at 0xA0F6F (a background in the game's own Kefka call, which every cave's end jumps past) and $3EBD, a battle switch nothing in the remaster reads. |
 | dragonhunt | World of Ruin with the airship; the game ends at the 8th dragon. Forces worringtriad; prohibits j alasdraco thescenarionottaken rushforpower shadowstays strangejourney airship | tested | `bc_events.py` `dragonhunt` (each dragon's win checks all 8 flags -> THE END, as katn); worringtriad via BC's effective flags (`bc_run.effective_flags`); tests `test_race_modes_end_on_the_end`, `test_dragonhunt_starts_on_the_falcon`, `test_dragonhunt_puts_two_tower_dragons_in_reach` | Since 2026-12-24 manage_wor_skip's `dragon=` extras: the start on the Falcon with its story behind it, "But first we need to kill the dragons!", and the two tower dragons BC moves out (the Gold Dragon to the Zone Eater, the Skull Dragon to Owzer's house). Tested in game before that, 2026-11-26 (bc-race-3): New Game starts in the World of Ruin (map 2, events [worringtriad]); with 7 dragons' flags set, the Ice Dragon's real fight (sc_e_0779, killed) set flag 138 and ended the race ("race over (dragonhunt): 0:00:31", "All eight dragons have fallen.", back at the title). Selectable on the seed screen since. On 2026-12-26 the whole of it: the start on the Falcon and "race over (dragonhunt): 0:02:59", "All eight dragons have fallen." (logs/20261226-002913_bc-events-ui-races@laptop+bc.harness.txt `bc-events-ui-dragonhunt`). |
 
 The forced and prohibited lists in bc_flags.json match BC's options.py, BC's own bug included: a missing comma
 makes `'regionofdoom' 'morefanatical'` one string, so BC never actually prohibits those two in the cave modes. The
-lists only matter once a mode other than Normal can be picked.
+seed screen applies them to every mode.
 
 ### (d) Presets
 
@@ -241,7 +241,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | New Player | yes | tested | bc-art "bcgen 9859608359 normal New Player: ... made in 74.5 s" | Partial: c, t. |
 | Intermediate Player | yes | tested | bc-art-2b "bcgen 1234567890 normal Intermediate Player" | Partial: c, t. |
 | Advanced Player | yes | ported | bc_flags.json presets | Partial: c, t. |
-| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Missing: thescenarionottaken. Partial: c, t. |
+| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Partial: c, t. thescenarionottaken: its row. |
 | Race Easy | yes | ported | | Partial: c, t. |
 | Race Medium | yes | ported | | Partial: c, t. |
 | Race Insane | yes | ported | | Partial: c, t. |
@@ -313,7 +313,9 @@ The Note column counts the preset's flags that aren't fully carried.
 | nerf_paladin_shield | dancingmaduin | ported | bc_flags_export.py:109 |
 | start_with_random_espers, set_lete_river_encounters, the_end_comes_beyond_katn | katn | ported | See (c). |
 | the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | ported | THE END, and the `dragon=` extras; see (c). |
-| no_kutan_skip, chocobo_merchant, diverge | thescenarionottaken | missing | |
+| diverge | thescenarionottaken | tested | See its row in (b). |
+| no_kutan_skip | thescenarionottaken | n/a | Two bytes of SNES event code against a glitch speedrunners use ("Kutan skip"); the remaster runs scripts of its own there. |
+| chocobo_merchant | thescenarionottaken | n/a | BC adds the merchant to map 155 where the story never shows him: nobody sees him in BC's game either. |
 
 ### (f) Cosmetics (a view across the flags above; not counted)
 
@@ -390,10 +392,10 @@ The Note column counts the preset's flags that aren't fully carried.
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
 | (a) flags | 23 | 16 | 5 | 1 | 0 | 0 | 1 | 20.4/22 = 92.7% |
-| (b) codes (excluding the caves) | 94 | 39 | 49 | 1 | 1 | 0 | 4 | 78.6/90 = 87.3% |
-| (c) modes | 6 | 3 | 0 | 0 | 3 | 0 | 0 | 3.0/6 = 50.0% |
+| (b) codes (excluding the caves) | 94 | 40 | 49 | 1 | 0 | 0 | 4 | 79.6/90 = 88.4% |
+| (c) modes | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 6.0/6 = 100.0% |
 | (e) always-on steps | 26 | 9 | 7 | 0 | 0 | 0 | 10 | 14.6/16 = 91.3% |
-| **Total** | **149** | 67 | 61 | 2 | 4 | 0 | 15 | **116.6/134 = 87.0%** |
+| **Total** | **149** | 71 | 61 | 2 | 0 | 0 | 15 | **120.6/134 = 90.0%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -406,8 +408,6 @@ numbers are the first audit's; one that is gone is done.
 
 | # | Id | Left to do (rows) | Where | Size |
 |---|---|---|---|---|
-| 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
-| 35 | caves | ancientcave, speedcave, racecave | new bc_caves | L |
 | 36 | ingame | Ported with no in-game pass: f, l, m, q, r, christmas, halloween's lines, the poem, passwords, hints, Gau's auto-recruit, an auction sale, an N-times command, the sprite codes, katn's Lete River fights, `y`'s Phoenix Cave; a story-path run of a seed | batches | M |
 | 40 | visuals | `c`: the townspeople in BC's new character palettes (the SNES draws them in the same ones). Each PR picture set needs its SNES palette's number: matching people by their spot gives 79 of about 170 sets, 16 of those with more than one answer | the kit's `event_translate.sprite_assets`, `PaintedTextures.cs` | M |
 
@@ -417,7 +417,9 @@ supernatural, the always-on texts, the auction, Gau's auto-recruit; workstream `
 effects, the engine bug probes, mementomori, the small item codes; workstream `tower`, the same day: `d`, `morefanatical`
 and the dirk; workstream `events-ui`, the same day: 12, 28, 29, 30, 33, 34, 37, 39, the race endings, monsters in event gifts,
 the seed's contents in game, original names, the party gear page, saved flag sets, the opening's colours, the esper menu;
-workstream `visuals`, the same day: 9, 17, 25, 26, 32, how a seed looks; workstream `junctions`, the same day: 15).
+workstream `visuals`, the same day: 9, 17, 25, 26, 32, how a seed looks; workstream `junctions`, the same day: 15;
+workstream `caves`, 2026-12-26: 35, the three cave modes;
+workstream `divergent`, 2026-12-27: 13, Divergent Paths).
 
 The first audit's section 4 (disagreements between it, bc_flags.json and bc.md) is settled: both now take their statuses
 and figures from here.
@@ -440,10 +442,10 @@ the effort each area takes.
 | bc-08 Sprites | 10 | 21 | 6 | 14 | 1 | 0 | 0 | 0 | 17.6/21 = 83.8% | 8.38 |
 | bc-09 Music | 10 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 1.8/2 = 90.0% | 9.00 |
 | bc-11 Junction effects | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7.0/7 = 100.0% | 8.00 |
-| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 5 | 0 | 0 | 3 | 0 | 0 | 5.0/8 = 62.5% | 7.50 |
-| bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
+| bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 8.0/8 = 100.0% | 12.00 |
+| bc-13 Divergent paths | 8 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.0/1 = 100.0% | 8.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **106.6/130 = 82.0%** |
+| **Total** | **130** | **149** | | | | | | | | **119.1/130 = 91.6%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots
