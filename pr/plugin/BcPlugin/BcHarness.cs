@@ -81,6 +81,7 @@ namespace BeyondChaos.PR
             BcEvents.Register();      // bc-events: bcev (the seed's event flags, map, party), bcflag
             BcCaves.Register();       // the cave modes: bccave (parties, runaway)
             PrKit.Ff6.HarnessStory.Register();   // storyparties and the like by our own kit, not another plugin's older copy
+            PrKit.Ff6.HarnessShop.Register();    // shopbuy, shopopen, shoplist
             BcChecks.Register();      // the kit's self-test runner: selftest SPEC ([SelfTest] methods in any BcPlugin file)
             Kit.Info("[bc] harness commands: bc, bcgen, bcapply, bccheck, bcscreen, bcguide, textwidth");
         }

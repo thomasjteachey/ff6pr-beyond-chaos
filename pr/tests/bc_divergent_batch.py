@@ -26,6 +26,7 @@ W = SW.W
 WON = " every 0.8 repeat press action"              # `there` after a fight: through the victory screen
 FALL = ["until scene battle 240", "until battle phase Play 60", "endfight", "sleep 8", "endfight"]
 KEYS = ("up", "right", "down", "left")
+BEFORE = ((0, 1), (-1, 0), (0, -1), (1, 0))       # the cell a party facing so comes from
 RAFT, HUB, CAFE, OFFER, VELDT = "Map_30390", "Map_40012", "Map_20071_4", "Map_20071_14", "sc_e_0239"
 GAU, DRIED_MEAT = 12, 24      # his status id; the meat's content id
 ITEM = 3                                            # the battle command
@@ -115,7 +116,7 @@ def requests(way, who, hub, start, run):
     base = " ".join(f"ScenarioFlag{n // 256 + 1}:{n % 256}={int(n != RAFT_SEEN)}" for n in T.SO_FAR)
     request("banon", "the story as far as the Returners' table: Banon comes along",
             ["boot", f"until seed {SEED} made in 400 check bcevgen {SEED} {f'{T.FLAG} {way.flags}'.strip()}", "bccheck",
-             "encounters cancel on", "tofield", "skipmsg on", "bcskipnaming on", "bckeep on", f"story flags {base}", "story join 2 5 6", "story leave 2",
+             "encounters cancel on", "tofield", "skipmsg on", "bcskipnaming on", "bckeep on", f"story flags {base}", "story join 2 5 6",
              f"warp {table}", there(table, 60), "freefield", "story flags AreaLocalVariable:1=1", "script sc_e_0062_1",
              there(way.map_id["Map_20081_6"], 240), "bcev"],
             [f"seed {SEED} made in", f"party {way.ids([1, 5, 6, 15])}"])
@@ -136,8 +137,8 @@ def requests(way, who, hub, start, run):
         do += [f"story join {GAU}"] if n and steps[n - 1][2] == VELDT else []      # so the later cases don't hang on that one
         if script == VELDT:                             # the wild boy shows up after a fight there, by chance, and is fed
             do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), f"fixture give {DRIED_MEAT} 9", "veldtopen", "encounters cancel off"]
-            for n_th in range(4):
-                do += ["veldtgau onfoot"] if n_th else []
+            do += ["bo encountertype off"]              # an earlier test may have left every fight a side attack: he never comes after those
+            for _ in range(4):
                 do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "veldtgau ask", "endfight", "sleep 3",
                        r"until battle phase WinResult|enemies \[[^\]]*monster \d+ [1-9]|scene field 60",
                        f"act p1 {ITEM} item:{DRIED_MEAT} e0 while-active", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
@@ -147,8 +148,16 @@ def requests(way, who, hub, start, run):
         do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), "partyheal", f"fieldcell {x} {y}"]
         ops = [m["mnemonic"] for m in way.w.script(script, spot.room)["Mnemonics"]]
         do += [f"press {KEYS[facing]} 4"] if facing is not None and "BranchByPlayerDirection" in ops else []
-        do += ["bcanswer " + " ".join(map(str, answers or (0,) * 6)), f"script {script}"]
-        if any("ショップを開く" in s for m in way.w.script(script, spot.room)["Mnemonics"] for s in m["operands"]["sValues"] if s):
+        do += ["bcanswer " + " ".join(map(str, answers or (0,) * 6))]
+        calls = [s for m in way.w.script(script, spot.room)["Mnemonics"] for s in m["operands"]["sValues"] if s]
+        if "UI非表示" in calls and then.room == spot.room and facing is not None:
+            # it takes the screen, and only the step onto its trigger gives it back at the end
+            do += [f"fieldcell {x + BEFORE[facing][0]} {y + BEFORE[facing][1]}", f"until script {script} 30 every 0.5 repeat press {KEYS[facing]} 8"]
+            began = f"matched: script {script}"
+        else:
+            do += [f"script {script}"]
+            began = f"script {script} started"
+        if any("ショップを開く" in s for s in calls):
             do += ["until shoplist: [1-9] 60 check shoplist", there(there_id, 60) + " every 0.8 repeat press cancel"]
         for i in range(fights):
             do += ([r"until scene field; map \d+ 120" + WON] if i else []) + FALL
@@ -157,7 +166,7 @@ def requests(way, who, hub, start, run):
         do += ["bcev", f"shot {NAME}-{run}-{n:02d}.png 960"]
         request(f"{n:02d}-{re.sub('^sc_(e_|bc_dv_)?', '', script)}",
                 f"{script} in {spot.room}: on to {then.room}, party {then.state.party}", do,
-                [f"script {script} started", f"{way.stands(then)}; party {way.ids(then.state.party)}"])
+                [began, f"{way.stands(then)}; party {way.ids(then.state.party)}"])
     return out, end
 
 
