@@ -140,9 +140,10 @@ def requests(way, who, hub, start, run):
         if script == VELDT:                             # the wild boy shows up after a fight there, by chance, and is fed
             do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), f"fixture give {DRIED_MEAT} 9", "veldtopen", "encounters cancel off"]
             do += ["bo encountertype off"]              # an earlier test may have left every fight a side attack: he never comes after those
-            for _ in range(3):                          # nobody may touch him before he has eaten: auto-battle hits him, and he runs
-                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "bckeep on manual", "veldtgau ask",
-                       "endfight", rf"until monster {WILD_GAU} [1-9]|scene field 30 every 0.2", f"act p1 {ITEM} item:{DRIED_MEAT} e0 turn while-active",
+            # nobody may touch him before he has eaten: auto-battle hits him, and he runs. Once he has joined, the rounds left are plain fights
+            for _ in range(3):
+                do += ["until scene battle|field state Battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "bckeep on manual", "veldtgau ask",
+                       "endfight", rf"until monster {WILD_GAU} [1-9]|scene field|battle phase WinResult 30 every 0.2", f"act p1 {ITEM} item:{DRIED_MEAT} e0 turn while-active",
                        "sleep 5", "state", "bckeep on", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
             do += ["encounters cancel on", "bcev", "eventstate ScenarioFlag1:126"]
             request(f"{n:02d}-gau", "fights on the Veldt until Gau comes: Banon and Terra meet him", do, [rf"party {way.ids([12])}"])

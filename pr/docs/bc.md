@@ -22,8 +22,8 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
 | bc-09 Music | 10 | 90% | 9.00 | johnnyachaotic in game |
 | bc-10 Testing and release | 4 | 75% | 3.00 | a playthrough of a seed |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 100% | 12.00 | nothing |
-| bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 80% | 6.40 | in game: batch `bc-divergent` |
-| **Total** (weighted: points / 130 weights) | **130** | | **117.5 = 90.4%** (2026-12-27, measured from the audit's rows) | |
+| bc-13 Divergent paths (thescenarionottaken: 549 writes, 144 dialogue lines, NPC and event tables, repacked maps) | 8 | 100% | 8.00 | nothing |
+| **Total** (weighted: points / 130 weights) | **130** | | **119.1 = 91.6%** (2026-12-28, measured from the audit's rows) | |
 
 ## Live progress (newest first)
 
@@ -36,8 +36,10 @@ section 3. The figures below are counted from it (`python -B tools/bc_audit_doc.
   - The kit's part: `scene_recast.py` (a scene with other people), `story_walk.py` (a stretch of story played offline on the
     seed's files), `battle_text.py`, `snes_world.py`.
   - `tests/test_bc_divergent.py` walks all three ways from the raft to the meeting in Narshe, with every other story flag on
-    and off. `tests/bc_divergent_batch.py OUT.json` writes the game batch from the same walk. Not played yet.
-  - Found on the way and fixed: `notawaiter`'s cut scenes left everybody where the scene began (`pr_scene_cut`). With
+    and off. `tests/bc_divergent_batch.py OUT.json` writes the game batch from the same walk; all
+    three ways passed in the game on 12-27 and 12-28 (their logs: the row of `thescenarionottaken` in [bc-audit.md](bc-audit.md)).
+  - Found on the way and fixed: `notawaiter`'s cut scenes left everybody where the scene began, and 14 of them left the
+    party's leader a black shadow (`pr_scene_cut`). With
     `remonsterate` the porter measured the new pictures where BC's image doesn't have them, and in the fights BC makes about
     60 monsters stood wrong, some by more than 50 pixels (`bc_seed` gives it the boxes). The player's generator lacked three
     of the 616 doors by which a room keeps its area's song (`bc_music.DOORS_FILE`).
