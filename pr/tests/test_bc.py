@@ -883,6 +883,31 @@ class BcGifts(unittest.TestCase):
         self.assertTrue(self.lines()[self.G.name_key(self.G.SWORD)].endswith("Raiden"))
         self.assertEqual(G.espers(self.out, bytes(rom), bytes(van), "t", log=lambda m: None), ([], {}))   # no y
 
+    def test_ragnaroks_esper_waits_in_the_tower(self):
+        """`e` (manage_espers): the smith makes the sword unasked, MagiMaster's end gives the esper (`y`: its trade)."""
+        import idmap as M
+        G = self.G
+        rom = bytearray(0x400000)
+        self.assertEqual((G.moved_ragnarok(rom), G.ragnarok(self.out, bytes(rom), "t", log=lambda m: None)), (None, []))
+        rom[0xC0B37:0xC0B3C] = bytes([0xB2, 0x58, 0x0B, 0x02, 0xFE])                       # BC's own bytes (manage_esper_ragnarok)
+        rom[0xC0B3D:0xC0B54] = bytes([0xB2, 0xA9, 0x5E, 0x00, 0x5C, 0xF4, 0x67, 0xB2, 0xD5, 0x9A, 0x02, 0x4B, 0x6A, 0x85,
+                                      0xB2, 0xD5, 0x9A, 0x02, 0xF4, 0x8D, 0x86, 0x36 + 12, 0xFE])
+        rom[0xC557B + 10:0xC557B + 14] = bytes([0xB2, 0x3D, 0x0B, 0x02])
+        self.assertEqual(G.moved_ragnarok(rom), 12)
+        files = G.ragnarok(self.out, bytes(rom), "e", log=lambda m: None)
+        self.assertEqual({os.path.basename(f) for f in files}, {"sc_e_0873.json", "sc_e_0881_1.json"})
+        self.assertLessEqual(set(files), set(G.files()))                                   # (listed: the game reads them)
+        ops = self.script("sc_e_0873")["Mnemonics"]
+        at, seen, given = 0, [], []
+        while ops[at]["mnemonic"] != "Exit":                                               # (the scene as it plays)
+            m, seen = ops[at], seen + [ops[at]["mnemonic"]]
+            if m["mnemonic"] == "GetItem":
+                given.append(m["operands"]["iValues"][0])
+            at = m["operands"]["iValues"][0] + 1 if m["mnemonic"] == "Jump" else at + 1
+        self.assertEqual((given, "Select" in seen, "SetFlag" in seen), ([G.SWORD], False, True))
+        ops = self.script("sc_e_0881_1")["Mnemonics"]
+        self.assertEqual([m["operands"]["iValues"][:2] for m in ops if m["mnemonic"] == "GetItem"], [[M.esper_content(12), 1]])
+
 
 class BcBingoAnswers(unittest.TestCase):
     """The seed screen's answers to bingoboingo's questions (BcPlugin's Bingo.cs) as BC's keywords."""

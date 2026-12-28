@@ -281,7 +281,7 @@ def scenes():
 
 
 def gifts():
-    """The Halloween seed again: what a won battle teaches, the smith's two gifts, an esper's own spells."""
+    """The Halloween seed again: what a won battle teaches, the smith's sword and MagiMaster's esper, an esper's own spells."""
     free = r"until scene field; map 10;(?!.*(title window|; script )).*field state Player 90 every 0.8 repeat press action"
     skills = [*MENU, "press down", "wait 10", "press action", "wait 30", "press action", "wait 60", "press action", "wait 40"]
     return [
@@ -289,12 +289,15 @@ def gifts():
         case("rage-won", "o and w: a won battle teaches its monsters' Rages",
              ["fixture leave 31 32", "fixture join 9", "bcskills", f"battle {CALM} normal", *FIGHT, "units", "endfight", "until end judgment Win 60", FIELD, "bcskills"],
              [r"last rages: rages [\d,]+ \([1-9]\d* taught\)"], fail=r"Exception|\[Error"),
-        case("smith", "e: the smith's esper or sword, each what the seed says",
+        case("smith", "e: the smith makes the sword unasked, MagiMaster's end gives the esper",
              # (the room holds the smith and his scene once ScenarioFlag2 156 is set: the World of Ruin with Terra's party)
-             ["bcflag ScenarioFlag2 41 1", "bcflag ScenarioFlag2 156 1", "warp 10 1", r"until scene field; map 10;(?!.*script ).*field state Player 40", "bcmsg E0873_00_010_a_01", "bcmsg MSG_WEAPON_NAME_25",
-              "bcanswer 0", "script sc_e_0873", "sleep 2", free, "bcselects", "bcev",
-              "bcflag ScenarioFlag2 161 0", "bcanswer 1", "script sc_e_0873", "sleep 2", free, "bcselects", "fixture items 121"],
-             [r"menus: \S", r"magicite \[\d", r"fixture items: .*121x1"], fail=r"Exception|\[Error"),
+             ["bcflag ScenarioFlag2 41 1", "bcflag ScenarioFlag2 156 1", "warp 10 1", r"until scene field; map 10;(?!.*script ).*field state Player 40", "bcmsg E0873_00_010_a_01", "bcmsg E0402_00_403_a_05",
+              "bcselects", "script sc_e_0873", "sleep 2", free, "bcselects", "fixture items 121", "bcev",
+              "story join 2 5", "skipmoves all", "warp 486 1", r"until scene field; map 486;(?!.*script ).*field state Player 40", "partyheal", "script sc_e_0881",
+              "until scene battle 60 every 0.8 repeat press action", "until battle phase Play 60", "units", "until (end judgment Win|scene field; map) 90 every 2 repeat enemyhp 1",
+              "until script sc_e_0881_1 30", "sleep 4", "shot bc-codes-tower-esper.png 1280",
+              r"until scene field; map 486;(?!.*script ).*field state Player 60 every 0.8 repeat press action", "bcev"],
+             [r"fixture items: .*121x1", r"magicite \[\]", r"script sc_e_0881 started", r"magicite \[\d"], fail=r"menus: \S|Exception|\[Error"),
         case("esper-spells", "e: an esper teaches the spells the seed's guide lists",
              ["giveespers all", "freefield", *skills, "press shortcut", "wait 60", "shot bc-codes-esper-spells-1.png 1280", "press cancel", "wait 30",
               "press right", "wait 12", "press shortcut", "wait 60", "shot bc-codes-esper-spells-2.png 1280", "press cancel", "wait 30",

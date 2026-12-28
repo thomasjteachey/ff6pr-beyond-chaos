@@ -505,6 +505,7 @@ def main():
             files.extend(f for f in gift_files if f not in files)
         esper_files, espers = bc_gifts.espers(out, data, S.rom_bytes(P.VANILLA_ROM), eff,
                                               lambda m: log.write(m + "\n"))
+        esper_files += bc_gifts.ragnarok(out, data, eff, lambda m: log.write(m + "\n"))       # (`e`: the last on their scripts)
         files.extend(f for f in esper_files if f not in files)
         if espers:
             info["espers"] = espers
