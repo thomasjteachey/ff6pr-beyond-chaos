@@ -22,8 +22,11 @@ is no release yet.**
 
 ## Build
 
-Needs Windows, FF6 PR with BepInEx 6 and Magicite installed, .NET 6 SDK, Python 3.12 and the US v1.0 SNES
+Needs Windows, FF6 PR with BepInEx 6 and Magicite installed, the .NET SDK (8 or newer), Python 3.12 and the US v1.0 SNES
 ROM (`rom/vanilla/`). None of these are in this repository; players need no ROM.
+
+The plugin runs on .NET 6 (BepInEx's runtime), but its source and the kit's are C# 12, so the .NET 6 and 7
+SDKs can't build it: use the .NET 8 SDK or newer.
 
     git clone --recurse-submodules <this repo>
     cd pr && python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
