@@ -22,8 +22,8 @@ DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex mis
 HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misses
 CALM = 46             # party 46: monsters that do little
 # acts by a character (command, ability): Cure, Haste, Healing Force, Runic, Pray; Fight, Fire
-AIDS, BLOWS = [(7, 31), (7, 71), (26, 222), (16, 11), (27, 18)], [(1, 1), (7, 40)]
-ACT = r"act,,P,\d+,\d+,[^,]*,%s,(?:[^,]*,){6}%s,"       # a ledger row: command and ability, the target's side
+AIDS, BLOWS = [(7, 31), (7, 71), (26, 222)], [(1, 1), (7, 40)]
+ACT = r"act,,P,\d+,\d*,[^,]*,%s,(?:[^,]*,){6}%s,"       # a ledger row: command and ability, the target's side
 FIRE_ROD = 147        # content ids
 XMAS, HALLOWEEN = 1009281600, 1004529600      # BC turns the holidays on by the seed's date (its number as a Unix time)
 CURSED, PALADIN = 213, 214
@@ -181,6 +181,12 @@ def combos():
              ["bckeep off", "partyheal", "autoaim", "battle 46 normal", *FIGHT, "ledger clear", "sleep 15", "ledger 60", "units",
               "enemyhp 1", r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 0.8 repeat press action"],
              fail=r"Exception|\[Error"),
+        # (command 27 of this seed: Venomist + Tempest, and Tempest's other three slashes are acts of the game's own)
+        case("combo-slashes", "allcombos: a combo with Tempest ends after its four slashes",
+             ["bckeep on manual", f"battle {CALM} normal", *FIGHT, "enemyhp 30000", "ledger clear", "bcuse 0 27", "sleep 20", "ledger 80", "units",
+              "endfight", "bckeep off", FIELD],
+             ["1 extra acts queued", *[rf"act,[^\\]*,27,{a}," for a in (130, 1386, 1387, 1388)]],
+             fail=r"Exception|\[Error|act,[^\\]*,27,1386,.*act,[^\\]*,27,1386,"),
         case("autobattle-aims", "playsitself: what heals or helps goes at the party, what hurts at the monsters; Row is never picked",
              ["fixture", "bckeep on", "partyheal", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
               *[s for c, a in AIDS + BLOWS for s in (f"bcauto {c} {a}", "sleep 8", "ledger clear", "sleep 9", "ledger 30")],

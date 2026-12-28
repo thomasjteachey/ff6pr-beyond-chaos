@@ -20,7 +20,9 @@ namespace BeyondChaos.PR
     // shares the player's list, so clearing it changed every act of the command (bc-selftest-4: "Arise +
     // Cyclonic" cast Cyclonic twice, three rounds of it Cyclonic six times). Acts the PR makes itself from
     // an act (a random command's pick: BattleFunction46.CreateAbility) carry no command, so they never
-    // come back here.
+    // come back here. Those it makes with the command (Flurry's and Tempest's other three slashes, the relics' further
+    // jumps: ActType.Interrupt) are a part of the act and no new order: taken for one, each slash of "Venomist + Tempest"
+    // brought another Tempest, and the turn never ended (bc-codes-1u, 2026-12-28).
     // BC's targeting variants are data (the row's ability is a copy with the command's targeting:
     // only self, everyone...), except "a random one" (BC's 0xC0, and a side on a skill that hits one):
     // the SNES hits one unit of the chosen ones at random, so each act here keeps one of its targets.
@@ -102,6 +104,7 @@ namespace BeyondChaos.PR
                 if (s == null || cmd == null) return;
                 if (!TestCommands.TryGetValue(cmd.Id, out var test) && !s.Commands.ContainsKey(cmd.Id)) return;
                 var c = test.Command ?? s.Commands[cmd.Id];
+                if (battleActData.CurrentActType != BattleActData.ActType.Normal) return;
                 if (battleActData.isCounter || battleActData.isCopiedAct || battleActData.AttackUnitData?.TryCast<BattlePlayerData>() == null) return;
                 var (inner, randomTarget) = test.Command != null ? (test.Inner, test.RandomTarget) : Extras(cmd.Id);
                 var targets = battleActData.TargetUnitDatas;
