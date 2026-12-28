@@ -21,6 +21,9 @@ WON = ["until end judgment Win 120 every 2 repeat enemyhp 1", FIELD]
 DRAGON = 94           # party 94: one Fossil Dragon, which the game's Suplex misses; it makes zombies of the party: last in its seed
 HEAVY = 14            # party 14: two monsters 47, which the game's Suplex misses
 CALM = 46             # party 46: monsters that do little
+# acts by a character (command, ability): Cure, Haste, Healing Force, Runic, Pray; Fight, Fire
+AIDS, BLOWS = [(7, 31), (7, 71), (26, 222), (16, 11), (27, 18)], [(1, 1), (7, 40)]
+ACT = r"act,,P,\d+,\d+,[^,]*,%s,(?:[^,]*,){6}%s,"       # a ledger row: command and ability, the target's side
 FIRE_ROD = 147        # content ids
 XMAS, HALLOWEEN = 1009281600, 1004529600      # BC turns the holidays on by the seed's date (its number as a Unix time)
 CURSED, PALADIN = 213, 214
@@ -178,11 +181,18 @@ def combos():
              ["bckeep off", "partyheal", "autoaim", "battle 46 normal", *FIGHT, "ledger clear", "sleep 15", "ledger 60", "units",
               "enemyhp 1", r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 0.8 repeat press action"],
              fail=r"Exception|\[Error"),
+        case("autobattle-aims", "playsitself: what heals or helps goes at the party, what hurts at the monsters; Row is never picked",
+             ["fixture", "bckeep on", "partyheal", f"battle {CALM} normal", *FIGHT, "enemyhp 30000",
+              *[s for c, a in AIDS + BLOWS for s in (f"bcauto {c} {a}", "sleep 8", "ledger clear", "sleep 9", "ledger 30")],
+              "bcauto off", "units", "endfight", "bckeep off", FIELD],
+             [ACT % (rf"{c},{a}", side) for acts, side in ((AIDS, "P"), (BLOWS, "E")) for c, a in acts],
+             fail=r"Exception|\[Error|" + ACT % ("(?:" + "|".join(f"{c},{a}" for c, a in AIDS) + ")", "E") + "|" + ACT % ("5,4", ".")),
         case("rushforpower", "rushforpower: any damage starts the second half of the fight with Vargas",    # (the scene's own three)
              ["tofield", "bcjoin 1", "fixture leave 31 32", "bcjoin 2", "bcjoin 5", "fixture join 2 5", "fixture", "warp 343", "until map 343; 30", "freefield",
-              "bckeep on", "script sc_e_0055", *FIGHT, "units", r"until calls \[[^\]]*バトル参戦：マッシュ 120 check bcev", "units",
+              # (Vargas can't be reached before his two bears are gone)
+              "bcauto 1 1", "bckeep on", "script sc_e_0055", *FIGHT, "unithp e0 1", "unithp e1 1", "units", r"until calls \[[^\]]*バトル参戦：マッシュ 120 check bcev", "units",
               r"until calls \[[^\]]*バルガスで離脱 60 check bcev", "sleep 8", "units",
-              r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 1 repeat enemyhp 1", "bckeep off", "tofield", "bcev"],
+              r"until scene field; map [1-9]\d*;(?!.*(title window|; script )) 120 every 1 repeat enemyhp 1", "bckeep off", "bcauto off", "tofield", "bcev"],
              [r"calls \[[^\]]*バトル参戦：マッシュ", r"calls \[[^\]]*バルガスで離脱"], fail=r"Exception|\[Error"),
         case("randombosses", "randombosses: a boss's skills are the seed's",
              ["bckeep on manual", "battle 446 normal", *FIGHT, "units", "ledger clear", "sleep 25", "ledger 60", 
