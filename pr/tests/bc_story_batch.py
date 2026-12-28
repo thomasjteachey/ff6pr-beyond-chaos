@@ -40,7 +40,8 @@ def end():
         case("story-end", "the last battle, all its levels, and the ending, back to the title",
              ["storyparties 1 1,2,5,6 7,8,9,10 3,4,11,12", f"warp {LAST_ROOM}", rf"until scene field; map {LAST_ROOM};{FREE}.*field state Player 40",
               "skipmsg on", "bckeep on", f"script {LAST_FIGHT}", *FIGHT, "units", "shot bc-story-last-1.png 1280",
-              f"until script {ENDING} 400 every 6 repeat endfight", "bckeep off", "shot bc-story-ending-0.png 960",
+              # (a first form ended in the fight's first moments makes the game's own script throw once: bc_caves_batch's too)
+              "sleep 10", f"until script {ENDING} 400 every 10 repeat endfight", "bckeep off", "shot bc-story-ending-0.png 960",
               *[s for n in range(1, 13) for s in ("sleep 10", "press action", "press action", "state", f"shot bc-story-ending-{n}.png 640")],
               "until title window 900 every 1 repeat press action", "state", "shot bc-story-title.png 960"],
              [f"script {ENDING}", "title window"], fail=r"Exception|\[Error"),
