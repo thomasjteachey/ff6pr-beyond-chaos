@@ -26,9 +26,11 @@ W = SW.W
 WON = " every 0.8 repeat press action"              # `there` after a fight: through the victory screen
 FALL = ["until scene battle 240", "until battle phase Play 60", "endfight", "sleep 8", "endfight"]
 KEYS = ("up", "right", "down", "left")
+UP = 0
 BEFORE = ((0, 1), (-1, 0), (0, -1), (1, 0))       # the cell a party facing so comes from
 RAFT, HUB, CAFE, OFFER, VELDT = "Map_30390", "Map_40012", "Map_20071_4", "Map_20071_14", "sc_e_0239"
 GAU, DRIED_MEAT = 12, 24      # his status id; the meat's content id
+WILD_GAU = 549                # the monster he is after a fight on the Veldt, until he joins
 ITEM = 3                                            # the battle command
 PLAYABLE = range(1, 15)                             # who `story join` can bring in
 RAFT_SEEN = 102                                     # ScenarioFlag1: Ultros has been met on the river
@@ -138,10 +140,10 @@ def requests(way, who, hub, start, run):
         if script == VELDT:                             # the wild boy shows up after a fight there, by chance, and is fed
             do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), f"fixture give {DRIED_MEAT} 9", "veldtopen", "encounters cancel off"]
             do += ["bo encountertype off"]              # an earlier test may have left every fight a side attack: he never comes after those
-            for _ in range(4):
-                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "veldtgau ask", "endfight", "sleep 3",
-                       r"until battle phase WinResult|enemies \[[^\]]*monster \d+ [1-9]|scene field 60",
-                       f"act p1 {ITEM} item:{DRIED_MEAT} e0 while-active", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
+            for _ in range(3):                          # nobody may touch him before he has eaten: auto-battle hits him, and he runs
+                do += ["until scene battle 120 every 0.4 repeat veldtwalk", "until battle phase Play 60", "bckeep on manual", "veldtgau ask",
+                       "endfight", rf"until monster {WILD_GAU} [1-9]|scene field 30 every 0.2", f"act p1 {ITEM} item:{DRIED_MEAT} e0 turn while-active",
+                       "sleep 5", "state", "bckeep on", there(here_id, 240) + WON, "sleep 2", there(here_id, 240) + WON]
             do += ["encounters cancel on", "bcev", "eventstate ScenarioFlag1:126"]
             request(f"{n:02d}-gau", "fights on the Veldt until Gau comes: Banon and Terra meet him", do, [rf"party {way.ids([12])}"])
             continue
@@ -153,6 +155,9 @@ def requests(way, who, hub, start, run):
         if "UI非表示" in calls and then.room == spot.room and facing is not None:
             # it takes the screen, and only the step onto its trigger gives it back at the end
             do += [f"fieldcell {x + BEFORE[facing][0]} {y + BEFORE[facing][1]}", f"until script {script} 30 every 0.5 repeat press {KEYS[facing]} 8"]
+            began = f"matched: script {script}"
+        elif any("ショップを開く" in s for s in calls):      # a shop gives control back to a talk only: they speak to its keeper
+            do += [f"press {KEYS[UP]} 4", f"until script {script} 30 every 0.5 repeat press action"]
             began = f"matched: script {script}"
         else:
             do += [f"script {script}"]
