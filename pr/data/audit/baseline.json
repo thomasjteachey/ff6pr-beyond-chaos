@@ -1,4 +1,6 @@
 {
  "about": "Findings of the beyond-chaos offline audit that are known, each with why. A finding that is fixed must leave this file: the audit lists it as FIXED until it does.",
- "accepted": {}
+ "accepted": {
+  "damage/differs/ability:199": "right: Beyond Chaos's code u has the Blizzard Orb cast another spell, and bc_codes.py writes that spell into the row of Storm, which only the orb cast (2026-12-27)"
+ }
 }
