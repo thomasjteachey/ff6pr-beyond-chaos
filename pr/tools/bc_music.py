@@ -102,12 +102,13 @@ def tracklist():
 MAP_PAIRS_FILE = MUSIC.MAP_PAIRS_FILE
 map_pairs, HOW_RANK, pair_rank, same_world = MUSIC.map_pairs, MUSIC.HOW_RANK, MUSIC.pair_rank, MUSIC.same_world
 door_graph, inherit_kept = MUSIC.door_graph, MUSIC.inherit_kept
-DOORS_FILE = "bc_music_doors.json"       # a generator bundle's copy of door_graph() (it has not every room's layers)
+DOORS_FILE = "bc_music_doors.json"       # a generator bundle's copy of door_graph()'s {room: rooms} (bundle_data)
 
 
 def bundle_data(tools_dir):
-    """For tools/bc_bundle.py: the map pairs and the doors bc_music needs into the generator's tools/; and FF6's
-    resident waveforms into the generator's data/ (from the developer's ROM; the user may ship them)."""
+    """For tools/bc_bundle.py: the map pairs and the rooms' doors bc_music needs, compact, into the generator's tools/
+    (a player's generator lacks the story layers some doors are in); and FF6's resident waveforms into the
+    generator's data/ (from the developer's ROM; the user may ship them)."""
     pairs = map_pairs() or {}
     compact = {}
     for k, v in pairs.items():
@@ -120,7 +121,7 @@ def bundle_data(tools_dir):
     with open(os.path.join(tools_dir, MAP_PAIRS_FILE), "w", encoding="utf-8") as f:
         json.dump(compact, f, separators=(",", ":"))
     with open(os.path.join(tools_dir, DOORS_FILE), "w", encoding="utf-8") as f:
-        json.dump({room: sorted(to) for room, to in sorted((door_graph() or {}).items())}, f, separators=(",", ":"))
+        json.dump({k: sorted(v) for k, v in sorted((door_graph() or {}).items())}, f, separators=(",", ":"))
     res = resident_source()
     if isinstance(res, dict):
         data = os.path.join(os.path.dirname(tools_dir), "data")
@@ -132,11 +133,11 @@ def bundle_data(tools_dir):
 def map_overrides(vanilla, rom, log=None):
     """PR maps whose SNES map BC gave another song: {pr map id: {"from": [PR bgm ids], "slot": s}} (the kit's rules,
     with BC's event changes)."""
-    try:
-        with open(os.path.join(HERE, DOORS_FILE), encoding="utf-8") as f:
-            graph = {room: set(to) for room, to in json.load(f).items()}
-    except OSError:
-        graph = None                   # a checkout: worked out from the game's rooms
+    own = os.path.join(HERE, DOORS_FILE)
+    graph = None
+    if os.path.exists(own):
+        with open(own, encoding="utf-8") as f:
+            graph = json.load(f)
     return MUSIC.map_overrides(vanilla, rom, log, EVENT_MAPS, graph)
 
 

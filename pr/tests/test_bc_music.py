@@ -169,12 +169,8 @@ class Compact(unittest.TestCase):
                  "32": [pair(500, how="exits", cross=True, coverage=0.91234)]}
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(M, "map_pairs", return_value=pairs), \
-                    mock.patch.object(M, "door_graph", return_value={"b": {"a", "c"}, "a": {"b"}}), \
                     mock.patch.object(M, "resident_source", return_value=None):
                 path = M.bundle_data(d)
-            with mock.patch.object(M, "HERE", d), mock.patch.object(M.MUSIC, "map_overrides") as rules:
-                M.map_overrides(b"", b"")
-            self.assertEqual(rules.call_args.args[-1], {"a": {"b"}, "b": {"a", "c"}})     # the rooms' doors, as shipped
             got = json.load(open(path, encoding="utf-8"))
             self.assertEqual(got["16"], [[500, 0, "tiles", 0.8], [501, 0, "manual", 0.5]])   # one per PR map: its best
             self.assertEqual(got["32"], [[500, 1, "exits", 0.912]])
@@ -182,6 +178,19 @@ class Compact(unittest.TestCase):
                 back = M.map_pairs()
         self.assertEqual(back["16"][1], {"pr_id": 501, "cross": False, "how": "manual", "coverage": 0.5})
         self.assertTrue(back["32"][0]["cross"])
+
+    def test_doors_travel(self):
+        """The rooms' doors: the bundle's copy is what the area songs use, never the player's incomplete files."""
+        doors = {"Map_1": {"Map_3", "Map_2"}, "Map_2": {"Map_1"}}
+        want = {"Map_1": ["Map_2", "Map_3"], "Map_2": ["Map_1"]}
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(M, "map_pairs", return_value={}), mock.patch.object(M, "door_graph", return_value=doors), \
+                    mock.patch.object(M, "resident_source", return_value=None):
+                M.bundle_data(d)
+            for here, graph in ((d, want), (os.path.join(d, "none"), None)):
+                with mock.patch.object(M, "HERE", here), mock.patch.object(M.MUSIC, "map_overrides") as kit:
+                    M.map_overrides(b"", b"")
+                self.assertEqual(kit.call_args.args[4], graph)
 
     def test_old_compact_reads(self):
         with tempfile.TemporaryDirectory() as d:
