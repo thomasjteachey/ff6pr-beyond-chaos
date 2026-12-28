@@ -18,7 +18,7 @@ from seed_live import (MESSAGE_FILES, AI_SLOTS, MASTER_PATH, MESSAGE_PATH,  # no
 # rows (tools/bc_commands.py), so every seed carries the whole table and undoes the last one's
 # + BC's starting gil (bc_data: initialize_data) and bc-events' new scripts' rows (script: ids 9200-9299, mimetime)
 # + the rooms `d` makes and the doors `strangejourney` moves (bc_rooms: map_script, script; map is the kit's)
-MANAGED_TABLES = sorted(set(seed_live.MANAGED_TABLES) | {"command", "initialize_data", "script", "map_script"})
+MANAGED_TABLES = sorted(set(seed_live.MANAGED_TABLES) | {"command", "initialize_data", "script", "map_script", "gps_point"})
 
 MOD = "BeyondChaos"          # the Magicite folder (StreamingAssets/Magicite/BeyondChaos)
 BASELINE = "bc_baseline.json"

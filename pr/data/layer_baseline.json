@@ -5,6 +5,7 @@
  ],
  "mod": "bc",
  "upstream_modules": [
+  "ancient",
   "appearance",
   "bcg_junction",
   "character",

@@ -20,7 +20,9 @@ namespace BeyondChaos.PR
     //    - Dances: a won battle teaches its background's dance, to the Dance holders;
     //    - BC's starting Lores (ED/F564, rerolled: bc_seed.json start_lores), to the Lore holders;
     //    - every set shared among the holders (StartSkills.Sync), on joins and every few seconds in the field.
-    //  `o` or `w`: a won battle teaches its formation's rages (BC's auto_learn_rage; the kit's SnesRages hook).
+    //    - Morph from the start for whoever holds it (enable_morph; the cave modes too, whatever the flags).
+    //  `o` or `w`: a won battle teaches its formation's rages (BC's auto_learn_rage; the kit's SnesRages hook); in the cave
+    //  modes without them only if Gau fought in it (require_gau).
     //  Learned while nobody holds the command: kept on an owned character (the save keeps it; the sync shares it with a
     //  later holder), as the SNES keeps the party's set.
     //  natural magic BC changed (bc_seed.json natural_moved): new list taught by level, the PR's built-ins it no longer
@@ -28,6 +30,7 @@ namespace BeyondChaos.PR
     // Not here: `o`'s empty starting rage list (the PR builds Gau's rages into him), Gau's auto-recruit (an event patch).
     static class BcSkills
     {
+        const int Gau = 12;
         const int BushidoJob = 3, BlitzJob = 6, LoreFirst = 140, LoreLast = 163, DanceFirst = 164;
         static int frames;
         internal static string LastSync = "", LastNatural = "", LastWin = "";
@@ -43,7 +46,7 @@ namespace BeyondChaos.PR
         public static void Patch(Harmony h)
         {
             StartSkills.Tag = SnesRages.Tag = SnesNaturalMagic.Tag = "[bc]";
-            SnesRages.LearnRagesOnWin = () => On("o", "w");
+            SnesRages.LearnRagesOnWin = () => On("o", "w") || BcCaves.On && BcCaves.Fights(Gau);
             SnesRages.Apply(h, ownTriggers: true);
             StartSkills.ApplyStartingLores(h, () => Plugin.BcMode ? BcSeeds.Active?.StartLores : null);
             Hooks.Patch(h, typeof(Last.Systems.BattleResultProvider), "Genelate", typeof(BcSkills), prefix: nameof(Result_Prefix));
@@ -156,9 +159,10 @@ namespace BeyondChaos.PR
             if (s.NaturalMoved.Count > 0)
                 try { Natural(s.NaturalMoved); } catch (Exception e) { Hooks.WarnOnce("bc-natural", e); }
             bool o = On("o"), w = On("w");
-            if (!o && !w && s.StartLores == null) return;
+            if (!o && !w && !BcCaves.On && s.StartLores == null) return;
             try
             {
+                if (o || BcCaves.On) StartSkills.GiveMorph();
                 if (s.StartLores != null) StartSkills.Teach(StartSkills.Lore, s.StartLores, queue: false);
                 if (!o && !w) return;
                 var notes = new List<string>();
