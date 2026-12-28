@@ -9,6 +9,8 @@ seed's own folder (tools/bc_seed.py). The audits read them laid over each other.
 
   lint       the kit's: a script, room object or line a file names that nothing holds
   generator  the generator's log: a step that failed while the run still ended "done" (it ends 0 either way)
+  damage     the kit's (rom-judge.md): what every attack deals in the port against what the seed's own SNES ROM makes of
+             it, run from its battle code. On the seeds marked "rom", which are made from the ROM and keep the result
   parties    tools/bc_party_refs.py: a monster party the seed sends the player to that its table lacks (a battle
              the game can't build)
   gifts      tools/bc_gifts.py check (the base: once)
@@ -27,14 +29,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PR = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import kitpath  # noqa: E402,F401  (the modding kit's tools, when it's this repository's kit/ submodule)
-from audit import checks, gate, lint, model  # noqa: E402
+from audit import checks, ff6, gate, lint, model  # noqa: E402
 
 # the presets of tests/test_bc.py's party sweep (the kinds of seed players make), a second New Player seed and one with
 # the entrances shuffled (no preset has it)
 SEEDS = [
-    {"name": "new-a", "seed": "9859608359", "preset": "New Player", "flags": ""},
+    {"name": "new-a", "seed": "9859608359", "preset": "New Player", "flags": "", "rom": True},
     {"name": "new-b", "seed": "1001", "preset": "New Player", "flags": ""},
-    {"name": "chaotic", "seed": "4242424242", "preset": "Chaotic Player", "flags": ""},
+    {"name": "chaotic", "seed": "4242424242", "preset": "Chaotic Player", "flags": "", "rom": True},
     {"name": "race", "seed": "1357913579", "preset": "Race Insane", "flags": ""},
     {"name": "doors", "seed": "77001", "preset": "New Player", "flags": "strangejourney"},
 ]
@@ -45,12 +47,17 @@ WORK = os.path.join(PR, "build", "audit")
 def make(spec, dest):
     """One seed folder, as the in-game generator makes it (ROM-free when the shipped base data is there)."""
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    if os.path.exists(os.path.join(PR, "data", "bc_base.bin")):
+    put_rom = None
+    if spec.get("rom"):
+        env["FF6_BC_ROMFREE"], put_rom = "0", ff6.keep_rom(dest, env)
+    elif os.path.exists(os.path.join(PR, "data", "bc_base.bin")):
         env["FF6_BC_ROMFREE"] = "1"
     p = subprocess.run([sys.executable, "-B", "-X", "utf8", os.path.join(HERE, "bc_seed.py"), "--seed", spec["seed"],
                         "--preset", spec["preset"], "--flags", spec["flags"], "--out", dest], cwd=PR, env=env)
     if p.returncode or not os.path.exists(os.path.join(dest, "bc_seed.json")):
         raise SystemExit(f"bc_seed.py: exit {p.returncode}, no seed folder")
+    if put_rom:
+        put_rom()
 
 
 def static_part():
@@ -100,6 +107,7 @@ PROFILE = gate.Profile(
     "beyond-chaos", __file__, PR, SEEDS, make, open_port,
     audits={
         "lint": lint.run,
+        "damage": ff6.seed_damage(),
         # Beyond Chaos's own "WARNING: Patch ..." lines are its randomizer's, the same on the SNES
         "generator": checks.log_clean("generator", "generate.log",
                                       bad=(r"Traceback \(most recent call last\)", r"^\s*warning:", r"^\s*error:",
