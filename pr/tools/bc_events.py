@@ -37,7 +37,7 @@ KEY = "BC_EV_{}_{:02d}"            # the seed's lines (system_en): BC_EV_<flag>_
 
 # the flags this module ports (BC option names), in the order apply() runs them
 # (thescenarionottaken: its own work, bc-13 "Divergent paths"; the rest of `d`, and morefanatical: bc_tower.py)
-FLAGS = ["lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
+FLAGS = ["thescenarionottaken", "lessfanatical", "shadowstays", "rushforpower", "h", "d", "j", "k", "regionofdoom", "airship",
          "worringtriad", "r", "mimetime", "notawaiter", "strangejourney", "alasdraco", "christmas", "halloween"]
 
 # ---------------------------------------------------------------------------------------------------------
@@ -54,6 +54,7 @@ NEW_SCRIPTS = {}
 NEW_LAYERS = {}
 
 MAP_REL = "{group}/Assets/GameAssets/Serial/Res/Map/{folder}/{sub}/{file}"
+BATTLE_REL = "battle_script/Assets/GameAssets/Serial/Res/Battle/BattleScript/{}.json"
 ZOZO_ARRIVAL = "sc_e_0735_1"
 
 
@@ -61,7 +62,7 @@ def script_rel(name):
     if name == ZOZO_ARRIVAL:
         # sc_e_0735 warps to map 475 (Map_30690). Map_30680 has a different script of the same name.
         return MAP_REL.format(group="map_30690", folder="Map_30690", sub="Map_30690", file=name + ".json")
-    return S.rel(name)
+    return BATTLE_REL.format(name) if name.startswith("sc_b_") else S.rel(name)
 
 
 def new_rel(name):
@@ -221,6 +222,8 @@ class Ctx:
         written = []
         for name, (rel, sc) in sorted(self.scripts.items()):
             dest = os.path.join(self.out, "files", *rel.split("/"))
+            if name not in NEW_SCRIPTS and not os.path.exists(dest) and sc == S.load_path(os.path.join(P.VANILLA, rel)):
+                continue                                    # (only looked at: the game's own does)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "w", encoding="utf-8") as f:
                 f.write(json.dumps(sc, ensure_ascii=False, separators=(",", ":")))
@@ -359,7 +362,8 @@ def _drop_prop(o, name):
 # Divergent Paths (thescenarionottaken) turns the forest around before BC shuffles it: the party comes in from the east,
 # so 132's door is on the west side and 134's way out and way back change places. The doors keep their order and their
 # part, so each is one of the usual forest's: {SNES map: {its tile there: the usual tile}}. The PR's rooms stay as the
-# game has them until Divergent Paths itself is ported (audit gap 13), so BC's links go on those doors.
+# game has them (bc_divergent_story: the party comes out of the train where Doma's forest begins), so BC's links go on
+# those doors.
 FOREST_TURNED = {132: {(6, 7): (28, 7)}, 134: {(3, 12): (11, 7), (11, 7): (12, 12)}}
 
 
@@ -1570,12 +1574,13 @@ def speaker_keys():
     cha = P.messages("story_cha", "en")
     h = _holiday()
     keys = ({k for k, v in cha.items() if v in OPERA_SPEAKERS} | set(h["santa_cha"]) | set(santa_battle_keys(h)[1]) |
-            {k for b in h["spooky"] for k in b["keys"] if k in cha})
+            {k for b in h["spooky"] for k in b["keys"] if k in cha} | set(bc_divergent_story.reworded()))
     for _, names, _ in SITES.values():
         for name in names:
             sc = S.load_path(os.path.join(P.VANILLA, script_rel(name)))
             keys |= {o["operands"]["sValues"][0] for o in sc["Mnemonics"] if o["mnemonic"] == "Msg"} & set(cha)
     return sorted(keys)
+
 
 
 # BC's always-on texts (every seed, by BC's own rules: the hints by its flags, the poem and passwords always), in the
@@ -1853,9 +1858,10 @@ def christmas(ctx):
     cha = P.messages("story_cha", "en")
     system = P.messages("system", "en")
     battle_text, battle_cha = santa_battle_keys(h)
-    lines = {k: re.sub(r"\bKefka\b", "Santa", story[k]) for k in h["santa_text"] + battle_text if k in story}
+    # (a line another flag has already changed keeps what it says there: Divergent Paths)
+    lines = {k: re.sub(r"\bKefka\b", "Santa", ctx.story.get(k, story[k])) for k in h["santa_text"] + battle_text if k in story}
     ctx.story.update({k: v for k, v in lines.items() if v != story[k]})
-    speakers = {k: "Santa" for k in h["santa_cha"] + battle_cha if cha.get(k) == "Kefka"}
+    speakers = {k: "Santa" for k in h["santa_cha"] + battle_cha if ctx.speakers.get(k, cha.get(k)) == "Kefka"}
     ctx.speakers.update(speakers)
     for k in h["santa_monsters"]:
         if system.get(k) == "Kefka":
@@ -2051,7 +2057,7 @@ def story_keys():
     """Every story_mes_en line a seed's events may reword (the baseline keeps them as the game has them)."""
     h = _holiday()
     return sorted(set(OPERA_LINES) | set(TEXT_KEYS) | set(h["santa_text"]) | set(santa_battle_keys(h)[0]) | {FALCON_LINE[0]} |
-                  {k for b in h["spooky"] for k in b["keys"]})
+                  {k for b in h["spooky"] for k in b["keys"]} | set(bc_divergent_story.reworded()))
 
 
 def alasdraco(ctx):
@@ -2165,6 +2171,8 @@ def notawaiter(ctx):
             continue
         cut += condense(sc)
         names.append(name)
+    if ctx.on("thescenarionottaken"):
+        cut += bc_divergent_story.unsaid(ctx)
     gifts = banon(ctx)
     mobliz_letters(ctx)
     ctx.log(f"notawaiter: {len(names)} scene scripts condensed ({cut} instructions of show cut); Banon gives {gifts}; "
@@ -2222,6 +2230,10 @@ HANDLERS = {"lessfanatical": lessfanatical, "strangejourney": strangejourney,
             "alasdraco": alasdraco, "texts": always_texts, "mode:katn": katn, "mode:dragonhunt": dragonhunt,
             "christmas": christmas, "halloween": halloween, "namingway": namingway, "gau": gau, "auction": auction,
             "seedinfo": seedinfo}
+import bc_cave_story  # noqa: E402  (the cave modes' start and end: a module of their own)
+bc_cave_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, HANDLERS)
+import bc_divergent_story  # noqa: E402  (Divergent Paths: the story's middle told another way, before any other flag)
+bc_divergent_story.register(SCRIPTS, MAP_FILES, NEW_SCRIPTS, NEW_LAYERS, HANDLERS)
 
 
 def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=print, mode="normal"):
@@ -2235,6 +2247,9 @@ def apply(out, flags, rom=None, vanilla_rom=None, spoiler="", capture=None, log=
         steps.append("gau")
     steps += [f"mode:{ctx.mode}"] if f"mode:{ctx.mode}" in HANDLERS else []
     steps.append("seedinfo")
+    if ctx.on("ancientcave"):         # none of the game's story is left to change: BC does none of the rest there either
+        steps = [f"mode:{ctx.mode}"]
+        ctx.data["flags"] = [f for f in ctx.data["flags"] if f == "h"] + [ctx.mode]
     for flag in steps:
         if flag in HANDLERS:
             keep = (copy.deepcopy(ctx.scripts), copy.deepcopy(ctx.files), len(ctx.lines), copy.deepcopy(ctx.tables),
