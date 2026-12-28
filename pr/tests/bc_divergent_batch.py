@@ -147,11 +147,13 @@ def requests(way, who, hub, start, run):
         do += [f"warp {here_id} {way.point(spot)}", there(here_id, 60), "partyheal", f"fieldcell {x} {y}"]
         ops = [m["mnemonic"] for m in way.w.script(script, spot.room)["Mnemonics"]]
         do += [f"press {KEYS[facing]} 4"] if facing is not None and "BranchByPlayerDirection" in ops else []
-        do += ["answer " + " ".join(map(str, answers or (0,) * 6)), f"script {script}"]
+        do += ["bcanswer " + " ".join(map(str, answers or (0,) * 6)), f"script {script}"]
+        if any("ショップを開く" in s for m in way.w.script(script, spot.room)["Mnemonics"] for s in m["operands"]["sValues"] if s):
+            do += ["until shoplist: [1-9] 60 check shoplist", there(there_id, 60) + " every 0.8 repeat press cancel"]
         for i in range(fights):
             do += ([r"until scene field; map \d+ 120" + WON] if i else []) + FALL
         # another scene may start a second after the first or its fight: the party stands still when it is over too
-        do += [there(there_id, 150) + (WON if fights else ""), "sleep 3", there(there_id, 150), "sleep 2", there(there_id, 150)]
+        do += [there(there_id, 150) + (WON if fights else ""), "sleep 3", there(there_id, 60), "sleep 2", there(there_id, 15)]
         do += ["bcev", f"shot {NAME}-{run}-{n:02d}.png 960"]
         request(f"{n:02d}-{re.sub('^sc_(e_|bc_dv_)?', '', script)}",
                 f"{script} in {spot.room}: on to {then.room}, party {then.state.party}", do,
