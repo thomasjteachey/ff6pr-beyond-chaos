@@ -199,13 +199,9 @@ namespace BeyondChaos.PR
                 if (physical && c.userCharaData != null)
                 {
                     var pp = c.attack?.TryCast<PlayerCharacterParameter>();
-                    var ci = c.calcInfo;
-                    if (pp != null && ci != null)
+                    if (pp != null && c.calcInfo != null)
                     {
-                        var arm = ci.userWeapon != null && ci.userLeftWeapon != null && ci.userRightWeapon != null &&
-                                  ci.userWeapon.Id == ci.userLeftWeapon.Id && ci.userWeapon.Id != ci.userRightWeapon.Id
-                            ? BattleActData.ArmType.Left : BattleActData.ArmType.Right;
-                        var list = pp.GetArmConfirmedActiveAttributeList(arm);
+                        var list = pp.GetArmConfirmedActiveAttributeList(PrKit.Ff6.StrikingHand.Arm);
                         if (list != null) foreach (var a in list) if (a > 0) set.Add(a);
                     }
                 }
