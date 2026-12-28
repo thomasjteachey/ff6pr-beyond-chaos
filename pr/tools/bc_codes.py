@@ -433,7 +433,7 @@ def umaro_risk(out, rom, flags, log=print):
 
 STORM_SPELL = 0x21710        # C2/1710 `LDA #$54`: the spell Umaro casts with the Blizzard Orb (`u`: BC's random pick)
 STORM = 0x54
-UMARO_STORM = 199             # the PR's ability for it (idmap.spell(0x54)), only Umaro's
+UMARO_STORM = 199             # the PR's ability for the orb (Storm elsewhere is bc_seed.OWN_ATTACKS')
 # what ability 199 keeps of its own when it takes another spell's: its id and place, Umaro's act type (622), no MP
 # cost, no cast wait, nothing to block it (condition_group_id: Mute's 400 on spells) and its menu/shop fields
 STORM_KEEP = {"id", "sort_id", "ability_lv", "ability_group_id", "type_id", "use_value", "use_job_group_id",
@@ -445,7 +445,8 @@ def blizzard_orb(out, rom, flags, log=print):
     """`u` (BC's manage_umaro: random_blizzard_orb): the Blizzard Orb's Storm becomes a random enemy-targeting spell
     near it in BC's ranking, read back from C2/1710's operand. The PR's Umaro casts ability 199 (ActSelectUmalo's
     Blizzard Orb table), so 199 takes that spell's ported row (power, element, statuses, targeting, function,
-    animation) and its name; it keeps being Umaro's act."""
+    animation) and its name; it keeps being Umaro's act. Monsters, Rages and dances with Storm have an ability of
+    their own (bc_seed.OWN_ATTACKS)."""
     if "u" not in flag_values(flags):
         return None
     import ff6snes as S

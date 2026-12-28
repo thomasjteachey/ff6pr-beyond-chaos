@@ -263,6 +263,32 @@ class BundleOverAnOlderOne(unittest.TestCase):
         self.assertRaises(SystemExit, self.seed.check_bundle)
 
 
+class OverOlder(unittest.TestCase):
+    """tools/bc_over_older.py: what older zips leave beside a new one, and what makes two seeds different."""
+
+    def test_leftovers_are_what_the_new_zip_dropped(self):
+        import zipfile
+        import bc_over_older as O
+
+        def zipped(files):
+            z = zipfile.ZipFile(io.BytesIO(), "w")
+            for name, text in files.items():
+                z.writestr(name, text)
+            return z
+        first = zipped({O.GEN + "tools/a.py": "1", O.GEN + "tools/gone.py": "1", "BepInEx/plugins/x.dll": "1"})
+        second = zipped({O.GEN + "tools/a.py": "2", O.GEN + "tools/gone.py": "2", O.GEN + "data/later.json": "2"})
+        new = zipped({O.GEN + "tools/a.py": "3"})
+        self.assertEqual(O.leftovers(new, [first, second]),
+                         {O.GEN + "tools/gone.py": b"2", O.GEN + "data/later.json": b"2"})
+
+    def test_the_time_of_making_is_no_difference(self):
+        import bc_over_older as O
+        clean = {"bc_seed.json": "1", "generate.log": "1", "files/a.json": "1", "files/b.json": "1"}
+        self.assertEqual(O.differences(clean, dict(clean, **{"generate.log": "2", "bc_seed.json": "2"})), [])
+        self.assertEqual(O.differences(clean, {"files/a.json": "2", "files/c.json": "1"}),
+                         ["files/a.json", "files/b.json", "files/c.json"])
+
+
 class BcOriginalNames(unittest.TestCase):
     """bc_guide.original_names: a renamed character's usual name where the menus write the class (Myself086's patch)."""
 
@@ -422,6 +448,26 @@ class BcPartySweep(unittest.TestCase):
             self.assertEqual(R.missing(out), {}, preset)
 
 
+class BcAttacks(unittest.TestCase):
+    """BC deals its valid attacks out freely (a dance's steps, Rages, monsters): each needs an ability in the PR, or the seed
+    lost it. A dance with Bio Blast wrote "None" into the table, and the game stopped reading it there."""
+
+    def test_every_attack_bc_draws_has_an_ability(self):
+        import bc_seed
+        import idmap
+        tables = os.path.join(PROJECT, "mods", "beyond-chaos", "src", "BeyondChaos", "tables")
+        with open(os.path.join(tables, "spellcodes.txt")) as f:
+            attacks = {int(line.split(",")[0], 16): line.split(",")[-1].strip() for line in f if line.strip()}
+        with open(os.path.join(tables, "spellbans.txt")) as f:
+            banned = {int(line.split(",")[0], 16) for line in f if line.strip().endswith(",ban") and line[0] != "#"}
+        idmap.SPELL_OVERRIDES.update(bc_seed.OWN_ATTACKS)
+        self.addCleanup(idmap.SPELL_OVERRIDES.clear)
+        self.assertGreater(len(set(attacks) - banned), 180)
+        lost = {f"{a:#04x} {n}" for a, n in attacks.items() if a not in banned and a < 0xFF and idmap.spell(a) is None}
+        self.assertEqual(lost, set())
+        self.assertEqual(set(bc_seed.OWN_ATTACKS), {*idmap.TOOL_ATTACKS, *idmap.LIKE_ABILITY})
+
+
 class BcPartyRefs(unittest.TestCase):
     """tools/bc_party_refs.py finds a party named anywhere a seed names one and its table lacks."""
 
@@ -569,6 +615,9 @@ class BcDataSteps(unittest.TestCase):
             self.assertEqual(orb[k], old[k], k)
         names = {r["type_value"]: r["mes_id_name"] for r in ct.rows.values() if r["type_id"] == "4"}
         self.assertEqual(names[str(C.UMARO_STORM)], names[str(pr)])
+        # Storm itself (monsters, Rages, dances) is another ability
+        import bc_seed
+        self.assertNotIn(bc_seed.OWN_ATTACKS[C.STORM], (C.UMARO_STORM, None))
 
     def test_rage_order_is_alphabetical(self):
         """#10: every seed's Rage list in the alphabetical order of the seed's names (BC's manage_reorder_rages),
@@ -834,6 +883,31 @@ class BcGifts(unittest.TestCase):
         self.assertTrue(self.lines()[self.G.name_key(self.G.SWORD)].endswith("Raiden"))
         self.assertEqual(G.espers(self.out, bytes(rom), bytes(van), "t", log=lambda m: None), ([], {}))   # no y
 
+    def test_ragnaroks_esper_waits_in_the_tower(self):
+        """`e` (manage_espers): the smith makes the sword unasked, MagiMaster's end gives the esper (`y`: its trade)."""
+        import idmap as M
+        G = self.G
+        rom = bytearray(0x400000)
+        self.assertEqual((G.moved_ragnarok(rom), G.ragnarok(self.out, bytes(rom), "t", log=lambda m: None)), (None, []))
+        rom[0xC0B37:0xC0B3C] = bytes([0xB2, 0x58, 0x0B, 0x02, 0xFE])                       # BC's own bytes (manage_esper_ragnarok)
+        rom[0xC0B3D:0xC0B54] = bytes([0xB2, 0xA9, 0x5E, 0x00, 0x5C, 0xF4, 0x67, 0xB2, 0xD5, 0x9A, 0x02, 0x4B, 0x6A, 0x85,
+                                      0xB2, 0xD5, 0x9A, 0x02, 0xF4, 0x8D, 0x86, 0x36 + 12, 0xFE])
+        rom[0xC557B + 10:0xC557B + 14] = bytes([0xB2, 0x3D, 0x0B, 0x02])
+        self.assertEqual(G.moved_ragnarok(rom), 12)
+        files = G.ragnarok(self.out, bytes(rom), "e", log=lambda m: None)
+        self.assertEqual({os.path.basename(f) for f in files}, {"sc_e_0873.json", "sc_e_0881_1.json"})
+        self.assertLessEqual(set(files), set(G.files()))                                   # (listed: the game reads them)
+        ops = self.script("sc_e_0873")["Mnemonics"]
+        at, seen, given = 0, [], []
+        while ops[at]["mnemonic"] != "Exit":                                               # (the scene as it plays)
+            m, seen = ops[at], seen + [ops[at]["mnemonic"]]
+            if m["mnemonic"] == "GetItem":
+                given.append(m["operands"]["iValues"][0])
+            at = m["operands"]["iValues"][0] + 1 if m["mnemonic"] == "Jump" else at + 1
+        self.assertEqual((given, "Select" in seen, "SetFlag" in seen), ([G.SWORD], False, True))
+        ops = self.script("sc_e_0881_1")["Mnemonics"]
+        self.assertEqual([m["operands"]["iValues"][:2] for m in ops if m["mnemonic"] == "GetItem"], [[M.esper_content(12), 1]])
+
 
 class BcBingoAnswers(unittest.TestCase):
     """The seed screen's answers to bingoboingo's questions (BcPlugin's Bingo.cs) as BC's keywords."""
@@ -1015,6 +1089,41 @@ class BcRomFree(unittest.TestCase):
 
     def test_load_is_the_roms_size(self):
         self.assertEqual(len(self.B.load()), self.B.ROM_SIZE)
+
+
+class BcChristmas(unittest.TestCase):
+    """A Christmas seed (its number is 24 or 25 December as a Unix time) without the ROM: BC looks the
+    battle texts up in a table that isn't shipped, wrote them over each other and stopped."""
+
+    def test_the_battle_texts_are_left_out_and_the_names_are_not(self):
+        import types
+        from unittest import mock
+        import bc_romfree
+        rom, written, fake = {}, [], types.ModuleType("randomizer")
+
+        class Substitution:
+            def set_location(self, location):
+                self.location = location
+
+            def write(self, out):
+                written.append(self.location)
+
+        def pointer(rom, index):
+            return 0x100000                              # an empty table: every text at the bank's start
+
+        def manage_santa():
+            sub = fake.Substitution()
+            for location in (0xFCB54, fake.get_long_battle_text_pointer(rom, 0x30) + 4, fake.get_long_battle_text_pointer(rom, 0xCE) + 0x59, 0x479B6):
+                sub.set_location(location)
+                sub.write(rom)
+
+        fake.Substitution, fake.get_long_battle_text_pointer, fake.manage_santa = Substitution, pointer, manage_santa
+        with mock.patch.dict(sys.modules, randomizer=fake):
+            bc_romfree.patch_santa()
+            fake.manage_santa()
+        self.assertEqual(written, [0xFCB54, 0x479B6])
+        self.assertIs(fake.Substitution, Substitution)
+        self.assertIs(fake.get_long_battle_text_pointer, pointer)
 
 
 class BcTitleLogo(unittest.TestCase):

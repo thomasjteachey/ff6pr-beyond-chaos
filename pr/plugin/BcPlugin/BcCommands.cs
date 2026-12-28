@@ -20,7 +20,9 @@ namespace BeyondChaos.PR
     // shares the player's list, so clearing it changed every act of the command (bc-selftest-4: "Arise +
     // Cyclonic" cast Cyclonic twice, three rounds of it Cyclonic six times). Acts the PR makes itself from
     // an act (a random command's pick: BattleFunction46.CreateAbility) carry no command, so they never
-    // come back here.
+    // come back here. Those it makes with the command (Flurry's and Tempest's other three slashes, the relics' further
+    // jumps: ActType.Interrupt) are a part of the act and no new order: taken for one, each slash of "Venomist + Tempest"
+    // brought another Tempest, and the turn never ended (bc-codes-1u, 2026-12-28).
     // BC's targeting variants are data (the row's ability is a copy with the command's targeting:
     // only self, everyone...), except "a random one" (BC's 0xC0, and a side on a skill that hits one):
     // the SNES hits one unit of the chosen ones at random, so each act here keeps one of its targets.
@@ -59,6 +61,14 @@ namespace BeyondChaos.PR
         static int stamp = -1;
         static readonly Dictionary<int, (string Inner, bool RandomTarget)> extra = new Dictionary<int, (string, bool)>();
 
+        // the skill an ability of the seed's is a copy of (a command that uses it on other targets), or 0
+        static readonly Dictionary<int, int> copies = new Dictionary<int, int>();
+        internal static int CopyOf(int ability)
+        {
+            Extras(0);
+            return copies.TryGetValue(ability, out int skill) ? skill : 0;
+        }
+
         internal static (string Inner, bool RandomTarget) Extras(int id)
         {
             BcBattleData.Refresh();
@@ -66,11 +76,16 @@ namespace BeyondChaos.PR
             {
                 stamp = BcBattleData.Stamp;
                 extra.Clear();
+                copies.Clear();
                 var cmds = BcBattleData.Section("commands", seedJson: true);
                 if (cmds.ValueKind == JsonValueKind.Object)
                     foreach (var p in cmds.EnumerateObject())
                         if (int.TryParse(p.Name, out int cid))
+                        {
                             extra[cid] = (p.Value.Str("inner", p.Value.Str("kind")), p.Value.Str("target") == "random");
+                            int skill = p.Value.Int("skill_ability"), own = p.Value.Int("ability");
+                            if (skill > 0 && own > 0) copies[own] = skill;
+                        }
             }
             return extra.TryGetValue(id, out var e) ? e : ("", false);
         }
@@ -89,6 +104,7 @@ namespace BeyondChaos.PR
                 if (s == null || cmd == null) return;
                 if (!TestCommands.TryGetValue(cmd.Id, out var test) && !s.Commands.ContainsKey(cmd.Id)) return;
                 var c = test.Command ?? s.Commands[cmd.Id];
+                if (battleActData.CurrentActType != BattleActData.ActType.Normal) return;
                 if (battleActData.isCounter || battleActData.isCopiedAct || battleActData.AttackUnitData?.TryCast<BattlePlayerData>() == null) return;
                 var (inner, randomTarget) = test.Command != null ? (test.Inner, test.RandomTarget) : Extras(cmd.Id);
                 var targets = battleActData.TargetUnitDatas;

@@ -80,11 +80,13 @@ namespace BeyondChaos.PR
                 Enabled = () => Plugin.BcMode && BcSeeds.Active != null && (InformTest || On("informativemiss")),
             });
             // Suplex misses the monsters the SNES won't let it hit (monster byte $13 bit 2; BC never changes that bit,
-            // so vanilla's list is the seed's), except with suplexwrecks, which clears it on every monster
+            // so vanilla's list is the seed's) and nobody else; with suplexwrecks, which clears it on every monster, nobody
             SnesSuplex.Apply(h, new SnesSuplexMod
             {
                 Name = "Beyond Chaos",
-                Enabled = () => Plugin.BcMode && BcSeeds.Active != null && !HasFlag("suplexwrecks"),
+                Enabled = () => Plugin.BcMode && BcSeeds.Active != null,
+                Copies = id => BcCommands.CopyOf(id) == SnesSuplexRules.SuplexAbility,
+                Everyone = () => HasFlag("suplexwrecks"),
             });
         }
 
@@ -152,7 +154,11 @@ namespace BeyondChaos.PR
             public override bool NoEncounters() => BcItemEffects.PartyHas(BcItemEffects.NoEncounters);
         }
 
-        internal static void Patch(Harmony h) => SnesEncounters.Patch(h, new Bc());
+        internal static void Patch(Harmony h)
+        {
+            SnesEncounters.Patch(h, new Bc());
+            SnesEncounters.PatchEventGroups(h);   // `cursedencounters` marks groups that scenes fight too
+        }
     }
 
     // `levelcap` (+ cap_type, cap_min, cap_max; BC's caps read back from F0/3173): a character stops levelling at
@@ -564,9 +570,15 @@ namespace BeyondChaos.PR
     // command (C2/04D8: a castable spell for Magic, a known Blitz, Lore, Dance...)): the party stays on the PR's
     // auto-battle in a BC battle with it, so no command menu opens, and each time the auto-battle builds an act
     // (ActSelectAuto.CreateActDataAuto: the replay of the remembered act, aimed by the game) that act is first
-    // made a random allowed command of the character's own, with a random ability it knows and can pay for.
+    // made a random allowed command of the character's own, with a random ability it knows and can pay for. The
+    // remembered act's target type goes with it: kept, a Cure still counted as an act at one monster, and the kit's
+    // guard (AutoTargets) turned it from the party onto a monster. A spell for one ally goes to a random one standing.
     static class BcPlaysItself
     {
+        // in the PR's list of a character's commands, never in one of the SNES's four slots, which C2/0420 draws from
+        const int Row = 5;
+        static (int Command, int Ability)? forced;     // the test's own pick
+        static IntPtr aimed;                           // the act just made whose ally is still to be drawn
         static int stamp = -1;
         static bool on;
         static readonly HashSet<int> allowed = new HashSet<int>();
@@ -597,7 +609,13 @@ namespace BeyondChaos.PR
         {
             var m = AccessTools.Method(typeof(ActSelectAuto), "CreateActDataAuto", new[] { typeof(BattleActData) });
             if (m == null) { Kit.Warn("[bc] playsitself: ActSelectAuto.CreateActDataAuto(BattleActData) not found: the auto-battle repeats acts"); return; }
-            h.Patch(m, prefix: new HarmonyMethod(typeof(BcPlaysItself), nameof(CreateActDataAuto_Prefix)) { priority = Priority.First });
+            h.Patch(m, prefix: new HarmonyMethod(typeof(BcPlaysItself), nameof(CreateActDataAuto_Prefix)) { priority = Priority.First },
+                postfix: new HarmonyMethod(typeof(BcPlaysItself), nameof(CreateActDataAuto_Postfix)) { priority = Priority.First });
+            Harness.Register("bcauto", a =>
+            {
+                if (a.Length >= 1) forced = a.Length >= 2 && int.TryParse(a[0], out int c) && int.TryParse(a[1], out int ab) ? (c, ab) : null;
+                return $"playsitself {(On ? "on" : "off")}, picks {Picks}, {(forced == null ? "random" : $"always {forced}")}; last {LastPick}";
+            }, "bcauto [COMMAND ABILITY | off]: under playsitself, every act is that one (a test)");
             Kit.Info("[bc] playsitself: hooked");
         }
 
@@ -618,6 +636,7 @@ namespace BeyondChaos.PR
         // autobattle prefix, which still rebuilds a Mug its way)
         public static void CreateActDataAuto_Prefix(BattleActData __0)
         {
+            aimed = IntPtr.Zero;
             try
             {
                 if (__0 == null || !On || allowed.Count == 0) return;
@@ -628,7 +647,7 @@ namespace BeyondChaos.PR
                 int mp = owned.Parameter?.CurrentMP ?? 0;
                 foreach (var cmd in owned.CommandList)
                 {
-                    if (cmd == null || !allowed.Contains(cmd.Id)) continue;
+                    if (cmd == null || cmd.Id == Row || !allowed.Contains(cmd.Id)) continue;
                     if (cmd.ListType == 0 && cmd.AbilityId != 0)
                     {
                         var ab = mm.GetData<Last.Data.Master.Ability>(cmd.AbilityId);
@@ -642,9 +661,17 @@ namespace BeyondChaos.PR
                         if (oa?.Ability != null && oa.Ability.UseValue <= mp) known.Add(oa.Ability);
                     if (known.Count > 0) options.Add((cmd, known[Rng.Next(known.Count)]));
                 }
+                if (forced is { } f && mm.GetData<Last.Data.Master.Command>(f.Command) is { } fc && mm.GetData<Last.Data.Master.Ability>(f.Ability) is { } fa)
+                {
+                    options.Clear();
+                    options.Add((fc, fa));
+                }
                 if (options.Count == 0) return;
                 var (c, a) = options[Rng.Next(options.Count)];
                 __0.Command = c;
+                __0.ChangeUseType(BattleActData.UseType.Ability);
+                __0.SetTargetType(BattleActData.TargetType.Non);     // the game works it out from the ability (BattleActData.GetTargetType)
+                aimed = __0.Pointer;
                 if (__0.abilityList == null) __0.abilityList = new Il2CppSystem.Collections.Generic.List<Last.Data.Master.Ability>();
                 __0.abilityList.Clear();
                 __0.abilityList.Add(a);
@@ -653,6 +680,24 @@ namespace BeyondChaos.PR
                 Hooks.NoteOnce("bc-playsitself-pick", () => $"[bc] playsitself: {LastPick}");
             }
             catch (Exception e) { Hooks.WarnOnce("bc-playsitself-pick", e); }
+        }
+
+        // The game aims a spell for one ally at its caster; the SNES draws one of the party that is standing (C2/587E).
+        public static void CreateActDataAuto_Postfix(BattleActData __0, BattleActData __result)
+        {
+            try
+            {
+                if (__result == null || __0 == null || __0.Pointer != aimed) return;
+                aimed = IntPtr.Zero;
+                if (__result.CurrentTargetType != BattleActData.TargetType.SingleMember) return;
+                var party = BattlePlugManager.Instance()?.GetPlayerUnits();
+                if (party == null) return;
+                var standing = new List<BattleUnitData>();
+                foreach (var u in party)
+                    if (u?.BattleUnitDataInfo?.Parameter?.CurrentHP is > 0 && !BattleUtility.IsNotTargeting(u)) standing.Add(u);
+                if (standing.Count > 0) __result.ChangeTargetUnits(standing[Rng.Next(standing.Count)]);
+            }
+            catch (Exception e) { Hooks.WarnOnce("bc-playsitself-aim", e); }
         }
     }
 

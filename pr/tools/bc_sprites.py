@@ -269,12 +269,21 @@ game_dir = pr_art.game_dir
 
 # --- the seed's art ---------------------------------------------------------------------------------
 
+def swaps(rec):
+    """BC's custom sheet per slot (makeover). None where a code gives everyone one look (suplexwrecks, bravenudeworld,
+    quikdraw, kupokupo) or on Halloween: BC still draws sheets then, and its guide names them, but it writes none
+    (manage_character_appearance's sprite_swap_mode)."""
+    if not (rec.get("portraits") or {}).get("makeover", True):
+        return {}
+    return {int(k): v for k, v in (rec.get("swap_to") or {}).items()}
+
+
 def plan(capture, rom):
     """Per SNES slot BC changed: {"art": ("custom", file) | ("vanilla", slot), "palette": index,
     "face": ("custom", file, pal file) | ("vanilla", portrait id) | None}."""
     rec = capture.get("sprites") or {}
     change_to = {int(k): v for k, v in (rec.get("change_to") or {}).items()}
-    swap_to = {int(k): v for k, v in (rec.get("swap_to") or {}).items()}
+    swap_to = swaps(rec)
     slots = C.data()["slots"]
     out = {}
     for s in range(22):
@@ -302,8 +311,7 @@ def build(out_dir, capture, rom, vanilla_rom=None, home=None, art=None, log=prin
     summary = {}
     rec = capture.get("sprites") or {}
     rc = bool(rec.get("reindexed"))
-    faces = portraits(rec, {int(k): v for k, v in (rec.get("swap_to") or {}).items()},
-                      {int(k): v for k, v in (rec.get("change_to") or {}).items()}, sprites_dir)
+    faces = portraits(rec, swaps(rec), {int(k): v for k, v in (rec.get("change_to") or {}).items()}, sprites_dir)
     for s, p in plan(capture, rom).items():
         slot = d["slots"][str(s)]
         kind, what = p["art"]
