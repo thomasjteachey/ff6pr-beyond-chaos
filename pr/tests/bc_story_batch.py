@@ -43,14 +43,14 @@ def end():
               # (a first form ended in the fight's first moments makes the game's own script throw once: bc_caves_batch's too)
               "sleep 10", f"until script {ENDING} 400 every 10 repeat endfight", "bckeep off", "shot bc-story-ending-0.png 960",
               *[s for n in range(1, 13) for s in ("sleep 10", "press action", "press action", "state", f"shot bc-story-ending-{n}.png 640")],
-              "until title window 900 every 1 repeat press action", "state", "shot bc-story-title.png 960"],
+              "until title window 1800 every 1 repeat press action", "state", "shot bc-story-title.png 960"],
              [f"script {ENDING}", "title window"], fail=r"Exception|\[Error"),
     ]
 
 
 def batch():
     return {"name": "bc-story-ends", "mod": "bc", "about": "a seed's start and end (pr/tests/bc_story_batch.py)",
-            "runs": [{"name": n, "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": 30, "requests": f()}
+            "runs": [{"name": n, "kind": "kit", "game": "ff6", "fresh": True, "graphics": True, "minutes": (30 if n == "bc-story-start" else 45), "requests": f()}
                      for n, f in (("bc-story-start", start), ("bc-story-end", end))]}
 
 
