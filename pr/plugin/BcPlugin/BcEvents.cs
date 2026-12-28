@@ -103,10 +103,10 @@ namespace BeyondChaos.PR
                 RecentCalls.Enqueue(name);
                 while (RecentCalls.Count > 6) RecentCalls.Dequeue();
             }
-            if (SkipNaming && name != null && name.StartsWith("名前入力："))
+            if (SkipNaming && name != null && name.StartsWith(PrKit.Ff6.HarnessStory.Naming))
             {
                 __result = 0;
-                if (mc.IsFirstClock()) Note($"naming skipped (tests): {name}");
+                if (mc.IsFirstClock()) Note($"naming skipped (tests): {name}, {PrKit.Ff6.HarnessStory.SkipNaming(name)}");
                 return false;
             }
             if (name == null || !name.StartsWith("BC:")) return true;
@@ -326,6 +326,7 @@ namespace BeyondChaos.PR
         // shadowstays (BC: C2/4885): Shadow's random leaving after a battle (SysCall シャドウ離脱抽選 in the battle
         // scripts: Current.LotSecedeShadow, decompiled in tools/decomp/shadow_leave) takes its "stays" path, as
         // Worlds Collide's game does (WcEvents.LotSecedeShadow_Prefix)
+        // Divergent Paths: he goes to Narshe with Locke, whose way is still open (the seed's scenes let him part there)
         internal static int ShadowKept;
         static readonly int TowerOfZealots = (int)global::Last.Defaine.ConditionType.TowerOfZealots;
 
@@ -338,7 +339,8 @@ namespace BeyondChaos.PR
                     __result = 0;
                     return false;
                 }
-                if (!On("shadowstays")) return true;
+                bool withLocke = On("thescenarionottaken") && Flag(DataStorage.Category.kScenarioFlag1, 64) == 0;
+                if (!On("shadowstays") && !withLocke) return true;
                 DataStorage.Instance?.Set(DataStorage.Category.kScriptLocalVariable, 3, 0);
                 __result = 0;
                 ShadowKept++;

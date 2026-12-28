@@ -1,8 +1,8 @@
 # Beyond Chaos port: feature audit against BC CE 6.1.3
 
-Audited 2026-11-21, measured again 2026-12-24 and, after the codes were played, 2026-12-28 (repo branch `ingame-2`, on release 0.1.19): every partial, missing and
+Audited 2026-11-21, measured again 2026-12-24 and, after the codes, the caves and Divergent Paths were played, 2026-12-28 (repo branch `ingame-2`, on release 0.1.19): every partial, missing and
 left-out row against the code, and the in-game logs since 2026-11-24 for the ported ones. The total is
-**96.0% by feature and 91.1% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
+**96.7% by feature and 97.3% by area** (the dashboard's weights; sections 2 and 5: `python -B tools/bc_audit_doc.py --write`
 counts them from the rows). This file is the mod's own list of what is done: change a status by editing its row, with its
 evidence, then run that tool and `tools/bc_flags_export.py` (the seed screen, the guide and the release notes read the
 flags' statuses from here).
@@ -114,7 +114,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | capslockoff | Mixed-case names | ported | `bc_data.py:66`, porter names | The port title-cases capitals anyway, so this code makes little difference. |
 | johnnyachaotic | Music shuffled with no regard for place | tested | `bc_music.py:337` (same path as johnnydmad) | In game: logs/20261227-034236_bc-codes-1: the seed's songs in Narshe's mines, two towns, a dungeon and a battle (`sounds: bgm 21 / 69 / 3 / 43, battle 6`), each the seed's own pick. |
 | johnnydmad | New music | tested | logs/20261121-010252_bc-music: "[bc music] 98 songs (82 BC's) ...", "ch1 PR 25 (track) -> slot 14 boss "Breath of Fire II - Dying Corpse""; bc-music-2 "level peak 7983" | QA-flagged run. The per-formation battle-song check failed (`ch1 PR \d+ (battle)` = 0). |
-| notawaiter | Cutscenes skipped up to Kefka at Narshe | tested | `bc_events.py:1502` (157 scenes condensed) | In game it failed: logs/20261121-033438_bc-ev-C@deck timed out after 600 s of pressing through (last state "ScenarioFlag1 11 = 0"), and bc-events-all's check also got 0. The check was wrong (SF1 11 isn't set by the opening; the cut opening reached sc_e_0001_5): bc-9's ev-naw runs two cut scenes (sc_e_0117_1, sc_e_0059) for their flags instead. Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-naw, the cut scenes sc_e_0117_1 and sc_e_0059 set "ScenarioFlag1 87 = 1" / "44 = 1"; bc-ev-letters "pay 2500: paid", "ScenarioFlag3 4 = 1" (2026-11-21). |
+| notawaiter | Cutscenes skipped up to Kefka at Narshe | tested | `bc_events.py:1502` (157 scenes condensed) | In game it failed: logs/20261121-033438_bc-ev-C@deck timed out after 600 s of pressing through (last state "ScenarioFlag1 11 = 0"), and bc-events-all's check also got 0. The check was wrong (SF1 11 isn't set by the opening; the cut opening reached sc_e_0001_5): bc-9's ev-naw runs two cut scenes (sc_e_0117_1, sc_e_0059) for their flags instead. Tested: logs/20261121-055912_bc-ev-save-2.harness.txt (bc-9b) bc-ev-naw, the cut scenes sc_e_0117_1 and sc_e_0059 set "ScenarioFlag1 87 = 1" / "44 = 1"; bc-ev-letters "pay 2500: paid", "ScenarioFlag3 4 = 1" (2026-11-21). Up to 0.1.17 a cut scene left the party and the people where it began: 36 of 138 cut scenes closed or opened other ways than the whole ones (the jump on the Phantom Train's roof, Doma's inner room). The kit's `pr_scene_cut` puts everybody where the whole scene leaves them; `tests/test_bc_events.py`; played 20261227-234038 (27 of 28), 20261228-035124 (the leader in color again) and -051413 (the merchant). Up to 0.1.19 the 14 cut scenes that darken people (`HideMob`), among them the first scene of each of the three ways, left the party's leader a black shadow on every map after it; seen in the game and fixed in the same tool. (2026-12-28) |
 | remonsterate | Monster pictures from other games | tested | logs/20261121-025657_bc-art-2b.harness.txt:140 "mn_ff6_001/MN_FF6_001_B000 ... (the seed's)" | Intermediate preset, seed 1234567890. |
 
 **Battle**
@@ -154,7 +154,7 @@ though those three are `partial` anyway. The weighted figure below is also given
 | morefanatical | A harder Fanatics' Tower (inside `d`) | tested | tools/bc_tower.py; tests/test_bc_tower.py (3 of its seeds) | The three extra floors and their treasure rooms, their doors, Warp in the rooms. With `d`, as BC has it. In game: the climb from the first floor to the top over the three added floors, an added treasure room's chest and its door to another floor (logs/20261226-072833_bc-tower4@laptop+bc.harness.txt `bc-tower-fanatics`, `-fanatics-room`). In the Advanced preset. |
 | nomiabs | No monster boxes | ported | porter | |
 | randomboost | Stronger randomization | ported | it only changes BC's draws | |
-| thescenarionottaken | Divergent paths | missing | bc.md:26 (0%) | In the Chaotic preset. BC still applies `diverge()` (549 writes), and what the porter carries of it is unchecked. |
+| thescenarionottaken | Divergent paths | tested | `tools/bc_divergent.py` (the 549 writes, sorted), `bc_divergent_story.py`, `bc_divergent_world.py` + `data/bc_divergent_world.json`, `BcEvents.cs`; `tests/test_bc_divergent.py`: all three ways walked offline from the raft to Narshe and on to the meeting, with every other story flag on and off | In the Chaotic preset. The game's own scenes with BC's people and words; the world map's 1126 cells. Played in the game on seed 4242424242 with batch `bc-divergent` (`tests/bc_divergent_batch.py`), scene by scene, all three ways to the meeting: Terra 20261227-133433, -180826, 20261228-082158 (Gau comes in the first fight, is fed and joins); Sabin -162843, -201050, 20261228-051413 (with cutscene skips on); Locke -194813, 20261228-003436; Sabin's way with cutscene skips 20261227-234038 (27 of 28), 20261228-035124 (the leader in color again) and -051413 (the merchant). Rooms stay the remaster's (BC redraws 865 cells in 11 of them, the ways through are the same). Unlike the SNES, Locke can't leave by the Figaro cave without Celes. (2026-12-28) |
 | worringtriad | Start in the World of Ruin | tested | logs/20261121-025657_bc-ev-B PASS: "party 7:Lv24 12:Lv26 ... gil 51854 ... lores 9" | |
 
 **Characters**
@@ -241,7 +241,7 @@ The Note column counts the preset's flags that aren't fully carried.
 | New Player | yes | tested | bc-art "bcgen 9859608359 normal New Player: ... made in 74.5 s" | Partial: c, t. |
 | Intermediate Player | yes | tested | bc-art-2b "bcgen 1234567890 normal Intermediate Player" | Partial: c, t. |
 | Advanced Player | yes | ported | bc_flags.json presets | Partial: c, t. |
-| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Missing: thescenarionottaken. Partial: c, t. |
+| Chaotic Player | yes | tested | bc-data "bcgen 3141592653 normal Chaotic Player" | Partial: c, t. thescenarionottaken: its row. |
 | Race Easy | yes | ported | | Partial: c, t. |
 | Race Medium | yes | ported | | Partial: c, t. |
 | Race Insane | yes | ported | | Partial: c, t. |
@@ -313,7 +313,9 @@ The Note column counts the preset's flags that aren't fully carried.
 | nerf_paladin_shield | dancingmaduin | ported | bc_flags_export.py:109 |
 | start_with_random_espers, set_lete_river_encounters, the_end_comes_beyond_katn | katn | tested | See (c). In game: six espers from New Game, and a fight at each of the raft's rolls (logs/20261227-150355_bc-codes-1h@laptop+bc.harness.txt `bc-codes-lete-river`). |
 | the_end_comes_beyond_crusader, manage_wor_skip(dragon=True) | dragonhunt | tested | THE END, and the `dragon=` extras; see (c). In game: the eighth dragon's win ends the game with the time, seed and flags (logs/20261226-093816_bc-events-ui-races@laptop+bc.harness.txt `bc-events-ui-dragonhunt`), and a new game starts in the World of Ruin (`-dragonhunt-start`). |
-| no_kutan_skip, chocobo_merchant, diverge | thescenarionottaken | missing | |
+| diverge | thescenarionottaken | tested | See its row in (b). |
+| no_kutan_skip | thescenarionottaken | n/a | Two bytes of SNES event code against a glitch speedrunners use ("Kutan skip"); the remaster runs scripts of its own there. |
+| chocobo_merchant | thescenarionottaken | n/a | BC adds the merchant to map 155 where the story never shows him: nobody sees him in BC's game either. |
 
 ### (f) Cosmetics (a view across the flags above; not counted)
 
@@ -390,10 +392,10 @@ The Note column counts the preset's flags that aren't fully carried.
 | Group | Rows | tested | ported | partial | missing | left out | n/a | Weighted |
 |---|---|---|---|---|---|---|---|---|
 | (a) flags | 23 | 19 | 2 | 1 | 0 | 0 | 1 | 21.0/22 = 95.5% |
-| (b) codes (excluding the caves) | 94 | 74 | 14 | 1 | 1 | 0 | 4 | 85.6/90 = 95.1% |
+| (b) codes (excluding the caves) | 94 | 75 | 14 | 1 | 0 | 0 | 4 | 86.6/90 = 96.2% |
 | (c) modes | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 6.0/6 = 100.0% |
 | (e) always-on steps | 26 | 16 | 0 | 0 | 0 | 0 | 10 | 16.0/16 = 100.0% |
-| **Total** | **149** | 115 | 16 | 2 | 1 | 0 | 15 | **128.6/134 = 96.0%** |
+| **Total** | **149** | 116 | 16 | 2 | 0 | 0 | 15 | **129.6/134 = 96.7%** |
 <!-- /figures:features -->
 
 `tested` means one in-game line showed the feature's own effect, often a self-test, not that a player has used it. No
@@ -406,7 +408,6 @@ numbers are the first audit's; one that is gone is done.
 
 | # | Id | Left to do (rows) | Where | Size |
 |---|---|---|---|---|
-| 13 | divergent | `thescenarionottaken`. A Chaotic seed carries only what the porter picks up by the way (names, chests, monsters); its forest is turned around in BC's data, and `j` now reads that | new bc_divergent | L |
 | 36 | ingame | Not seen in the game, checked in the data only: `nobreaks`, `nomiabs`, `penultima`, `mpboost`, `randomboost`, `alasdraco`'s opera rafters, Storm beside a Blizzard Orb; the ending's credits and the return to the title | batches | S |
 | 40 | visuals | `c`: the townspeople in BC's new character palettes (the SNES draws them in the same ones). Each PR picture set needs its SNES palette's number: matching people by their spot gives 79 of about 170 sets, 16 of those with more than one answer | the kit's `event_translate.sprite_assets`, `PaintedTextures.cs` | M |
 
@@ -417,7 +418,8 @@ effects, the engine bug probes, mementomori, the small item codes; workstream `t
 and the dirk; workstream `events-ui`, the same day: 12, 28, 29, 30, 33, 34, 37, 39, the race endings, monsters in event gifts,
 the seed's contents in game, original names, the party gear page, saved flag sets, the opening's colours, the esper menu;
 workstream `visuals`, the same day: 9, 17, 25, 26, 32, how a seed looks; workstream `junctions`, the same day: 15;
-workstream `caves`, 2026-12-26: 35, the three cave modes).
+workstream `caves`, 2026-12-26: 35, the three cave modes;
+workstream `divergent`, 2026-12-27: 13, Divergent Paths).
 
 The first audit's section 4 (disagreements between it, bc_flags.json and bc.md) is settled: both now take their statuses
 and figures from here.
@@ -441,9 +443,9 @@ the effort each area takes.
 | bc-09 Music | 10 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2.0/2 = 100.0% | 10.00 |
 | bc-11 Junction effects | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 7.0/7 = 100.0% | 8.00 |
 | bc-12 Cave modes, random final dungeon, entrances | 12 | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 8.0/8 = 100.0% | 12.00 |
-| bc-13 Divergent paths | 8 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0.0/1 = 0.0% | 0.00 |
+| bc-13 Divergent paths | 8 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.0/1 = 100.0% | 8.00 |
 | bc-10 Testing and release | 4 | - | - | - | - | - | - | - | 75% (release gate, below) | 3.00 |
-| **Total** | **130** | **149** | | | | | | | | **118.5/130 = 91.1%** |
+| **Total** | **130** | **149** | | | | | | | | **126.5/130 = 97.3%** |
 <!-- /figures:areas -->
 
 Release gate: 75% of bc-10. Its four items: the player bundle's own generator made a seed in game (done), the plugin boots

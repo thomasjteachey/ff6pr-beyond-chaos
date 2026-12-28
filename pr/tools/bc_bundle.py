@@ -321,5 +321,9 @@ if __name__ == "__main__":
     out = os.path.abspath(args[0]) if args else OUT
     build(out, dev="--dev" in sys.argv)
     import bc_cave_story
-    if "--check" in sys.argv and not (check(out) and all(check(out, "77001", ("--mode", m)) for m in bc_cave_story.MODES)):
+    # not the Chaotic preset itself: remonsterate picks a picture by its file's full path, so the folder changes it
+    seeds = [("1234567890", "--preset", "New Player"),
+             ("4242424242", "--flags", "b c d m o t w notawaiter thescenarionottaken"),
+             *(("77001", "--mode", mode) for mode in bc_cave_story.MODES)]
+    if "--check" in sys.argv and not all(check(out, seed, choice) for seed, *choice in seeds):
         sys.exit(1)
