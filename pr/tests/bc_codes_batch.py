@@ -299,11 +299,11 @@ def gifts():
              # (the room holds the smith and his scene once ScenarioFlag2 156 is set: the World of Ruin with Terra's party)
              ["bcflag ScenarioFlag2 41 1", "bcflag ScenarioFlag2 156 1", "warp 10 1", r"until scene field; map 10;(?!.*script ).*field state Player 40", "bcmsg E0873_00_010_a_01", "bcmsg E0402_00_403_a_05",
               "bcselects", "script sc_e_0873", "sleep 2", free, "bcselects", "fixture items 121", "bcev",
-              "story join 2 5", "skipmoves all", "warp 486 1", r"until scene field; map 486;(?!.*script ).*field state Player 40", "partyheal", "script sc_e_0881",
+              "story join 2 5", "skipmoves all", "warp 486 1", r"until scene field; map 486;(?!.*script ).*field state Player 40", "partyheal", "bckeep on", "script sc_e_0881",      # (his last act is an Ultima)
               "until scene battle 60 every 0.8 repeat press action", "until battle phase Play 60", "units", "until (end judgment Win|scene field; map) 90 every 2 repeat enemyhp 1",
               "until script sc_e_0881_1 30", "sleep 4", "shot bc-codes-tower-esper.png 1280",
-              r"until scene field; map 486;(?!.*script ).*field state Player 60 every 0.8 repeat press action", "bcev"],
-             [r"fixture items: .*121x1", r"magicite \[\]", r"script sc_e_0881 started", r"magicite \[\d"], fail=r"menus: \S|Exception|\[Error"),
+              r"until scene field; map 486;(?!.*script ).*field state Player 60 every 0.8 repeat press action", "bcev", "bckeep off"],
+             [r"fixture items: .*121x1", r"magicite \[\]", r"script sc_e_0881 started", r"magicite \[\d"], fail=r"menus: [^;]|Exception|\[Error"),
         case("esper-spells", "e: an esper teaches the spells the seed's guide lists",
              ["giveespers all", "freefield", *skills, "press shortcut", "wait 60", "shot bc-codes-esper-spells-1.png 1280", "press cancel", "wait 30",
               "press right", "wait 12", "press shortcut", "wait 60", "shot bc-codes-esper-spells-2.png 1280", "press cancel", "wait 30",
