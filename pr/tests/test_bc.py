@@ -597,7 +597,7 @@ class BcDataSteps(unittest.TestCase):
         Orb act, takes that spell's row and name but stays Umaro's (type 622, no MP, nothing blocking it)."""
         import bc_codes as C
         import idmap as M
-        self._tables("ability", "content", "ability_random_group")
+        self._tables("ability", "content")
         rom = bytearray(C.STORM_SPELL + 2)
         rom[C.STORM_SPELL], rom[C.STORM_SPELL + 1] = 0xA9, 0x54
         self.assertIsNone(C.blizzard_orb(self.out, bytes(rom), "u", log=lambda m: None))      # Storm: unchanged
@@ -615,13 +615,9 @@ class BcDataSteps(unittest.TestCase):
             self.assertEqual(orb[k], old[k], k)
         names = {r["type_value"]: r["mes_id_name"] for r in ct.rows.values() if r["type_id"] == "4"}
         self.assertEqual(names[str(C.UMARO_STORM)], names[str(pr)])
-        # Kamui's and Black Dragon's Rages still cast Storm
-        storm = ab[C.STORM_COPY]
-        self.assertEqual({k: v for k, v in storm.items() if k not in ("id", "sort_id")},
-                         {k: v for k, v in old.items() if k not in ("id", "sort_id")})
-        self.assertEqual(names[str(C.STORM_COPY)], "MSG_MAGIC_NAME_188")
-        casts = [r["ability_id"] for r in self._table("ability_random_group").rows.values()]
-        self.assertEqual((casts.count(str(C.UMARO_STORM)), casts.count(str(C.STORM_COPY))), (0, 2))
+        # Storm itself (monsters, Rages, dances) is another ability
+        import bc_seed
+        self.assertNotIn(bc_seed.OWN_ATTACKS[C.STORM], (C.UMARO_STORM, None))
 
     def test_rage_order_is_alphabetical(self):
         """#10: every seed's Rage list in the alphabetical order of the seed's names (BC's manage_reorder_rages),

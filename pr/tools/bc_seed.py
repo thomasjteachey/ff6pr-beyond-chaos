@@ -130,8 +130,9 @@ def weapon_animation(rom, slot):
 
 
 # BC deals any attack out as a dance's step, a Rage or a monster's: ability ids for those the PR has only as something
-# else, Bio Blast and Flash (Edgar's tools: the kit's idmap.TOOL_ATTACKS) and Megahit (Shock: its LIKE_ABILITY)
-OWN_ATTACKS = {125: 6125, 126: 6126, 130: 6130}
+# else, Bio Blast and Flash (Edgar's tools: the kit's idmap.TOOL_ATTACKS), Megahit (Shock: its LIKE_ABILITY) and Storm
+# (the Blizzard Orb's: bc_codes.blizzard_orb)
+OWN_ATTACKS = {84: 6084, 125: 6125, 126: 6126, 130: 6130}
 
 
 def port_in_process(rom, name, log, cave=False):
