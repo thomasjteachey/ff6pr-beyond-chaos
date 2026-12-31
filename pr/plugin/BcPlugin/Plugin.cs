@@ -109,6 +109,7 @@ namespace BeyondChaos.PR
             Defer("status ticks", () => PrKit.Ff6.SnesStatusTicks.Patch(harmony));
             Defer("autobattle", () => PrKit.Ff6.SnesAutobattle.Patch(harmony));
             Defer("own-side criticals", () => PrKit.Ff6.OwnSideCriticals.Apply(harmony, "[bc]", rules));   // none between party members (kit)
+            Defer("Sneeze", () => PrKit.Ff6.SnesSneeze.Apply(harmony, "[bc]", rules));   // takes in any battle (kit)
             Defer("magic evade on the pages", () => PrKit.Ff6.MagicEvadeOnPages.Apply(harmony, "[bc]"));   // a character's own part counted once (kit)
             Defer("auto targets", () => PrKit.Ff6.AutoTargets.Apply(harmony, "[bc]"));   // auto acts never aim at an ally (kit)
             Defer("throw recovery", () => PrKit.Ff6.ThrowRecovery.Apply(harmony, "[bc]"));   // a throw that cannot start finishes (kit)
