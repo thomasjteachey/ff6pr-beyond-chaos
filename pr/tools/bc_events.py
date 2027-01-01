@@ -299,7 +299,7 @@ MAP_FILES["d"] = [("map_20010", "Map_20010", "Map_20010", f) for f in ("ev_e_001
 def d(ctx):
     from port_chests import script_name
     with open(os.path.join(P.VANILLA, *HEALER_FILE.format(HEALER).split("/")), encoding="utf-8") as f:
-        ctx.set_script(SCHOOL_GUARD, dict(json.load(f), Name=SCHOOL_GUARD))
+        ctx.set_script(SCHOOL_GUARD, dict(S.first_choice(json.load(f)), Name=SCHOOL_GUARD))
     with open(os.path.join(P.VANILLA, *HEALER_FILE.format("entity_default").split("/")), encoding="utf-8") as f:
         look = next(p["asset_id"] for _, _, p in _objects(json.load(f)) if script_name(p.get("script_id")) == HEALER)
     guard, = [o for _, o, p in _objects(ctx.map_file(NARSHE_GUARD)) if script_name(p.get("script_id")) == SCHOOL_GUARD]

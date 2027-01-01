@@ -495,6 +495,13 @@ def main():
         log.write(traceback.format_exc())
         say(f"error: BC's cave wasn't made: {str(e) or type(e).__name__}")
         raise SystemExit(1)
+    # the gear of whoever leaves goes back to the bag, as on the SNES (the kit's port_unequip; BC's own scenes come before it)
+    import port_unequip
+    try:
+        files.extend(f for f in port_unequip.port(out, None, lambda m: log.write(m + "\n")) if f not in files)
+    except Exception as e:  # noqa: BLE001 - the seed still plays, with the remaster's scenes
+        log.write(f"port_unequip: {e!r}\n")
+        say(f"warning: the scenes where a character leaves stay the game's own: {e}")
     # bc-seeds: BC's event gifts (`t` rerolls 28: Owzer's, the Sealed Gate's, Vector's...) in the PR's scripts
     # that give them, after bc_events (its cut scenes carry their own) (tools/bc_gifts.py)
     # and `y`'s esper shuffle: the espers those scripts give, the lines naming them, the Phoenix Cave, the sword
