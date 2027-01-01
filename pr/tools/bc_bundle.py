@@ -184,13 +184,14 @@ def vanilla_files():
     import bc_entrances
     import bc_tower
     import ff6snes
+    import port_unequip
     import prdata as P
     import seed_live
     out = {os.path.relpath(f, P.VANILLA).replace(os.sep, "/")
            for pattern in VANILLA_GLOBS for f in glob.glob(os.path.join(P.VANILLA, pattern), recursive=True)}
     out |= {rel for rel in seed_live.chest_files() + seed_live.empty_chest_files() + seed_live.miab_files() + L.own_files()
             + bc_events.READS + bc_tower.game_files() + bc_entrances.game_files(ff6snes.rom_bytes(P.VANILLA_ROM))
-            + bc_caves.game_files()
+            + bc_caves.game_files() + port_unequip.game_files()
             if os.path.exists(os.path.join(P.VANILLA, *rel.split("/")))}
     return sorted(out)
 
